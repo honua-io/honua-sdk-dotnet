@@ -47,13 +47,30 @@ internal static partial class ParquetThriftFooterParser
             throw new InvalidDataException("Payload is not a valid Parquet file (missing PAR1 header/footer magic).");
         }
 
-        var footerLength = BinaryPrimitives.ReadInt32LittleEndian(fileBytes[^8..^4]);
+        var footerLength = ReadFooterLengthFromTrailer(fileBytes[^8..]);
         if (footerLength <= 0 || footerLength > fileBytes.Length - 12)
         {
             throw new InvalidDataException($"Invalid Parquet footer length: {footerLength}.");
         }
 
-        var footerSpan = fileBytes.Slice(fileBytes.Length - 8 - footerLength, footerLength);
+        return ParseFooterPayload(fileBytes.Slice(fileBytes.Length - 8 - footerLength, footerLength));
+    }
+
+    internal static int ReadFooterLengthFromTrailer(ReadOnlySpan<byte> trailer)
+    {
+        if (trailer.Length != 8 || !trailer[4..].SequenceEqual(ParquetMagic))
+        {
+            throw new InvalidDataException("Payload is not a valid Parquet file (missing PAR1 footer magic).");
+        }
+
+        var footerLength = BinaryPrimitives.ReadInt32LittleEndian(trailer[..4]);
+        return footerLength > 0
+            ? footerLength
+            : throw new InvalidDataException($"Invalid Parquet footer length: {footerLength}.");
+    }
+
+    internal static ParsedParquetFooter ParseFooterPayload(ReadOnlySpan<byte> footerSpan)
+    {
         var reader = new ThriftCompactReader(footerSpan);
         return ReadFileMetaData(ref reader);
     }

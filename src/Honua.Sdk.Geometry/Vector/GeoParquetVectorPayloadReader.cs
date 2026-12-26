@@ -90,7 +90,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         }.ApplyQuery(options?.Query, new FileColumns(parsed.Metadata.Columns.Where(column => column.Name != primaryColumnName).Select(DescribeColumn)));
     }
 
-    private static KeyValuePair<string, FileColumnKind> DescribeColumn(ParquetSchemaColumn column) => KeyValuePair.Create(
+    internal static KeyValuePair<string, FileColumnKind> DescribeColumn(ParquetSchemaColumn column) => KeyValuePair.Create(
         column.Name,
         column.ConvertedType switch
         {
@@ -128,7 +128,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         }
     }
 
-    private static VectorPayloadFeature BuildFeatureRow(
+    internal static VectorPayloadFeature BuildFeatureRow(
         Dictionary<string, object?[]> decodedColumns,
         int rowIndex,
         RowGroupDecodePlan plan)
@@ -157,7 +157,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
     }
 
     // A geometry's own SRID counts only when the file declares no CRS.
-    private static int? FileSridOf(GeoParquetColumnMetadata? column)
+    internal static int? FileSridOf(GeoParquetColumnMetadata? column)
         => column is null or { Srid: null, Crs: null, RawCrs: null } ? null : column.Srid ?? UnknownSrid;
 
     private static NtsGeometry? DecodeGeometryCell(object? value, int? fileSrid, WKBReader wkbReader)
@@ -205,7 +205,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
             $"The GeoParquet payload is larger than the limit of {maxBytes} bytes. Raise {nameof(VectorPayloadReadOptions)}.{nameof(VectorPayloadReadOptions.MaxPayloadBytes)} to read it.");
     }
 
-    private sealed record RowGroupDecodePlan(
+    internal sealed record RowGroupDecodePlan(
         Dictionary<string, ParquetSchemaColumn> SchemaByName,
         string? PrimaryColumnName,
         GeoParquetColumnMetadata? PrimaryColumnMeta,
