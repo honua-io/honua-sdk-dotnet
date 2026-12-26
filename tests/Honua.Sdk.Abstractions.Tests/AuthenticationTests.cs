@@ -400,6 +400,42 @@ public sealed class AuthenticationTests
         Assert.Null(capturedAuth);
     }
 
+    [Fact]
+    public void AuthHandler_WithCredentialsAndNoAbsoluteBaseAddress_ThrowsConfigurationException()
+    {
+        var missingOrigin = new TestClientOptions { BaseAddress = null, ApiKey = "api-secret" };
+        var relativeOrigin = new TestClientOptions { BaseAddress = new Uri("/relative", UriKind.Relative), BearerToken = "tok" };
+
+        Assert.Throws<HonuaConfigurationException>(() => new TestAuthHandler(missingOrigin));
+        Assert.Throws<HonuaConfigurationException>(() => new TestAuthHandler(relativeOrigin));
+    }
+
+    [Fact]
+    public async Task AuthHandler_OmitsCredentials_WhenBaseAddressBecomesMissing()
+    {
+        string? capturedApiKey = null;
+        var options = new TestClientOptions
+        {
+            BaseAddress = new Uri("https://honua.example/"),
+            ApiKey = "api-secret",
+        };
+        using var handler = new TestAuthHandler(options)
+        {
+            InnerHandler = new RecordingHandler((request, _) =>
+            {
+                capturedApiKey = request.Headers.TryGetValues("X-API-Key", out var keys) ? keys.SingleOrDefault() : null;
+                return Task.FromResult(JsonResponse("{}"));
+            }),
+        };
+        options.BaseAddress = null;
+        using var invoker = new HttpMessageInvoker(handler);
+        using var req = new HttpRequestMessage(HttpMethod.Get, new Uri("https://evil.example/steal"));
+
+        await invoker.SendAsync(req, CancellationToken.None);
+
+        Assert.Null(capturedApiKey);
+    }
+
     private static HttpResponseMessage JsonResponse(string json)
         => new(HttpStatusCode.OK)
         {

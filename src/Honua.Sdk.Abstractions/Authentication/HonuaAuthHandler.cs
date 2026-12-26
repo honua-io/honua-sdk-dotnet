@@ -24,6 +24,10 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler, IRequestSignInHandl
         _options = options;
         _serviceName = serviceName;
         validateBaseAddress(options.BaseAddress);
+        if (HonuaAuthenticationSupport.HasCredentialSource(options) && options.BaseAddress is not { IsAbsoluteUri: true })
+        {
+            throw new HonuaConfigurationException($"{serviceName} base address must be an absolute URI when credentials are configured.");
+        }
     }
 
     /// <inheritdoc />
@@ -163,7 +167,7 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler, IRequestSignInHandl
     {
         if (baseAddress is null || !baseAddress.IsAbsoluteUri)
         {
-            return true;
+            return false;
         }
 
         if (requestUri is null)
