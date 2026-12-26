@@ -277,8 +277,10 @@ never by message text:
 | Outage: transport error, timeout, 408, 429, any 5xx, an answer that cannot be read, a redirect or the sign-in page of a network, or an unclassified failure that is not a client error | Held for retry without using up an attempt | Reported as retryable |
 | Sign-in or permission missing for the whole request (401, 498, 499, 403, or 407 from a proxy) | Held for retry without using up an attempt | 401, 498 and 499 are reported as retryable, 403 and 407 as not retryable |
 | The server answers the edit without accepting or refusing it, such as a locked feature, a 403 in the result of the edit, or an incomplete receipt | Held for retry, up to `MaxAttempts` | Reported as retryable |
-| Conflict (409, 412, feature edit code 1004, or a change found on the server) | Follows `ConflictStrategy` | Reported as not retryable |
-| The server does not have the feature of an update (404, feature edit code 1002, or a refusal other than for a permission or a lock, after which the engine cannot find the feature) | Goes to manual review under every `ConflictStrategy` when the edit has a base. Without one it is marked failed, and kept with its content | |
+| Conflict (409, 412, feature edit code 3002 or legacy 1004, or a change found on the server) | Follows `ConflictStrategy` | Reported as not retryable |
+| The server does not have the feature of an update (404, feature edit code 1011 or legacy 1002, or a refusal other than for a permission or a lock, after which the engine cannot find the feature) | Goes to manual review under every `ConflictStrategy` when the edit has a base. Without one it is marked failed, and kept with its content | |
+| Feature locked (423, feature edit code 3003 or legacy 1005) | Held for retry up to `MaxAttempts` | |
+| Commit outcome unknown (feature edit code 3005 or legacy 1009) | Held for review as an unknown outcome | |
 | The server refuses a delete for another reason than a permission or a lock, and the engine finds that the feature is gone | Done | |
 | Any other rejection, such as 400, or 404 for the whole request | Marked failed, and kept with its content | Reported as not retryable |
 
