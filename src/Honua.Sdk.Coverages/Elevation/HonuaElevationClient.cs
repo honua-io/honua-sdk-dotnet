@@ -2,17 +2,31 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Coverages.Internal;
 
 namespace Honua.Sdk.Coverages.Elevation;
 
 /// <summary>AOT-safe HTTP client for Honua point and profile elevation endpoints.</summary>
-public sealed class HonuaElevationClient : IHonuaElevationClient
+public sealed class HonuaElevationClient : IHonuaElevationClient, IHonuaElevationDataClient
 {
     private const long DefaultMaxResponseBytes = 16L * 1024 * 1024;
+    private const string EpsgPrefix = "EPSG:";
+    private static readonly ElevationDataCapabilities Capabilities = new()
+    {
+        SupportsPointSampling = true,
+        SupportsBatchSampling = true,
+        SupportsProfileSampling = true,
+        SupportsOutputUnits = false,
+        SupportsVerticalDatum = false,
+        SupportsResolutionMetadata = false,
+        NativeSurface = "honua-server-elevation",
+    };
+
     private readonly HttpClient _http;
     private readonly long _maxResponseBytes;
 
@@ -23,6 +37,12 @@ public sealed class HonuaElevationClient : IHonuaElevationClient
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxResponseBytes);
         _maxResponseBytes = maxResponseBytes;
     }
+
+    /// <summary>Stable provider name for diagnostics and adapter selection.</summary>
+    public string ProviderName => "honua-elevation";
+
+    /// <summary>Provider capabilities supported by the Honua elevation HTTP API.</summary>
+    public ElevationDataCapabilities ElevationCapabilities => Capabilities;
 
     /// <summary>Samples elevation at a single coordinate (<c>GET /elevation/{datasetId}/value</c>).</summary>
     public Task<ElevationValueResponse> GetValueAsync(
@@ -64,6 +84,190 @@ public sealed class HonuaElevationClient : IHonuaElevationClient
             $"/elevation/{escaped}/profile?{string.Join('&', parts)}",
             ElevationJsonContext.Default.ElevationProfileResponse,
             cancellationToken);
+    }
+
+    /// <summary>Samples elevation at points or along a GeoJSON LineString / single-path polyline using the Honua elevation HTTP API.</summary>
+    public async Task<ElevationSamplingResponse> SampleElevationAsync(
+        ElevationSamplingRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var datasetId = ResolveDatasetId(request.Source);
+        var hasPath = request.PathGeometry is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) };
+        var hasPoints = request.Points.Count > 0;
+        if (!hasPath && !hasPoints)
+        {
+            throw new ArgumentException("Elevation sampling request must include at least one point or a PathGeometry.", nameof(request));
+        }
+
+        var samples = new List<ElevationSample>();
+        if (hasPoints)
+        {
+            await AppendPointSamplesAsync(datasetId, request, samples, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (hasPath)
+        {
+            await AppendProfileSamplesAsync(datasetId, request, samples, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new ElevationSamplingResponse
+        {
+            Source = request.Source,
+            Samples = samples,
+        };
+    }
+
+    private async Task AppendPointSamplesAsync(
+        string datasetId,
+        ElevationSamplingRequest request,
+        List<ElevationSample> samples,
+        CancellationToken cancellationToken)
+    {
+        foreach (var point in request.Points)
+        {
+            var valueRequest = new ElevationValueRequest
+            {
+                X = point.X,
+                Y = point.Y,
+                Srid = NormalizeSrid(point.Crs),
+            };
+            var response = await GetValueAsync(datasetId, valueRequest, cancellationToken).ConfigureAwait(false);
+            var isNoData = response.NoData || response.OutOfBounds;
+            if (!request.IncludeNoData && isNoData)
+            {
+                continue;
+            }
+
+            samples.Add(new ElevationSample
+            {
+                Location = point,
+                Elevation = isNoData ? null : response.Elevation,
+                Unit = response.Source?.VerticalUnit,
+                VerticalDatum = response.Source?.VerticalDatum,
+                IsNoData = isNoData,
+            });
+        }
+    }
+
+    private async Task AppendProfileSamplesAsync(
+        string datasetId,
+        ElevationSamplingRequest request,
+        List<ElevationSample> samples,
+        CancellationToken cancellationToken)
+    {
+        var (wkt, startPoint) = ExtractLineStringWkt(request.PathGeometry!.Value, request.PathCrs);
+        var profileRequest = new ElevationProfileRequest
+        {
+            LineWkt = wkt,
+            IntervalMeters = request.SampleDistance,
+            Srid = NormalizeSrid(request.PathCrs),
+        };
+        var response = await GetProfileAsync(datasetId, profileRequest, cancellationToken).ConfigureAwait(false);
+        foreach (var sample in response.Samples)
+        {
+            if (!request.IncludeNoData && sample.NoData)
+            {
+                continue;
+            }
+
+            samples.Add(new ElevationSample
+            {
+                Location = startPoint,
+                Elevation = sample.NoData ? null : sample.Elevation,
+                Unit = response.Source?.VerticalUnit,
+                VerticalDatum = response.Source?.VerticalDatum,
+                DistanceAlong = sample.DistanceMeters,
+                IsNoData = sample.NoData,
+            });
+        }
+    }
+
+    private static string ResolveDatasetId(SpatialDataSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var id = source.DatasetId
+            ?? source.CollectionId
+            ?? source.LayerId?.ToString(CultureInfo.InvariantCulture)
+            ?? source.ServiceId
+            ?? source.RasterId;
+
+        return string.IsNullOrWhiteSpace(id)
+            ? throw new ArgumentException("Elevation source must provide a DatasetId (or CollectionId / LayerId / ServiceId / RasterId).", nameof(source))
+            : id;
+    }
+
+    private static string? NormalizeSrid(string? crs)
+    {
+        if (string.IsNullOrWhiteSpace(crs))
+        {
+            return null;
+        }
+
+        var trimmed = crs.Trim();
+        var numeric = trimmed.StartsWith(EpsgPrefix, StringComparison.OrdinalIgnoreCase)
+            ? trimmed[EpsgPrefix.Length..]
+            : trimmed;
+        return int.TryParse(numeric, NumberStyles.Integer, CultureInfo.InvariantCulture, out var srid) && srid > 0
+            ? srid.ToString(CultureInfo.InvariantCulture)
+            : null;
+    }
+
+    private static (string Wkt, SpatialDataPoint Start) ExtractLineStringWkt(JsonElement geometry, string? crs)
+    {
+        var coords = ResolveLineCoordinates(geometry);
+        if (coords.GetArrayLength() < 2)
+        {
+            throw new ArgumentException("PathGeometry LineString must contain at least two coordinates.", nameof(geometry));
+        }
+
+        var formatted = new List<string>(coords.GetArrayLength());
+        SpatialDataPoint? start = null;
+        foreach (var item in coords.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Array || item.GetArrayLength() < 2)
+            {
+                throw new ArgumentException("PathGeometry coordinates must be [x, y] arrays.", nameof(geometry));
+            }
+
+            var x = item[0].GetDouble();
+            var y = item[1].GetDouble();
+            if (!double.IsFinite(x) || !double.IsFinite(y))
+            {
+                throw new ArgumentOutOfRangeException(nameof(geometry), "PathGeometry coordinates must be finite numbers.");
+            }
+
+            start ??= new SpatialDataPoint { X = x, Y = y, Crs = crs };
+            formatted.Add(FormattableString.Invariant($"{x:R} {y:R}"));
+        }
+
+        return ($"LINESTRING ({string.Join(", ", formatted)})", start!);
+    }
+
+    private static JsonElement ResolveLineCoordinates(JsonElement geometry)
+    {
+        if (geometry.ValueKind != JsonValueKind.Object)
+        {
+            throw new ArgumentException("PathGeometry must be a GeoJSON LineString or a JSON object with a single path.", nameof(geometry));
+        }
+
+        if (geometry.TryGetProperty("type", out var typeProp)
+            && string.Equals(typeProp.GetString(), "LineString", StringComparison.OrdinalIgnoreCase)
+            && geometry.TryGetProperty("coordinates", out var coordinates)
+            && coordinates.ValueKind == JsonValueKind.Array)
+        {
+            return coordinates;
+        }
+
+        if (geometry.TryGetProperty("paths", out var paths)
+            && paths.ValueKind == JsonValueKind.Array
+            && paths.GetArrayLength() == 1
+            && paths[0].ValueKind == JsonValueKind.Array)
+        {
+            return paths[0];
+        }
+
+        throw new ArgumentException("PathGeometry must be a GeoJSON LineString or a single-path polyline object.", nameof(geometry));
     }
 
     private static List<string> BuildProfileQuery(ElevationProfileRequest request)

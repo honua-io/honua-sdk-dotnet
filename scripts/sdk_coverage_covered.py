@@ -131,6 +131,11 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": ['Honua.Sdk.Cog.Zarr.IHonuaZarrClient', 'Honua.Sdk.Cog.Zarr.HonuaZarrClient'],
     },
     {
+        "key": 'raster.terrain-rgb',
+        "status": 'covered',
+        "entrypoints": ['Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient.GetTerrainRgbMetadataAsync', 'Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient.GetTerrainRgbTileAsync', 'Honua.Sdk.Coverages.Terrain.HonuaTerrainClient'],
+    },
+    {
         "key": 'routing.solve',
         "status": 'covered',
         "entrypoints": ['Honua.Sdk.GeoServices.Routing.HonuaRoutingClient'],
@@ -139,6 +144,11 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
         "key": 'scene.catalog',
         "status": 'covered',
         "entrypoints": ['Honua.Sdk.Scenes.HonuaSceneClient.ListScenesAsync', 'Honua.Sdk.Scenes.HonuaSceneClient.ListSceneCatalogAsync', 'Honua.Sdk.Scenes.HonuaSceneClient.ResolveSceneCatalogAsync', 'Honua.Sdk.Grpc.IHonuaSceneGrpcClient'],
+    },
+    {
+        "key": 'serve.elevation',
+        "status": 'covered',
+        "entrypoints": ['Honua.Sdk.Abstractions.Data.IHonuaElevationDataClient', 'Honua.Sdk.Coverages.Elevation.IHonuaElevationClient', 'Honua.Sdk.Coverages.Elevation.HonuaElevationClient'],
     },
     {
         "key": 'serve.geoservices-featureserver',
