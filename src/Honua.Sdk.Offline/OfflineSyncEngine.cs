@@ -20,6 +20,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
     private readonly IOfflineSyncCheckpointStore _checkpointStore;
     private readonly IOfflineSyncStateStore? _stateStore;
     private readonly IOfflineConflictStore? _conflictStore;
+    private readonly IReplicaSyncClient? _replicaClient;
     private readonly OfflineSyncEngineOptions _options;
     private readonly ILogger<OfflineSyncEngine> _logger;
 
@@ -40,6 +41,7 @@ public sealed partial class OfflineSyncEngine : IOfflineSyncRunner
         _checkpointStore = stores.CheckpointStore;
         _stateStore = stores.StateStore;
         _conflictStore = stores.ConflictStore;
+        _replicaClient = stores.ReplicaClient;
         _logger = stores.Logger ?? NullLogger<OfflineSyncEngine>.Instance;
         _options = stores.Options ?? new OfflineSyncEngineOptions();
         _options.Validate();
