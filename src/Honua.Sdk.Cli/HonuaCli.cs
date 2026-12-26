@@ -57,6 +57,8 @@ internal static class HonuaCli
         {
             FormsCommand.Name => await FormsCommand.RunAsync(
                 args[1..], new FormsCommandContext(context.Streams, context.Client), cancellationToken).ConfigureAwait(false),
+            var verb when DataCommand.Handles(verb) => await DataCommand.RunAsync(
+                verb, args[1..], new DataCommandContext(context.Streams, context.Client), cancellationToken).ConfigureAwait(false),
             "doctor" => await RunDoctorSafelyAsync(
                 args[1..], new DoctorCommandContext(output, error, context.Client), cancellationToken).ConfigureAwait(false),
             _ => await WriteUnknownCommandAsync(error).ConfigureAwait(false),
@@ -65,7 +67,7 @@ internal static class HonuaCli
 
     private static async Task<int> WriteUnknownCommandAsync(TextWriter error)
     {
-        await error.WriteLineAsync("Unknown command. Use 'honua doctor' or 'honua forms'.".AsMemory(), CancellationToken.None).ConfigureAwait(false);
+        await error.WriteLineAsync("Unknown command. Use 'honua doctor', 'honua forms', 'honua layers', 'honua describe', 'honua query', or 'honua export'.".AsMemory(), CancellationToken.None).ConfigureAwait(false);
         return 2;
     }
 
@@ -310,5 +312,6 @@ internal static class HonuaCli
         The command validates against the pinned support v1 schema and never uploads automatically.
 
           honua forms import|export ...   XLSForm workbooks; run 'honua forms --help'.
+          honua layers|describe|query|export ...   OGC Features data; run 'honua layers --help'.
         """;
 }
