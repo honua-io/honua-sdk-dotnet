@@ -81,17 +81,26 @@ public sealed class HonuaAgentToolRegistry
     public IReadOnlyList<JsonElement> ToAnthropicTools(HonuaAgentSafetyPolicy? policy = null)
         => ListTools(policy).Select(static s => s.ToAnthropicTool()).ToArray();
 
-    private static HonuaToolSpec[] CreateBuiltInSpecs() =>
-    [
-        CreateQueryFeaturesSpec(),
-        CreateDescribeLayerSpec(),
-        CreateListScenesSpec(),
-        CreateResolveSceneSpec(),
-        CreatePortalSearchSpec(),
-        CreateListProcessesSpec(),
-        CreateExecuteProcessSpec(),
-        CreateAdminDiagnosticsSpec(),
-    ];
+    private static HonuaToolSpec[] CreateBuiltInSpecs()
+    {
+        var parity = HonuaParityToolSpecs.CreateAll();
+        return
+        [
+            CreateQueryFeaturesSpec(),
+            CreateDescribeLayerSpec(),
+            parity[0],
+            parity[1],
+            parity[2],
+            parity[3],
+            CreateListScenesSpec(),
+            CreateResolveSceneSpec(),
+            CreatePortalSearchSpec(),
+            CreateListProcessesSpec(),
+            CreateExecuteProcessSpec(),
+            parity[4],
+            CreateAdminDiagnosticsSpec(),
+        ];
+    }
 
     private static HonuaToolSpec CreateQueryFeaturesSpec() => new()
     {

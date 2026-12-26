@@ -33,12 +33,13 @@ internal static class HonuaToolArgumentValidator
 
     private static IEnumerable<string> FindProblems(JsonElement schema, IReadOnlyDictionary<string, JsonElement> arguments)
     {
+        var declared = DeclaredNames(schema).ToArray();
         var unknown = AcceptsUndeclaredArguments(schema)
             ? []
             : arguments.Keys.Where(name =>
                 !TryGetPropertySchema(schema, name, out _) && name != HonuaAgentSafetyPolicy.ConfirmationTokenArgument);
         return FindMemberProblems(string.Empty, schema, arguments)
-            .Concat(unknown.Select(static name => $"Unknown argument '{name}'."));
+            .Concat(unknown.Select(name => FormatUnknownArgument(name, declared)));
     }
 
     // Many servers leave additionalProperties out, so a list of declared arguments counts as complete unless the schema says otherwise.
@@ -96,9 +97,34 @@ internal static class HonuaToolArgumentValidator
     }
 
     private static IEnumerable<string> FindItemProblems(string path, JsonElement schema, JsonElement value)
-        => TryGetMember(schema, "items", out var itemSchema)
-            ? value.EnumerateArray().SelectMany((item, index) => FindValueProblems($"{path}[{index}]", itemSchema, item))
-            : [];
+    {
+        var count = value.GetArrayLength();
+        if (TryGetNumber(schema, "minItems", out var minItems) && count < minItems)
+        {
+            yield return string.Create(CultureInfo.InvariantCulture, $"Argument '{path}' must contain at least {minItems} item(s).");
+        }
+
+        if (TryGetNumber(schema, "maxItems", out var maxItems) && count > maxItems)
+        {
+            yield return string.Create(CultureInfo.InvariantCulture, $"Argument '{path}' must contain at most {maxItems} item(s).");
+        }
+
+        if (!TryGetMember(schema, "items", out var itemSchema))
+        {
+            yield break;
+        }
+
+        var index = 0;
+        foreach (var item in value.EnumerateArray())
+        {
+            foreach (var problem in FindValueProblems($"{path}[{index}]", itemSchema, item))
+            {
+                yield return problem;
+            }
+
+            index++;
+        }
+    }
 
     private static IEnumerable<string> FindObjectProblems(string path, JsonElement schema, JsonElement value)
     {
@@ -108,9 +134,10 @@ internal static class HonuaToolArgumentValidator
         var isClosed = TryGetMember(schema, "additionalProperties", out var additional)
             && additional.ValueKind == JsonValueKind.False
             && !TryGetMember(schema, "patternProperties", out _);
+        var declared = DeclaredNames(schema).ToArray();
         var unknown = isClosed ? members.Keys.Where(name => !TryGetPropertySchema(schema, name, out _)) : [];
         return FindMemberProblems($"{path}.", schema, members)
-            .Concat(unknown.Select(name => $"Unknown argument '{path}.{name}'."));
+            .Concat(unknown.Select(name => FormatUnknownArgument($"{path}.{name}", declared, name)));
     }
 
     private static IEnumerable<string> FindMemberProblems(string prefix, JsonElement schema, IReadOnlyDictionary<string, JsonElement> members)
@@ -155,6 +182,60 @@ internal static class HonuaToolArgumentValidator
         "null" => value.ValueKind == JsonValueKind.Null,
         _ => true,
     };
+
+    private static string FormatUnknownArgument(string displayName, string[] candidates, string? rawName = null)
+    {
+        var match = SuggestClosest(rawName ?? displayName, candidates);
+        return match is null
+            ? $"Unknown argument '{displayName}'."
+            : $"Unknown argument '{displayName}'. Did you mean '{match}'?";
+    }
+
+    private static string? SuggestClosest(string name, string[] candidates)
+    {
+        if (string.IsNullOrEmpty(name) || candidates.Length == 0)
+        {
+            return null;
+        }
+
+        string? best = null;
+        var bestDistance = Math.Max(2, name.Length / 2) + 1;
+        foreach (var candidate in candidates)
+        {
+            var distance = EditDistance(name, candidate);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+
+        return best;
+    }
+
+    private static int EditDistance(string source, string target)
+    {
+        var prev = new int[target.Length + 1];
+        var curr = new int[target.Length + 1];
+        for (var j = 0; j <= target.Length; j++)
+        {
+            prev[j] = j;
+        }
+
+        for (var i = 1; i <= source.Length; i++)
+        {
+            curr[0] = i;
+            for (var j = 1; j <= target.Length; j++)
+            {
+                var cost = char.ToLowerInvariant(source[i - 1]) == char.ToLowerInvariant(target[j - 1]) ? 0 : 1;
+                curr[j] = Math.Min(Math.Min(curr[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+            }
+
+            (prev, curr) = (curr, prev);
+        }
+
+        return prev[target.Length];
+    }
 
     private static string DescribeArguments(string toolName, JsonElement schema)
     {

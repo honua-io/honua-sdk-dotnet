@@ -164,7 +164,7 @@ internal static class HonuaNativeToolDispatch
             Count = bounded.Length,
             ExceededTransferLimit = exceeded,
             TotalCount = received.TotalCount,
-            NextOffset = exceeded ? (long)offset + bounded.Length : null,
+            NextOffset = exceeded && bounded.Length > 0 ? (long)offset + bounded.Length : null,
             Features = bounded,
         };
         return new DispatchOutcome
