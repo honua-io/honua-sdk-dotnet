@@ -333,33 +333,35 @@ internal static partial class DiagnosticSanitizer
         internal bool LeftOut { get; set; }
     }
 
-    [GeneratedRegex("(?:access[-_]?key|api[-_]?key|authorization|cookie|credential|jwt|pass(?:word)?|pwd|proxy[-_]?authorization|secret|session|set[-_]?cookie|sig(?:nature)?|token)", RegexOptions.IgnoreCase, 100)]
+    private const int RegexTimeoutMs = 1_000;
+
+    [GeneratedRegex("(?:access[-_]?key|api[-_]?key|authorization|cookie|credential|jwt|pass(?:word)?|pwd|proxy[-_]?authorization|secret|session|set[-_]?cookie|sig(?:nature)?|token)", RegexOptions.IgnoreCase, RegexTimeoutMs)]
     private static partial Regex SensitiveName();
 
-    [GeneratedRegex("\\b(?:Bearer|Basic)\\s+[A-Za-z0-9._~+/=-]+", RegexOptions.IgnoreCase, 100)]
+    [GeneratedRegex("\\b(?:Bearer|Basic)\\s+[A-Za-z0-9._~+/=-]+", RegexOptions.IgnoreCase, RegexTimeoutMs)]
     private static partial Regex Authorization();
 
-    [GeneratedRegex("\\bAKIA[0-9A-Z]{16}\\b", RegexOptions.None, 100)]
+    [GeneratedRegex("\\bAKIA[0-9A-Z]{16}\\b", RegexOptions.None, RegexTimeoutMs)]
     private static partial Regex AwsAccessKey();
 
-    [GeneratedRegex("\\b(?:sk_[A-Za-z0-9_-]{8,}|(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9_-]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}|AIza[0-9A-Za-z_-]{20,}|glpat-[A-Za-z0-9_-]{10,})\\b", RegexOptions.IgnoreCase, 100)]
+    [GeneratedRegex("\\b(?:sk_[A-Za-z0-9_-]{8,}|(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9_-]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}|AIza[0-9A-Za-z_-]{20,}|glpat-[A-Za-z0-9_-]{10,})\\b", RegexOptions.IgnoreCase, RegexTimeoutMs)]
     private static partial Regex ProviderToken();
 
-    [GeneratedRegex("\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b", RegexOptions.None, 100)]
+    [GeneratedRegex("\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b", RegexOptions.None, RegexTimeoutMs)]
     private static partial Regex Jwt();
 
-    [GeneratedRegex("\\b([\\w-]*(?:access[-_]?key|api[-_]?key|authorization|aws[-_]?secret[-_]?access[-_]?key|bearer|client[-_]?secret|cookie|credential|pass(?:word)?|proxy[-_]?authorization|pwd|secret|session|set[-_]?cookie|signature|token)[\\w-]*)(?:\\\\*[\"'])?\\s*[:=>]\\s*(?:\"(?:\\\\.|[^\"\\\\])*\"|\\\\+\"(?:\\\\{3}\"|[^\"])*\"|'[^']*'|[^\\r\\n&,;}]*)", RegexOptions.IgnoreCase, 100)]
+    [GeneratedRegex("\\b([\\w-]*(?:access[-_]?key|api[-_]?key|authorization|aws[-_]?secret[-_]?access[-_]?key|bearer|client[-_]?secret|cookie|credential|pass(?:word)?|proxy[-_]?authorization|pwd|secret|session|set[-_]?cookie|signature|token)[\\w-]*)(?:\\\\*[\"'])?\\s*[:=>]\\s*(?:\"(?:\\\\.|[^\"\\\\])*\"|\\\\+\"(?:\\\\{3}\"|[^\"])*\"|'[^']*'|[^\\r\\n&,;}]*)", RegexOptions.IgnoreCase, RegexTimeoutMs)]
     private static partial Regex NamedSecret();
 
-    [GeneratedRegex("\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b", RegexOptions.IgnoreCase, 100)]
+    [GeneratedRegex("\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b", RegexOptions.IgnoreCase, RegexTimeoutMs)]
     private static partial Regex Email();
 
-    [GeneratedRegex("\\b[A-Za-z0-9_+/=]{32,}\\b", RegexOptions.None, 100)]
+    [GeneratedRegex("\\b[A-Za-z0-9_+/=]{32,}\\b", RegexOptions.None, RegexTimeoutMs)]
     private static partial Regex HighEntropy();
 
-    [GeneratedRegex("%[0-9a-f]{2}", RegexOptions.IgnoreCase, 100)]
+    [GeneratedRegex("%[0-9a-f]{2}", RegexOptions.IgnoreCase, RegexTimeoutMs)]
     private static partial Regex PercentEncoding();
 
-    [GeneratedRegex("(?:^|/)(?:(?:%2e|\\.){1,2})(?:/|$)", RegexOptions.IgnoreCase, 100)]
+    [GeneratedRegex("(?:^|/)(?:(?:%2e|\\.){1,2})(?:/|$)", RegexOptions.IgnoreCase, RegexTimeoutMs)]
     private static partial Regex TraversalSegment();
 }
