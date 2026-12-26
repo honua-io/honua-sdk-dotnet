@@ -56,6 +56,44 @@ public class HonuaCoordinateTransformerTests
     }
 
     [Theory]
+    [InlineData(4283, 28356, 32756, 151.2093, -33.8688)]
+    [InlineData(7844, 7856, 32756, 151.2093, -33.8688)]
+    [InlineData(4674, 31983, 32723, -46.6333, -23.5505)]
+    public void Transform_AdditionalSouthernUtmCodes_MatchWgs84UtmAndRoundTrip(
+        int geographic, int utm, int wgs84Utm, double longitude, double latitude)
+    {
+        var transformer = new HonuaCoordinateTransformer();
+        var (source, target) = (HonuaSpatialReference.FromWkid(geographic), HonuaSpatialReference.FromWkid(utm));
+        var reference = transformer.Transform(
+            new Coordinate(longitude, latitude), HonuaSpatialReference.Wgs84, HonuaSpatialReference.FromWkid(wgs84Utm));
+
+        var projected = transformer.Transform(new Coordinate(longitude, latitude), source, target);
+        var restored = transformer.Transform(projected, target, source);
+
+        Assert.Equal(reference.X, projected.X, tolerance: 0.01);
+        Assert.Equal(reference.Y, projected.Y, tolerance: 0.01);
+        Assert.Equal(longitude, restored.X, tolerance: 1e-7);
+        Assert.Equal(latitude, restored.Y, tolerance: 1e-7);
+    }
+
+    [Theory]
+    [InlineData(4167, 174.7633, -36.8485)]
+    [InlineData(4490, 116.4074, 39.9042)]
+    [InlineData(4612, 139.6917, 35.6895)]
+    [InlineData(6668, 139.6917, 35.6895)]
+    public void Transform_AdditionalGrs80GeographicCodes_RoundTripWithWgs84(int code, double longitude, double latitude)
+    {
+        var transformer = new HonuaCoordinateTransformer();
+        var target = HonuaSpatialReference.FromWkid(code);
+
+        var converted = transformer.Transform(new Coordinate(longitude, latitude), HonuaSpatialReference.Wgs84, target);
+        var restored = transformer.Transform(converted, target, HonuaSpatialReference.Wgs84);
+
+        Assert.Equal(longitude, restored.X, tolerance: 1e-7);
+        Assert.Equal(latitude, restored.Y, tolerance: 1e-7);
+    }
+
+    [Theory]
     [InlineData(32600)]
     [InlineData(32661)]
     [InlineData(32761)]
