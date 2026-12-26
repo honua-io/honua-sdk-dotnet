@@ -93,7 +93,8 @@ internal static class HonuaToolDispatch
                     .Select(static f => new FeatureItemPayload { Attributes = f.Attributes, Geometry = f.Geometry })
                     .ToArray(),
             },
-            limit);
+            limit,
+            HonuaToolArgParser.OptionalNonNegativeInt(layerArgs.Arguments, "offset") ?? 0);
     }
 
     private static FeatureServerQueryParams BuildQueryParams(IReadOnlyDictionary<string, JsonElement> args, int limit)

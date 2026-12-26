@@ -85,6 +85,8 @@ internal static class HonuaNativeToolDispatch
             Owner = string.Empty,
             Access = "catalog",
             Snippet = item.Description,
+            ServiceName = item.ServiceName,
+            LayerId = item.LayerId,
         }).ToArray();
 
         var payload = new PortalSearchPayload
@@ -144,20 +146,25 @@ internal static class HonuaNativeToolDispatch
             {
                 ObjectIdFieldName = page.ObjectIdFieldName,
                 ExceededTransferLimit = page.HasMoreResults,
+                TotalCount = page.NumberMatched,
                 Features = page.Features
                     .Select(static f => new FeatureItemPayload { Attributes = f.Attributes, Geometry = f.Geometry })
                     .ToArray(),
             },
-            ReadQueryLimit(input.Arguments, input.MaxFeatures));
+            ReadQueryLimit(input.Arguments, input.MaxFeatures),
+            HonuaToolArgParser.OptionalNonNegativeInt(input.Arguments, "offset") ?? 0);
 
-    internal static DispatchOutcome BuildFeatureOutcome(QueryFeaturesPayload received, HonuaResultLimit limit)
+    internal static DispatchOutcome BuildFeatureOutcome(QueryFeaturesPayload received, HonuaResultLimit limit, int offset = 0)
     {
         var bounded = received.Features.Take(limit.Applied).ToArray();
+        var exceeded = received.ExceededTransferLimit || received.Features.Count > bounded.Length;
         var payload = new QueryFeaturesPayload
         {
             ObjectIdFieldName = received.ObjectIdFieldName,
             Count = bounded.Length,
-            ExceededTransferLimit = received.ExceededTransferLimit || received.Features.Count > bounded.Length,
+            ExceededTransferLimit = exceeded,
+            TotalCount = received.TotalCount,
+            NextOffset = exceeded ? (long)offset + bounded.Length : null,
             Features = bounded,
         };
         return new DispatchOutcome

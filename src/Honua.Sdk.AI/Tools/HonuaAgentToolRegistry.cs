@@ -111,7 +111,7 @@ public sealed class HonuaAgentToolRegistry
             "where": { "type": "string", "description": "SQL WHERE predicate (defaults to '1=1')." },
             "fields": { "type": "array", "items": { "type": "string" }, "description": "Field names to return (defaults to ['*'])." },
             "include_geometry": { "type": "boolean", "description": "Include feature geometries in the response (defaults to false)." },
-            "limit": { "type": "integer", "minimum": 1, "description": "Maximum features to return; capped by policy MaxFeatures." },
+            "limit": { "type": "integer", "minimum": 1, "description": "Maximum features to return (defaults to policy MaxFeatures; pass an explicit limit for smaller pages)." },
             "offset": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Zero-based record offset for pagination." },
             "output_crs": { "type": "string", "description": "Optional output coordinate reference system (for example 'EPSG:4326', or the WKID as text: '4326')." }
           }
@@ -182,7 +182,7 @@ public sealed class HonuaAgentToolRegistry
     {
         Name = "honua_portal_search",
         Title = "Search sharing catalog",
-        Description = "Search the Honua /sharing/rest catalog using a query string and bounded pagination.",
+        Description = "Search the Honua catalog (/sharing/rest or native catalog discovery) using a query string and bounded pagination.",
         Effect = HonuaToolEffect.Read,
         Tags = ["catalog", "sharing"],
         InputSchema = ParseSchema("""
@@ -244,7 +244,7 @@ public sealed class HonuaAgentToolRegistry
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "limit": { "type": "integer", "minimum": 1, "description": "Maximum recent errors to include (defaults to 25; capped by policy MaxFeatures)." }
+            "limit": { "type": "integer", "minimum": 1, "description": "Maximum recent errors to include (defaults to 25; capped by policy MaxFeatures). Findings are capped separately by policy MaxFeatures; check metadata.appliedLimits for which list(s) were truncated." }
           }
         }
         """),
