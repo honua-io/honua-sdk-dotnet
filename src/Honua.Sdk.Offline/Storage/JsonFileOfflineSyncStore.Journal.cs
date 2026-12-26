@@ -239,9 +239,24 @@ public sealed partial class JsonFileOfflineSyncStore
     }
 
     private static bool IsClaimable(PersistedJournalRecord record, string packageId, DateTimeOffset now)
-        => string.Equals(record.Entry.PackageId, packageId, StringComparison.Ordinal)
-            && (record.Status == PersistedJournalStatus.Pending
-                || (record.Status == PersistedJournalStatus.Retry && (record.RetryAfterUtc is null || record.RetryAfterUtc <= now)));
+    {
+        if (!string.Equals(record.Entry.PackageId, packageId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (record.Status == PersistedJournalStatus.Pending)
+        {
+            return true;
+        }
+
+        if (record.Status != PersistedJournalStatus.Retry)
+        {
+            return false;
+        }
+
+        return record.RetryAfterUtc is null || record.RetryAfterUtc <= now;
+    }
 
     private static PersistedJournalRecord? FindJournal(PersistedOfflineStoreState state, string operationId)
         => state.Journal.FirstOrDefault(r => string.Equals(r.Entry.OperationId, operationId, StringComparison.Ordinal));

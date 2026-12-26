@@ -37,7 +37,14 @@ public sealed class JsonFileOfflineSyncStoreTests : IDisposable
                 {
                     Features =
                     [
-                        new FeatureRecord { Id = "10", Attributes = new Dictionary<string, JsonElement> { ["OBJECTID"] = JsonElement.Parse("10") } },
+                        new FeatureRecord
+                        {
+                            Id = "10",
+                            Attributes = new Dictionary<string, JsonElement>
+                            {
+                                ["OBJECTID"] = JsonElement.Parse("10"),
+                            },
+                        },
                     ],
                 },
             });
@@ -77,22 +84,32 @@ public sealed class JsonFileOfflineSyncStoreTests : IDisposable
         var path = Path.Join(_tempDir, "journal.json");
         using (var first = new JsonFileOfflineSyncStore(path))
         {
-            await first.EnqueueAsync(new OfflineChangeJournalEntry
+            await first.EnqueueAsync(Edit("op-add", OfflineEditOperationKind.Add, -1));
+            await first.EnqueueAsync(Edit("op-upd", OfflineEditOperationKind.Update, -1));
+            await first.StoreDeliveryAsync("op-add", new OfflineEditDelivery
             {
-                OperationId = "op-add", PackageId = "pkg-1", SourceId = "parcels",
-                OperationKind = OfflineEditOperationKind.Add, Feature = new FeatureEditFeature { ObjectId = -1 },
+                RefusalCount = 1,
+                HasUnclearRefusal = true,
             });
-            await first.EnqueueAsync(new OfflineChangeJournalEntry
+            await first.MarkUploadedAsync("op-add", new FeatureEditResponse
             {
-                OperationId = "op-upd", PackageId = "pkg-1", SourceId = "parcels",
-                OperationKind = OfflineEditOperationKind.Update, Feature = new FeatureEditFeature { ObjectId = -1 },
+                AddResults =
+                [
+                    new FeatureEditResult
+                    {
+                        Succeeded = true,
+                        ObjectId = 9001,
+                    },
+                ],
             });
-            await first.StoreDeliveryAsync("op-add", new OfflineEditDelivery { RefusalCount = 1, HasUnclearRefusal = true });
-            await first.MarkUploadedAsync("op-add", new FeatureEditResponse { AddResults = [new FeatureEditResult { Succeeded = true, ObjectId = 9001 }] });
             await first.MarkRetryAsync(new OfflineRetryCheckpoint
             {
-                OperationId = "op-upd", PackageId = "pkg-1", SourceId = "parcels",
-                AttemptCount = 2, RetryAfterUtc = DateTimeOffset.UtcNow.AddMinutes(-1), Reason = "transient",
+                OperationId = "op-upd",
+                PackageId = "pkg-1",
+                SourceId = "parcels",
+                AttemptCount = 2,
+                RetryAfterUtc = DateTimeOffset.UtcNow.AddMinutes(-1),
+                Reason = "transient",
             });
         }
 
@@ -107,13 +124,8 @@ public sealed class JsonFileOfflineSyncStoreTests : IDisposable
     public async Task Journal_HandlesFailureRetryAndConflictResolution()
     {
         var path = Path.Join(_tempDir, "conflicts.json");
-        var entry = new OfflineChangeJournalEntry
-        {
-            OperationId = "op-upd", PackageId = "pkg-1", SourceId = "parcels",
-            OperationKind = OfflineEditOperationKind.Update, Feature = new FeatureEditFeature { ObjectId = 42 },
-        };
         using var store = new JsonFileOfflineSyncStore(path);
-        await store.EnqueueAsync(entry);
+        await store.EnqueueAsync(Edit("op-upd", OfflineEditOperationKind.Update, 42));
         await store.MarkFailedAsync("op-upd", "permanent");
         Assert.Equal("permanent", Assert.Single(await store.GetFailedAsync("pkg-1")).Reason);
 
@@ -124,7 +136,11 @@ public sealed class JsonFileOfflineSyncStoreTests : IDisposable
 
         await store.MarkConflictAsync(new OfflineConflictEnvelope
         {
-            OperationId = "op-upd", PackageId = "pkg-1", SourceId = "parcels", LocalOperation = retried, Reason = "version mismatch",
+            OperationId = "op-upd",
+            PackageId = "pkg-1",
+            SourceId = "parcels",
+            LocalOperation = retried,
+            Reason = "version mismatch",
         });
         Assert.Single(await store.ListConflictsAsync("pkg-1"));
         await store.ResolveConflictAsync("op-upd");
@@ -137,11 +153,7 @@ public sealed class JsonFileOfflineSyncStoreTests : IDisposable
         var path = Path.Join(_tempDir, "crash.json");
         using (var first = new JsonFileOfflineSyncStore(path))
         {
-            await first.EnqueueAsync(new OfflineChangeJournalEntry
-            {
-                OperationId = "op-1", PackageId = "pkg-1", SourceId = "parcels",
-                OperationKind = OfflineEditOperationKind.Update, Feature = new FeatureEditFeature { ObjectId = 7 },
-            });
+            await first.EnqueueAsync(Edit("op-1", OfflineEditOperationKind.Update, 7));
             await first.StoreDeliveryAsync("op-1", new OfflineEditDelivery { RefusalCount = 2 });
             Assert.Single(await first.GetPendingAsync("pkg-1", 10));
 
@@ -150,15 +162,14 @@ public sealed class JsonFileOfflineSyncStoreTests : IDisposable
             Directory.CreateDirectory(Path.Join(path, "blocker"));
             await Assert.ThrowsAnyAsync<Exception>(() => first.EnqueueAsync(new OfflineChangeJournalEntry
             {
-                OperationId = "op-uncommitted", PackageId = "pkg-1", SourceId = "parcels",
-                OperationKind = OfflineEditOperationKind.Delete, DeleteObjectIds = [99],
+                OperationId = "op-uncommitted",
+                PackageId = "pkg-1",
+                SourceId = "parcels",
+                OperationKind = OfflineEditOperationKind.Delete,
+                DeleteObjectIds = [99],
             }));
             Directory.Delete(path, recursive: true);
-            await first.EnqueueAsync(new OfflineChangeJournalEntry
-            {
-                OperationId = "op-ok", PackageId = "pkg-1", SourceId = "parcels",
-                OperationKind = OfflineEditOperationKind.Update, Feature = new FeatureEditFeature { ObjectId = 8 },
-            });
+            await first.EnqueueAsync(Edit("op-ok", OfflineEditOperationKind.Update, 8));
         }
 
         using var reloaded = new JsonFileOfflineSyncStore(path);
@@ -171,11 +182,7 @@ public sealed class JsonFileOfflineSyncStoreTests : IDisposable
         var path = Path.Join(_tempDir, "claimed.json");
         using (var first = new JsonFileOfflineSyncStore(path))
         {
-            await first.EnqueueAsync(new OfflineChangeJournalEntry
-            {
-                OperationId = "op-1", PackageId = "pkg-1", SourceId = "parcels",
-                OperationKind = OfflineEditOperationKind.Update, Feature = new FeatureEditFeature { ObjectId = 7 },
-            });
+            await first.EnqueueAsync(Edit("op-1", OfflineEditOperationKind.Update, 7));
             await first.StoreDeliveryAsync("op-1", new OfflineEditDelivery { RefusalCount = 2 });
             Assert.Single(await first.GetPendingAsync("pkg-1", 10));
         }
@@ -196,4 +203,14 @@ public sealed class JsonFileOfflineSyncStoreTests : IDisposable
         using var store = new JsonFileOfflineSyncStore(path);
         await Assert.ThrowsAsync<JsonException>(() => store.GetCheckpointAsync("pkg-1", "parcels"));
     }
+
+    private static OfflineChangeJournalEntry Edit(string operationId, OfflineEditOperationKind kind, long objectId)
+        => new()
+        {
+            OperationId = operationId,
+            PackageId = "pkg-1",
+            SourceId = "parcels",
+            OperationKind = kind,
+            Feature = new FeatureEditFeature { ObjectId = objectId },
+        };
 }

@@ -85,12 +85,33 @@ public sealed partial class JsonFileOfflineSyncStore :
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceId);
-        var idSet = new HashSet<string>(featureIds ?? [], StringComparer.Ordinal);
-        var oidSet = new HashSet<long>(objectIds ?? []);
-        await MutateAsync(state => state.Features.RemoveAll(f =>
-            SamePackageSource(f.PackageId, f.SourceId, packageId, sourceId)
-            && ((f.Feature.Id is not null && idSet.Contains(f.Feature.Id))
-                || (f.ObjectId is { } oid && oidSet.Contains(oid)))), cancellationToken).ConfigureAwait(false);
+        var filter = new FeatureDeletionFilter(
+            packageId,
+            sourceId,
+            new HashSet<string>(featureIds ?? [], StringComparer.Ordinal),
+            new HashSet<long>(objectIds ?? []));
+        await MutateAsync(state => state.Features.RemoveAll(f => MatchesDeletedFeature(f, filter)), cancellationToken).ConfigureAwait(false);
+    }
+
+    private readonly record struct FeatureDeletionFilter(
+        string PackageId,
+        string SourceId,
+        HashSet<string> FeatureIds,
+        HashSet<long> ObjectIds);
+
+    private static bool MatchesDeletedFeature(PersistedOfflineFeature feature, FeatureDeletionFilter filter)
+    {
+        if (!SamePackageSource(feature.PackageId, feature.SourceId, filter.PackageId, filter.SourceId))
+        {
+            return false;
+        }
+
+        if (feature.Feature.Id is not null && filter.FeatureIds.Contains(feature.Feature.Id))
+        {
+            return true;
+        }
+
+        return feature.ObjectId is { } oid && filter.ObjectIds.Contains(oid);
     }
 
     /// <summary>Persists a conflict envelope.</summary>
