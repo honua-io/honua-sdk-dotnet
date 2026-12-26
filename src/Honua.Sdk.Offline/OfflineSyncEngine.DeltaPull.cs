@@ -151,6 +151,8 @@ public sealed partial class OfflineSyncEngine
         return records;
     }
 
+    private static readonly string[] ObjectIdFieldCandidates = ["OBJECTID", "objectid", "FID", "fid", "id"];
+
     private static void AppendParsedFeatures(List<FeatureRecord> target, IReadOnlyList<string>? payloads)
     {
         if (payloads is null)
@@ -158,34 +160,36 @@ public sealed partial class OfflineSyncEngine
             return;
         }
 
-        foreach (var json in payloads)
-        {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            var attributes = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            if (root.TryGetProperty("attributes", out var attrEl) && attrEl.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var prop in attrEl.EnumerateObject())
-                {
-                    attributes[prop.Name] = prop.Value.Clone();
-                }
-            }
+        target.AddRange(payloads.Select(ParseDeltaFeature));
+    }
 
-            JsonElement? geometry = root.TryGetProperty("geometry", out var geomEl) && geomEl.ValueKind != JsonValueKind.Null
-                ? geomEl.Clone()
-                : null;
-            target.Add(new FeatureRecord
+    private static FeatureRecord ParseDeltaFeature(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var attributes = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (root.TryGetProperty("attributes", out var attrEl) && attrEl.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var prop in attrEl.EnumerateObject())
             {
-                Id = ExtractFeatureId(attributes),
-                Attributes = attributes,
-                Geometry = geometry,
-            });
+                attributes[prop.Name] = prop.Value.Clone();
+            }
         }
+
+        JsonElement? geometry = root.TryGetProperty("geometry", out var geomEl) && geomEl.ValueKind != JsonValueKind.Null
+            ? geomEl.Clone()
+            : null;
+        return new FeatureRecord
+        {
+            Id = ExtractFeatureId(attributes),
+            Attributes = attributes,
+            Geometry = geometry,
+        };
     }
 
     private static string? ExtractFeatureId(Dictionary<string, JsonElement> attributes)
     {
-        foreach (var key in (string[])["OBJECTID", "objectid", "FID", "fid", "id"])
+        foreach (var key in ObjectIdFieldCandidates)
         {
             if (attributes.TryGetValue(key, out var value))
             {
