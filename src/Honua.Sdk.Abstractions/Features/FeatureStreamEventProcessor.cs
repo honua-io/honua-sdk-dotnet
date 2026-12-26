@@ -1,8 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
-
 namespace Honua.Sdk.Abstractions.Features;
 
 /// <summary>
@@ -43,7 +41,7 @@ public sealed record FeatureStreamEventProcessResult
 /// </summary>
 public sealed class FeatureStreamEventProcessor
 {
-    private readonly Dictionary<string, StreamCursor> _cursors = new(StringComparer.Ordinal);
+    private readonly Dictionary<StreamKey, StreamCursor> _cursors = new();
     private readonly object _gate = new();
 
     /// <summary>
@@ -115,14 +113,20 @@ public sealed class FeatureStreamEventProcessor
             LastSequenceToken = cursor.LastSequenceToken
         };
 
-    private static string GetCursorKey(FeatureStreamEvent featureEvent)
-        => string.Join(
-            "|",
+    private static StreamKey GetCursorKey(FeatureStreamEvent featureEvent)
+        => new(
             featureEvent.SubscriptionId,
             featureEvent.Source.ServiceId ?? string.Empty,
-            featureEvent.Source.LayerId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            featureEvent.Source.LayerId,
             featureEvent.Source.CollectionId ?? string.Empty,
             featureEvent.Source.TypeName ?? string.Empty);
+
+    private readonly record struct StreamKey(
+        string SubscriptionId,
+        string ServiceId,
+        int? LayerId,
+        string CollectionId,
+        string TypeName);
 
     private readonly record struct StreamCursor(long? LastSequenceNumber, string? LastSequenceToken);
 }
