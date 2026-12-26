@@ -132,7 +132,7 @@ internal static class SnappyDecoder
 
         internal void CopyLiteral(ReadOnlySpan<byte> input, ref int pos, int length)
         {
-            if (length < 0 || pos + length > input.Length || _pos + length > _data.Length)
+            if (length < 0 || length > input.Length - pos || length > _data.Length - _pos)
             {
                 throw new InvalidDataException("Snappy literal extends past input or output bounds.");
             }
@@ -144,7 +144,7 @@ internal static class SnappyDecoder
 
         internal void CopyBackReference(int offset, int length)
         {
-            if (offset <= 0 || offset > _pos || _pos + length > _data.Length)
+            if (offset <= 0 || offset > _pos || length < 0 || length > _data.Length - _pos)
             {
                 throw new InvalidDataException("Snappy copy offset or length is out of bounds.");
             }

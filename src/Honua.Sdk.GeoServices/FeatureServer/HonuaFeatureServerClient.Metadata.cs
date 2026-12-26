@@ -73,7 +73,7 @@ public sealed partial class HonuaFeatureServerClient
 
         foreach (var child in folders)
         {
-            if (string.IsNullOrWhiteSpace(child) || child is "." or ".." || visited.Count >= MaxDiscoveryFolders)
+            if (string.IsNullOrWhiteSpace(child) || !AreValidServiceIdSegments(child.Split('/')) || visited.Count >= MaxDiscoveryFolders)
             {
                 continue;
             }

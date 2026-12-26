@@ -19,7 +19,7 @@ public sealed class FeatureServerDiscoveryTests
             requested.Add(path);
             return path switch
             {
-                "/rest/services" => Json("""{"folders":["Utilities","Utilities","."],"services":[{"name":"Parks","type":"FeatureServer"},{"name":"Basemap","type":"MapServer"}]}"""),
+                "/rest/services" => Json("""{"folders":["Utilities","Utilities",".","a/.."],"services":[{"name":"Parks","type":"FeatureServer"},{"name":"Basemap","type":"MapServer"}]}"""),
                 "/rest/services/Utilities" => Json("""{"folders":[],"services":[{"name":"Utilities/Water","type":"FeatureServer"}]}"""),
                 "/rest/services/Parks/FeatureServer" => Json("""{"layers":[{"id":0,"name":"City Parks","geometryType":"esriGeometryPolygon"}]}"""),
                 "/rest/services/Utilities/Water/FeatureServer" => Json("""{"layers":[{"id":2,"name":"Hydrants","geometryType":"esriGeometryPoint"}]}"""),
