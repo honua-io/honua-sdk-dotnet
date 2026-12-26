@@ -193,7 +193,7 @@ public sealed record OpsProposalHumanReviewGrant
     [JsonPropertyName("capability")]
     public string Capability { get; init; } = string.Empty;
 
-    /// <inheritdoc />
+    /// <summary>Formats the review grant with its capability redacted.</summary>
     public override string ToString()
         => $"OpsProposalHumanReviewGrant {{ ScopeId = {ScopeId}, ProposalId = {ProposalId}, ProposalVersion = {ProposalVersion}, PlanHash = {PlanHash}, ExpiresAt = {ExpiresAt}, Capability = {HonuaAuthenticationSupport.RedactSecret(Capability)} }}";
 }
