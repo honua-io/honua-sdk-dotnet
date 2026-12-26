@@ -16,9 +16,12 @@ public sealed partial class HonuaCatalogClient
         var filtered = FilterAndSortItems(items, options).ToList();
         var totalCount = filtered.Count;
         var paged = PageItems(filtered, options).ToList().AsReadOnly();
-        var nextOffset = options.Limit.HasValue && options.Offset.GetValueOrDefault() + options.Limit.Value < totalCount
-            ? options.Offset.GetValueOrDefault() + options.Limit.Value
-            : (int?)null;
+        var offset = options.Offset.GetValueOrDefault();
+        var nextOffset = options.Limit is > 0 and var limit
+            && (long)offset + limit < totalCount
+            && (long)offset + limit <= int.MaxValue
+                ? offset + limit
+                : (int?)null;
 
         return new CatalogSearchResult
         {

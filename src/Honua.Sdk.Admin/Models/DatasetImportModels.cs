@@ -25,9 +25,10 @@ public sealed record DatasetJobPollOptions
             throw new ArgumentOutOfRangeException(nameof(PollInterval), PollInterval, "PollInterval must be greater than zero.");
         }
 
-        if (Timeout <= TimeSpan.Zero)
+        var maxTimeout = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+        if (Timeout <= TimeSpan.Zero || Timeout > maxTimeout)
         {
-            throw new ArgumentOutOfRangeException(nameof(Timeout), Timeout, "Timeout must be greater than zero.");
+            throw new ArgumentOutOfRangeException(nameof(Timeout), Timeout, "Timeout must be positive and at most ~49.7 days.");
         }
     }
 }
