@@ -54,7 +54,9 @@ public sealed class HonuaAgentToolkitTests
         });
 
         var aiFunctions = toolkit.GetAIFunctions();
-        Assert.Equal(["honua_query_features", "honua_describe_layer"], aiFunctions.Select(f => f.Name));
+        Assert.Equal(
+            ["honua_query_features", "honua_describe_layer", "honua_list_services", "honua_list_layers", "honua_layer_count", "honua_layer_statistics"],
+            aiFunctions.Select(f => f.Name));
 
         var queryFn = Assert.Single(aiFunctions, f => f.Name == "honua_query_features");
         var aiResult = await queryFn.InvokeAsync(new AIFunctionArguments
@@ -113,9 +115,9 @@ public sealed class HonuaAgentToolkitTests
     public async Task Toolkit_ScenesAndPortalSearch_ReturnDeterministicEnvelopes()
     {
         var toolkit = CreateFullToolkit();
-        Assert.Equal(6, toolkit.ToMcpTools().Count);
-        Assert.Equal(6, toolkit.ToOpenAiTools().Count);
-        Assert.Equal(6, toolkit.ToAnthropicTools().Count);
+        Assert.Equal(7, toolkit.ToMcpTools().Count);
+        Assert.Equal(7, toolkit.ToOpenAiTools().Count);
+        Assert.Equal(7, toolkit.ToAnthropicTools().Count);
 
         var sceneList = await toolkit.InvokeAsync("honua_list_scenes");
         Assert.True(sceneList.Ok);
