@@ -1,0 +1,75 @@
+# Honua .NET SDK
+
+> Official .NET client libraries for Honua Server (v7.0.0, `net11.0` only — requires the .NET 11 SDK pinned in `global.json`).
+
+## Entry points
+
+- `services.AddHonua(o => { o.BaseAddress = ...; })`: single DI call registering enabled core clients.
+- `services.AddHonuaClient(o => { o.BaseAddress = ...; })`: returns composable `IHonuaBuilder` for DI hosts.
+- `IHonuaClient`: unified facade exposing every enabled protocol and admin client.
+- `HonuaClient.Create(new Uri(...), o => ...)`: standalone disposable client for tools without a DI host.
+
+## Packages (19 shipped in lockstep)
+
+- `Honua.Sdk`: Umbrella / meta package for the Honua .NET SDK.
+- `Honua.Sdk.AI`: Opt-in, NativeAOT-compatible `Microsoft.Extensions.AI` (`AIFunction`) and Model Context Protocol (MCP) tool adapters with safety guardrails for Honua Server.
+- `Honua.Sdk.Abstractions`: Shared, provider-neutral contracts used across the Honua .NET SDK.
+- `Honua.Sdk.Admin`: REST client for the Honua Admin API: service settings, secure database connections, published layers, styles, identity providers, RBAC, users, license, observability, deploy plans, alert rules, feature-event replay, and streaming subscriber operations.
+- `Honua.Sdk.Arrow`: Opt-in Apache Arrow columnar streaming extensions for `Honua.Sdk.OgcFeatures` and `Honua.Sdk.GeoServices`.
+- `Honua.Sdk.Catalogs`: REST clients for the Honua metadata catalog endpoints — both **STAC** (SpatioTemporal Asset Catalog) and **OGC API Records**.
+- `Honua.Sdk.Cli`: The Honua command-line tool, installed as the global .NET tool `honua`.
+- `Honua.Sdk.Cog`: Cloud-Optimized GeoTIFF (COG) managed tile client and bounded HTTP Range session for Honua Server.
+- `Honua.Sdk.ConsoleShare`: Browser-safe Console Share client and shared contracts for Honua Console hosts (Blazor Web and optional .NET MAUI Blazor Hybrid).
+- `Honua.Sdk.Coverages`: OGC API - Coverages and OGC WCS 2.0.1 client library for [Honua Server](https://github.com/honua-io/honua-server).
+- `Honua.Sdk.Field`: Contracts and pure-.NET helpers for field-data-capture apps built on the Honua SDK: form definitions and sections, field types and validation rules, calculated expressions, duplicate detection, and a record-state-machine workflow.
+- `Honua.Sdk.GeoServices`: REST clients for the Honua FeatureServer (GeoServices REST GeoServices-compatible) read, query, statistics, and apply-edits API, plus the GeoServices NAServer routing, service-area, and closest-facility client.
+- `Honua.Sdk.Geometry`: NetTopologySuite-backed geometry and CRS helpers used across the Honua .NET SDK: spatial-reference parsing (`HonuaSpatialReference`), ProjNet coordinate transforms (`HonuaCoordinateTransformer`), planar analysis (`HonuaPlanarGeometryAnalyzer`: distance, length, area, buffer, simplify, nearest points), geofence evaluation, and GeoJSON / GeoServices JSON / GML geometry converters (gRPC geometry conversion lives in `Honua.Sdk.Grpc.GrpcGeometryConverter`).
+- `Honua.Sdk.Grpc`: gRPC client for Honua native services.
+- `Honua.Sdk.Offline`: Provider-neutral offline sync engine.
+- `Honua.Sdk.OgcFeatures`: REST client for the Honua OGC API Features endpoint: landing page, conformance, collections, JSON-Schema queryables, items with CQL2 filtering, automatic next-link paging, and raw responses for non-JSON encodings such as GML, CSV, or HTML.
+- `Honua.Sdk.Processes`: Browser-safe OGC API Processes REST client and shared job models for Honua Console hosts.
+- `Honua.Sdk.Scenes`: REST client for Honua 3D scene discovery: list scenes, fetch scene metadata, and resolve render-ready endpoint URLs (3D Tiles, terrain, I3S, elevation profile) for renderers such as CesiumJS or the `<honua-scene>` web component.
+- `Honua.Sdk.Spec`: REST and SSE client for the Honua spec workspace API.
+
+## Documentation
+
+- [Honua .NET SDK documentation](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/README.md): What this docs directory holds and in what order to read it, from the quickstart through the per-surface guides to the hosted API reference.
+- [Automate Admin alerts, webhook channels, schedules, and dataset import/export](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/admin-ops-automation.md): Manage alert zones, rules, and observability incidents, control webhook delivery channels and dead-letter redrive, publish cron workflow schedules, and import or export datasets with Honua.Sdk.Admin.
+- [API reference](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/api-reference.md): Where the hosted DocFX reference lives and how it is organised, for readers who want type-level detail rather than task-level guidance.
+- [How the packages relate](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/architecture.md): A one-page map of the Honua.Sdk packages: which package owns which surface, what depends on what, and why the abstractions package sits underneath.
+- [Authenticate a client](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/authentication.md): Static credentials for simple deployments and provider delegates for dynamic ones: API keys, bearer tokens, and request-aware access tokens.
+- [Manage branch versions, edit sessions, reconcile, and post](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/branch-versioning.md): Create branch versions, scope read and edit sessions with IAsyncDisposable handles, reconcile conflicts, and post changes onto DEFAULT using IHonuaVersionManagementClient.
+- [Browser and WASM support matrix](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/browser-wasm-support.md): What this SDK considers browser-supported, which packages work under WebAssembly, and which surfaces are unavailable there.
+- [Cross-cutting client behaviour](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/client-behavior.md): What applies to every client regardless of protocol: timeouts, retries, cancellation, header propagation and error mapping.
+- [Read PMTiles, Zarr, FlatGeobuf, and GeoParquet](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/cloud-native-formats.md): Stream PMTiles v3 archives and Zarr v2/v3 multidimensional arrays over HTTP, and decode FlatGeobuf and GeoParquet payloads into NetTopologySuite features.
+- [Compatibility policy](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/compatibility.md): The two contracts this SDK treats separately - the public API surface and the server protocol - and what counts as a breaking change to each.
+- [Contracts Honua Console depends on](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/console-client-contracts.md): Console uses this SDK as its .NET contract boundary for the Blazor host, shared Razor components and the MAUI hybrid host. What that pins, and what may not change without coordination.
+- [Collect a support bundle](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/diagnostic-bundles.md): honua doctor builds a bounded, sanitized artifact locally and uploads nothing. What it gathers, what it redacts, and what to send.
+- [Read and write features](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/feature-edits.md): Reads and writes are separate SDK surfaces with different guarantees. How to perform edits, and what the server enforces on the way through.
+- [What this repository owns](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/features/README.md): The official .NET client libraries and shared abstractions this repo ships, and where each surface lives across the Honua.Sdk packages.
+- [Evaluate geofences](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/geofencing.md): The host-neutral geofence evaluator in Honua.Sdk.Geometry: defining zones, evaluating positions, and how it relates to server-side alerting.
+- [Analyse geometry locally](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/geometry-analysis.md): Honua.Sdk.Geometry runs in-process, so these operations need no server round trip. What it computes and where its limits are.
+- [Query MapServer, WMS, and WMTS compatibility services](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/map-wms-wmts.md): Render images, identify and find features, read legends, and fetch tiles over GeoServices MapServer, OGC WMS 1.3.0/1.1.1, and OGC WMTS 1.0.0.
+- [Connect to MCP servers and adapt tools for Microsoft.Extensions.AI](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/mcp-and-ai-tools.md): Consume Streamable-HTTP MCP servers with IHonuaMcpClient and bridge discovered remote tools into Microsoft.Extensions.AI AIFunction instances with AsAIFunctionsAsync.
+- [Metadata and catalog parity](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/metadata-catalog-parity.md): The stable, non-UI metadata and catalog reads this repo exposes, and how they line up with the server surfaces behind them.
+- [Compatibility debt carried into 6.0](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/migration-2.0.md): What remains publicly incompatible in the 5.x line and why, so a consumer planning an upgrade to 6.0.0 knows before starting rather than during.
+- [Upgrading to 6.0.0](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/migration-6.0.md): Breaking changes in Honua .NET SDK 6.0.0 and exact code updates for consumers upgrading from 5.x.
+- [Upgrading to 7.0.0](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/migration-7.0.md): Breaking changes in Honua .NET SDK 7.0.0 and exact code updates for consumers upgrading from 6.x.
+- [Start with gRPC and cloud-native files](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/native-data-paths.md): Use gRPC for authenticated live data and edits, and PMTiles, GeoParquet and COG through the CDN for public and read-heavy data.
+- [Offline sync core](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/offline-sync-core.md): How the abstractions package models disconnected work and replica sync, and which pieces a field application has to supply itself.
+- [Plugin contracts](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/plugin-contracts.md): The host-neutral plugin interfaces in Honua.Sdk.Abstractions.Plugins, for extending a host without depending on its runtime.
+- [Print maps, render static images, query temporal history, H3, and WebSocket streams](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/printing-static-temporal-h3-streaming.md): Export print layouts, build and fetch static map images, inspect temporal history and rollbacks, run H3 spatial aggregations, and subscribe to live WebSocket feature streams.
+- [Author a geoprocessing process](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/process-authoring.md): Writing Honua GP processes against the SDK: the contract a process implements, how parameters are declared, and how results are returned.
+- [Install the SDK and make your first call](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/quickstart.md): Two paths: a 60-second single-package hello, and a seven-step tour registering every client through dependency injection.
+- [Discover and open 3D scenes](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/scenes.md): Portable scene discovery and opening through Honua.Sdk.Scenes, for clients rendering 3D content.
+- [Source facade](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/source-facade.md): An additive, source-oriented abstraction over the protocol-native clients, for code that should not care which protocol answers.
+- [Spec and workspace contracts](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/spec-workspace-contracts.md): Honua.Sdk.Spec as the client-stable contract package: what it guarantees across versions and what belongs behind it.
+- [Consume Terrain-RGB, Quantized-Mesh, and VectorTileServer](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/terrain-and-vector-tiles.md): Fetch elevation tiles and decode heights with IHonuaTerrainClient and TerrainElevationDecoder, and read styles, sprites, glyphs, tilemaps, and MVT tiles with IHonuaVectorTileServerClient.
+- [When integration does not work](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/troubleshooting.md): The failures readers actually hit when wiring the SDK into an application, listed by symptom before cause.
+- [Import and export XLSForm workbooks from the command line](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/docs/xlsform-cli.md): honua forms import turns an XLSForm workbook into a draft form for a layer; honua forms export downloads a published form as a workbook; --local converts without a server.
+
+## Core pages
+
+- [README](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/README.md): overview, install, and quick usage.
+- [INSTALL](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/INSTALL.md): NuGet, GitHub Packages, prereleases, and authentication.
+- [COMPATIBILITY](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/COMPATIBILITY.md): SemVer, deprecation window, and breaking-change policy.
