@@ -25,9 +25,10 @@ public sealed class ProcessesBatch6AdversarialAuditTests
     }
 
     [Theory]
-    [InlineData(0)]
     [InlineData(-10)]
-    public void ResolveNearStep_RejectsNonPositiveSearchRadius(double radius)
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void ResolveNearStep_RejectsNegativeOrNonFiniteSearchRadius(double radius)
     {
         var input = HonuaLayerReference.FromGeoJson("""{"type":"FeatureCollection","features":[]}""");
         var near = HonuaLayerReference.FromGeoJson("""{"type":"FeatureCollection","features":[]}""");
@@ -38,10 +39,24 @@ public sealed class ProcessesBatch6AdversarialAuditTests
                 new HonuaNearRequest { NearLayer = near, SearchRadius = radius }));
     }
 
+    [Fact]
+    public void ResolveNearStep_AllowsZeroSearchRadiusForUnboundedSearch()
+    {
+        var input = HonuaLayerReference.FromGeoJson("""{"type":"FeatureCollection","features":[]}""");
+        var near = HonuaLayerReference.FromGeoJson("""{"type":"FeatureCollection","features":[]}""");
+
+        var (_, inputs) = HonuaGeoprocessingFluentExtensions.ResolveNearStep(
+            input,
+            new HonuaNearRequest { NearLayer = near, SearchRadius = 0 });
+
+        Assert.Equal("0", inputs["searchRadius"].GetString());
+    }
+
     [Theory]
-    [InlineData(0)]
     [InlineData(-10)]
-    public async Task NearTableAsync_RejectsNonPositiveSearchRadius(double radius)
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public async Task NearTableAsync_RejectsNegativeOrNonFiniteSearchRadius(double radius)
     {
         var calls = new List<(string ProcessId, string? IdempotencyKey, System.Text.Json.JsonElement Inputs)>();
         var client = RecordingProcessesTestFixture.CreateRecordingClient(calls);
@@ -52,6 +67,21 @@ public sealed class ProcessesBatch6AdversarialAuditTests
             client.NearTableAsync(
                 input,
                 new HonuaNearTableRequest { NearLayer = near, SearchRadius = radius }));
+    }
+
+    [Fact]
+    public async Task NearTableAsync_AllowsZeroSearchRadiusForUnboundedSearch()
+    {
+        var calls = new List<(string ProcessId, string? IdempotencyKey, System.Text.Json.JsonElement Inputs)>();
+        var client = RecordingProcessesTestFixture.CreateRecordingClient(calls);
+        var input = HonuaLayerReference.FromGeoJson("""{"type":"FeatureCollection","features":[]}""");
+        var near = HonuaLayerReference.FromGeoJson("""{"type":"FeatureCollection","features":[]}""");
+
+        _ = await client.NearTableAsync(
+            input,
+            new HonuaNearTableRequest { NearLayer = near, SearchRadius = 0 });
+
+        Assert.Equal("0", Assert.Single(calls).Inputs.GetProperty("searchRadius").GetString());
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler

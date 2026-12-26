@@ -257,7 +257,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
 
         if (request.SearchRadius is { } radius)
         {
-            inputs["searchRadius"] = HonuaLayerDestination.SerializeString(FormatPositiveNumber(radius, nameof(request.SearchRadius)));
+            inputs["searchRadius"] = HonuaLayerDestination.SerializeString(FormatNonNegativeNumber(radius, nameof(request.SearchRadius)));
         }
 
         return inputs;
