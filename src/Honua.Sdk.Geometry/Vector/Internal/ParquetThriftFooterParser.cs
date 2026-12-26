@@ -17,6 +17,7 @@ internal static partial class ParquetThriftFooterParser
     internal const int TypeByteArray = 6;
     internal const int TypeFixedLengthByteArray = 7;
     internal const int CodecUncompressed = 0;
+    internal const int CodecSnappy = 1;
     internal const int CodecGzip = 2;
     internal const int CodecZstd = 6;
     internal const int PageTypeDataPage = 0;

@@ -19,6 +19,7 @@ internal static partial class ParquetThriftFooterParser
             CodecUncompressed => compressed.Length == uncompressedSize
                 ? compressed.ToArray()
                 : throw new InvalidDataException($"A Parquet page holds {compressed.Length} bytes instead of {uncompressedSize}."),
+            CodecSnappy => SnappyDecoder.Decompress(compressed, uncompressedSize, maxBytes),
             CodecGzip => Decompress(compressed, uncompressedSize, static stream => new GZipStream(stream, CompressionMode.Decompress)),
             CodecZstd when !OperatingSystem.IsBrowser() =>
                 Decompress(compressed, uncompressedSize, static stream => new ZstandardStream(stream, CompressionMode.Decompress)),

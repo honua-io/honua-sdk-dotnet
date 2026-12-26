@@ -111,25 +111,35 @@ internal static class CogTileCodec
 
         if (string.Equals(compression, "DEFLATE", StringComparison.OrdinalIgnoreCase))
         {
-            return DecompressDeflate(compressed, expectedBytes);
+            return DecompressStream(compressed, expectedBytes, "DEFLATE", static input => new ZLibStream(input, CompressionMode.Decompress));
+        }
+
+        if (string.Equals(compression, "LZW", StringComparison.OrdinalIgnoreCase))
+        {
+            return TiffLzwDecoder.Decompress(compressed, expectedBytes);
+        }
+
+        if (!OperatingSystem.IsBrowser() && string.Equals(compression, "ZSTD", StringComparison.OrdinalIgnoreCase))
+        {
+            return DecompressStream(compressed, expectedBytes, "ZSTD", static input => new ZstandardStream(input, CompressionMode.Decompress));
         }
 
         throw new HonuaCogException(
             "unsupported-compression",
-            $"Direct managed client decoding supports NONE and DEFLATE; '{compression}' requires Honua Server managed tile serving or durable promotion.");
+            $"Direct managed client decoding supports NONE, DEFLATE, LZW, and ZSTD; '{compression}' requires Honua Server managed tile serving or durable promotion.");
     }
 
-    private static byte[] DecompressDeflate(byte[] compressed, int maxBytes)
+    private static byte[] DecompressStream(byte[] compressed, int maxBytes, string codecName, Func<Stream, Stream> createStream)
     {
         try
         {
             using var input = new MemoryStream(compressed, writable: false);
-            using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+            using var codec = createStream(input);
             using var output = new MemoryStream(Math.Min(maxBytes, MaxInitialStreamCapacity));
             var buffer = new byte[Math.Min(16_384, Math.Max(1024, maxBytes))];
             long total = 0;
             int read;
-            while ((read = zlib.Read(buffer, 0, buffer.Length)) > 0)
+            while ((read = codec.Read(buffer, 0, buffer.Length)) > 0)
             {
                 total += read;
                 if (total > maxBytes)
@@ -146,7 +156,7 @@ internal static class CogTileCodec
         {
             throw new HonuaCogException(
                 "decoder-failed",
-                "Failed to decompress DEFLATE COG tile payload.",
+                $"Failed to decompress {codecName} COG tile payload.",
                 new HonuaCogErrorDetails { InnerException = ex });
         }
     }
