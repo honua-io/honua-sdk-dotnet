@@ -46,7 +46,7 @@ public sealed class HonuaSensorThingsPagingAndIngestTests
     {
         var nextLink = "https://evil.example/sta/v1.1/Observations?$skip=1";
         using var handler = new StubHandler((_, _) =>
-            Task.FromResult(Json(200, $$"""{"value":[],"@iot.nextLink":"{{nextLink}}"}""")));
+            Task.FromResult(Json(200, $$"""{"value":[{"@iot.id":1,"@iot.selfLink":"https://example.test/sta/v1.1/Observations(1)","phenomenonTime":"2026-01-01T00:00:00Z","result":1}],"@iot.nextLink":"{{nextLink}}"}""")));
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://example.test") };
         var client = new HonuaSensorThingsClient(http);
 
@@ -54,14 +54,16 @@ public sealed class HonuaSensorThingsPagingAndIngestTests
         {
             await foreach (var _ in client.EnumerateObservationsAsync())
             {
+                // Drain stream until the cross-origin guard throws.
             }
         });
 
         nextLink = "/sta/v1.1/Observations";
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var _ in client.EnumerateObservationsAsync())
             {
+                // Drain stream until the repeated-link guard throws.
             }
         });
 
@@ -70,6 +72,7 @@ public sealed class HonuaSensorThingsPagingAndIngestTests
         {
             await foreach (var _ in client.EnumerateObservationsAsync())
             {
+                // Drain stream until the protocol-relative guard throws.
             }
         });
     }

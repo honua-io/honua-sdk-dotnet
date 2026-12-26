@@ -127,23 +127,30 @@ public sealed partial class HonuaSensorThingsClient
         string label,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-        string? nextPath = firstPath;
-        while (!string.IsNullOrWhiteSpace(nextPath))
-        {
-            if (!visited.Add(nextPath))
+        var pages = LinkPager.ReadPagesAsync(
+            firstPath,
+            async (path, ct) =>
             {
-                throw new InvalidOperationException($"SensorThings pagination detected a repeated @iot.nextLink '{nextPath}'.");
-            }
+                var page = await GetJsonAsync(new JsonRequest<StaEntitySet<T>>(path, typeInfo, label), ct)
+                    .ConfigureAwait(false);
+                var nextPath = ResolveNextLink(page.NextLink);
+                return new LinkedPage<StaEntitySet<T>, string>(
+                    page,
+                    page.Value.Count,
+                    nextPath is null ? null : () => nextPath)
+                {
+                    ExpectedRows = page.Count,
+                };
+            },
+            maxPages: null,
+            cancellationToken);
 
-            var page = await GetJsonAsync(new JsonRequest<StaEntitySet<T>>(nextPath, typeInfo, label), cancellationToken)
-                .ConfigureAwait(false);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
             foreach (var item in page.Value)
             {
                 yield return item;
             }
-
-            nextPath = ResolveNextLink(page.NextLink);
         }
     }
 
