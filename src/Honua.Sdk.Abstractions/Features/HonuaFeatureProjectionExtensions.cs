@@ -129,6 +129,42 @@ public static class HonuaFeatureProjectionExtensions
         }
     }
 
+    /// <summary>Executes a feature query and streams individual <see cref="FeatureRecord"/> items across pages.</summary>
+    public static async IAsyncEnumerable<FeatureRecord> QueryFeaturesAsync(
+        this IHonuaSource source,
+        SourceQuery? query = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        await foreach (var page in source.QueryPagesAsync(query, cancellationToken).ConfigureAwait(false))
+        {
+            foreach (var feature in page.Features)
+            {
+                yield return feature;
+            }
+        }
+    }
+
+    /// <summary>Executes a feature query and streams individual strongly typed features across pages.</summary>
+    public static async IAsyncEnumerable<T> QueryFeaturesAsync<T>(
+        this IHonuaSource source,
+        JsonTypeInfo<T> jsonTypeInfo,
+        SourceQuery? query = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+
+        await foreach (var page in source.QueryPagesAsync(query, cancellationToken).ConfigureAwait(false))
+        {
+            foreach (var feature in page.Features)
+            {
+                yield return feature.Deserialize(jsonTypeInfo);
+            }
+        }
+    }
+
     /// <summary>Drains feature query pages into one strongly typed result envelope.</summary>
     public static Task<FeatureQueryResult<T>> QueryAllAsync<T>(
         this IHonuaSource source,
