@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
 using Honua.Sdk.Abstractions.Http;
@@ -31,10 +32,13 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
     private readonly Func<Uri, IReadOnlyDictionary<string, string>, CancellationToken, Task<WebSocket>> _socketFactory;
     private readonly ConcurrentDictionary<string, AttachedSubscription> _attached = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
+    private readonly object _sessionGate = new();
     private FeatureStreamConnectionSession? _session;
     private FeatureStreamBackpressureOptions _backpressure = new();
     private TimeSpan? _heartbeatInterval;
     private string? _clientLabel;
+    private int _lifecycleUsers;
+    private bool _lifecycleLockDisposed;
     private int _disposed;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaFeatureStreamClient"/> class from DI options.</summary>
@@ -184,30 +188,35 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
     /// <summary>Closes the active WebSocket session and releases client resources.</summary>
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        if (!TryBeginDispose(out var session, out var disposeLock))
         {
             return;
         }
 
-        var session = Interlocked.Exchange(ref _session, null);
         if (session is not null)
         {
             await session.DisposeAsync().ConfigureAwait(false);
         }
 
-        _lifecycleLock.Dispose();
+        if (disposeLock)
+        {
+            _lifecycleLock.Dispose();
+        }
     }
 
     /// <summary>Synchronously aborts any active WebSocket session and releases client resources.</summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        if (!TryBeginDispose(out var session, out var disposeLock))
         {
             return;
         }
 
-        Interlocked.Exchange(ref _session, null)?.Dispose();
-        _lifecycleLock.Dispose();
+        session?.Dispose();
+        if (disposeLock)
+        {
+            _lifecycleLock.Dispose();
+        }
     }
 
     private async Task<(FeatureStreamConnectionSession? Session, FeatureStreamSubscriptionBuffer? Buffer, Exception? Fault)> OpenSubscriptionAsync(
@@ -257,47 +266,162 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
             : AcquireSessionAsync(cancellationToken);
     }
 
+    [SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "Ownership transfers to _session when published; otherwise DisposeAsync is awaited.")]
     private async Task<FeatureStreamConnectionSession> ReplaceSessionAsync(
         IEnumerable<SubscriptionStart> subscriptions,
         CancellationToken cancellationToken)
     {
-        await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        EnterLifecycle();
         try
         {
-            var session = await OpenNextSessionAsync(cancellationToken).ConfigureAwait(false);
+            await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await AttachSubscriptionsAsync(session, subscriptions, cancellationToken).ConfigureAwait(false);
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+                var session = await OpenNextSessionAsync(cancellationToken).ConfigureAwait(false);
+                var published = false;
+                try
+                {
+                    await AttachSubscriptionsAsync(session, subscriptions, cancellationToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    // Published after the attached subscriptions, so that a running reader subscribes after them and its cursor wins.
+                    published = TryPublishSession(session);
+                }
+
+                if (!published)
+                {
+                    await session.DisposeAsync().ConfigureAwait(false);
+                }
+
+                ObjectDisposedException.ThrowIf(!published, this);
+                return session;
             }
             finally
             {
-                // Published after the attached subscriptions, so that a running reader subscribes after them and its cursor wins.
-                _session = session;
+                _lifecycleLock.Release();
             }
-
-            return session;
         }
         finally
         {
-            _lifecycleLock.Release();
+            ExitLifecycle();
         }
     }
 
+    [SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "Ownership transfers to _session when published; otherwise DisposeAsync is awaited.")]
     private async Task<FeatureStreamConnectionSession> AcquireSessionAsync(CancellationToken cancellationToken)
     {
-        await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        EnterLifecycle();
         try
         {
-            if (_session is { IsHealthy: true } current)
+            await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                return current;
-            }
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+                if (_session is { IsHealthy: true } current)
+                {
+                    return current;
+                }
 
-            return _session = await OpenNextSessionAsync(cancellationToken).ConfigureAwait(false);
+                var session = await OpenNextSessionAsync(cancellationToken).ConfigureAwait(false);
+                var published = TryPublishSession(session);
+                if (!published)
+                {
+                    await session.DisposeAsync().ConfigureAwait(false);
+                }
+
+                ObjectDisposedException.ThrowIf(!published, this);
+                return session;
+            }
+            finally
+            {
+                _lifecycleLock.Release();
+            }
         }
         finally
         {
-            _lifecycleLock.Release();
+            ExitLifecycle();
+        }
+    }
+
+    private bool TryBeginDispose(out FeatureStreamConnectionSession? session, out bool disposeLock)
+    {
+        lock (_sessionGate)
+        {
+            if (_disposed != 0)
+            {
+                session = null;
+                disposeLock = false;
+                return false;
+            }
+
+            Volatile.Write(ref _disposed, 1);
+            session = _session;
+            _session = null;
+            disposeLock = _lifecycleUsers == 0 && !_lifecycleLockDisposed;
+            if (disposeLock)
+            {
+                _lifecycleLockDisposed = true;
+            }
+
+            return true;
+        }
+    }
+
+    private bool TryEnterLifecycle()
+    {
+        lock (_sessionGate)
+        {
+            if (_disposed != 0)
+            {
+                return false;
+            }
+
+            _lifecycleUsers++;
+            return true;
+        }
+    }
+
+    private void EnterLifecycle()
+        => ObjectDisposedException.ThrowIf(!TryEnterLifecycle(), this);
+
+    private void ExitLifecycle()
+    {
+        bool disposeLock;
+        lock (_sessionGate)
+        {
+            _lifecycleUsers--;
+            disposeLock = _disposed != 0 && _lifecycleUsers == 0 && !_lifecycleLockDisposed;
+            if (disposeLock)
+            {
+                _lifecycleLockDisposed = true;
+            }
+        }
+
+        if (disposeLock)
+        {
+            _lifecycleLock.Dispose();
+        }
+    }
+
+    private bool TryPublishSession(FeatureStreamConnectionSession session)
+    {
+        lock (_sessionGate)
+        {
+            if (_disposed != 0)
+            {
+                return false;
+            }
+
+            _session = session;
+            return true;
         }
     }
 
@@ -420,17 +544,30 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
 
     private async Task InvalidateSessionAsync(FeatureStreamConnectionSession failedSession)
     {
-        await _lifecycleLock.WaitAsync().ConfigureAwait(false);
-        try
+        if (TryEnterLifecycle())
         {
-            if (ReferenceEquals(_session, failedSession))
+            try
             {
-                _session = null;
+                await _lifecycleLock.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    lock (_sessionGate)
+                    {
+                        if (ReferenceEquals(_session, failedSession))
+                        {
+                            _session = null;
+                        }
+                    }
+                }
+                finally
+                {
+                    _lifecycleLock.Release();
+                }
             }
-        }
-        finally
-        {
-            _lifecycleLock.Release();
+            finally
+            {
+                ExitLifecycle();
+            }
         }
 
         await failedSession.DisposeAsync().ConfigureAwait(false);

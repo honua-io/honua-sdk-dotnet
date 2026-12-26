@@ -280,7 +280,9 @@ public sealed class HonuaCogClient : IHonuaCogClient
                     Name = $"band_{i}",
                     PixelType = pixelType,
                     DataType = metadata.PixelType,
-                    NoDataValue = double.TryParse(metadata.NoData, NumberStyles.Float, CultureInfo.InvariantCulture, out var nd) ? nd : null,
+                    NoDataValue = pixelType != RasterPixelType.Unknown
+                        ? CogSampleType.For(metadata.PixelType).ParseNoData(metadata.NoData)
+                        : null,
                 })
                 .ToArray()
             : [];

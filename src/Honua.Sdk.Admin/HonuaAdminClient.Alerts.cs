@@ -239,7 +239,7 @@ public sealed partial class HonuaAdminClient
         };
         if (!string.IsNullOrWhiteSpace(spec.IdempotencyKey))
         {
-            message.Headers.TryAddWithoutValidation(IdempotencyKeyHeader, spec.IdempotencyKey.Trim());
+            SetHeader(message, IdempotencyKeyHeader, spec.IdempotencyKey);
         }
 
         var data = await SendRawJsonAsync(
