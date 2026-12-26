@@ -182,7 +182,13 @@ public static class GeoServicesGeometryConverter
         var holeRings = new List<LinearRing>();
         foreach (var ring in rings.EnumerateArray())
         {
-            var linearRing = factory.CreateLinearRing(CloseRing(ReadCoordinates(ring, hasZ, hasM)));
+            var coordinates = CloseRing(ReadCoordinates(ring, hasZ, hasM));
+            if (coordinates.Length == 0)
+            {
+                continue;
+            }
+
+            var linearRing = factory.CreateLinearRing(coordinates);
 
             // GeoServices JSON uses clockwise-outer ring orientation: clockwise (NOT CCW)
             // rings are outer shells and counter-clockwise rings are holes. Classify
@@ -279,6 +285,11 @@ public static class GeoServicesGeometryConverter
         if (values.Count < 2)
         {
             throw new JsonException("A coordinate must contain at least X and Y ordinates.");
+        }
+
+        if (!values[0].HasValue || !values[1].HasValue)
+        {
+            throw new JsonException("A coordinate's X and Y ordinates must be numbers.");
         }
 
         var inferredHasZ = hasZ || values.Count >= 4 || (values.Count == 3 && !hasM);

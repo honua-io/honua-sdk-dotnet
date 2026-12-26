@@ -256,6 +256,36 @@ public class GeoServicesGeometryConverterTests
         Assert.Equal(new Coordinate(170.0, -10.0), coords[4]);
     }
 
+    [Fact]
+    public void ReadGeometry_EmptyRingBesideValidRing_IsIgnored()
+    {
+        using var document = JsonDocument.Parse(
+            """
+            {
+                "rings": [
+                    [],
+                    [[0,0],[0,10],[10,10],[10,0],[0,0]]
+                ],
+                "spatialReference": { "wkid": 4326 }
+            }
+            """);
+
+        var geometry = GeoServicesGeometryConverter.ReadGeometry(document.RootElement);
+
+        var polygon = Assert.IsType<Polygon>(geometry);
+        Assert.Equal(100.0, polygon.Area, 6);
+    }
+
+    [Theory]
+    [InlineData("""{"rings": [[[null, 10], [1, 1], [1, 0], [0, 0]]]}""")]
+    [InlineData("""{"points": [[10, null]]}""")]
+    public void ReadGeometry_NullCoordinateOrdinate_ThrowsJsonException(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+
+        Assert.Throws<JsonException>(() => GeoServicesGeometryConverter.ReadGeometry(document.RootElement));
+    }
+
     private static Coordinate[] ReadRing(JsonElement ring)
         => ring.EnumerateArray()
             .Select(coordinate => new Coordinate(coordinate[0].GetDouble(), coordinate[1].GetDouble()))
