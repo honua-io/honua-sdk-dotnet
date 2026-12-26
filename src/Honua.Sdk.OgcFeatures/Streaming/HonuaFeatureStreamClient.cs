@@ -407,7 +407,7 @@ public sealed class HonuaFeatureStreamClient : IHonuaFeatureStreamClient, IAsync
         var delay = _options.CalculateReconnectDelay(attempt);
         if (delay > TimeSpan.Zero)
         {
-            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(delay, _options.Clock, cancellationToken).ConfigureAwait(false);
         }
 
         if (session is not null)

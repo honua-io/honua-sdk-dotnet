@@ -25,7 +25,7 @@ public sealed class HonuaFeatureStreamClientOptions : Honua.Sdk.Abstractions.Hon
     public bool AutoReconnect { get; set; } = true;
 
     /// <summary>Maximum consecutive reconnect attempts that deliver no change and no heartbeat before surfacing a stream error.</summary>
-    public int MaxReconnectAttempts { get; set; } = 5;
+    public int MaxReconnectAttempts { get; set; } = 6;
 
     /// <summary>Initial delay before the first automatic reconnect attempt.</summary>
     public TimeSpan ReconnectBaseDelay { get; set; } = TimeSpan.FromMilliseconds(250);
