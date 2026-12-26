@@ -30,7 +30,15 @@ internal sealed class FeatureClientSet<TClient>(IEnumerable<TClient> clients, Fu
             ? candidates
             : throw new HonuaConfigurationException(
                 $"No {typeof(TClient).Name} is registered for {DescribeProtocols(protocols)}. " +
-                "Register the client of the source's protocol.");
+                $"Register the client of the source's protocol.{DescribeRegistered()}");
+    }
+
+    private string DescribeRegistered()
+    {
+        var available = _clients.Select(GetProtocol).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        return available.Length == 0
+            ? string.Empty
+            : $" Registered: {string.Join(", ", available.Select(static protocol => $"'{protocol}'"))}.";
     }
 
     private static HashSet<string> GetPossibleProtocols(FeatureSource source)
