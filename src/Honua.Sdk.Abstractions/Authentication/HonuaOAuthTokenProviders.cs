@@ -369,7 +369,10 @@ internal sealed class HonuaOAuthTokenCache(
         public bool IsUsable(TimeSpan refreshSkew)
         {
             var halfLife = (Token.ExpiresAtUtc - ReceivedAtUtc) / 2;
-            return Token.IsUsable(DateTimeOffset.UtcNow, halfLife < refreshSkew ? halfLife.Value : refreshSkew);
+            var effectiveSkew = halfLife is { } h && h < refreshSkew
+                ? (h > TimeSpan.Zero ? h : TimeSpan.Zero)
+                : refreshSkew;
+            return Token.IsUsable(DateTimeOffset.UtcNow, effectiveSkew);
         }
     }
 }
@@ -523,11 +526,28 @@ internal sealed class HonuaOAuthTokenEndpointResponse
             {
                 Token = accessToken,
                 TokenType = string.IsNullOrWhiteSpace(tokenType) ? "Bearer" : tokenType,
-                ExpiresAtUtc = expiresIn.HasValue ? utcNow.AddSeconds(expiresIn.Value) : null,
+                ExpiresAtUtc = ResolveExpiresAtUtc(utcNow, expiresIn),
                 Scopes = SplitScope(scope),
                 Audience = audience
             },
             ReadString(root, "refresh_token"));
+    }
+
+    private static DateTimeOffset? ResolveExpiresAtUtc(DateTimeOffset utcNow, double? expiresIn)
+    {
+        if (expiresIn is not { } seconds || !double.IsFinite(seconds))
+        {
+            return null;
+        }
+
+        if (seconds >= (DateTimeOffset.MaxValue - utcNow).TotalSeconds)
+        {
+            return DateTimeOffset.MaxValue;
+        }
+
+        return seconds <= (DateTimeOffset.MinValue - utcNow).TotalSeconds
+            ? DateTimeOffset.MinValue
+            : utcNow.AddSeconds(seconds);
     }
 
     private static string? ReadString(JsonElement root, string propertyName)

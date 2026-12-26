@@ -51,7 +51,7 @@ internal static class ParquetPageDecoder
         {
             var header = ParquetThriftFooterParser.ReadPageHeader(fileBytes.AsSpan(pos, end - pos));
             pos = checked(pos + header.HeaderLength);
-            if (pos + header.CompressedSize > fileBytes.Length)
+            if (header.CompressedSize < 0 || header.NumValues < 0 || header.CompressedSize > fileBytes.Length - pos)
             {
                 throw new InvalidDataException($"Parquet page in column '{chunk.ColumnName}' extends past end of file.");
             }
@@ -114,6 +114,11 @@ internal static class ParquetPageDecoder
 
     private static object?[] DecodeDataPageV2(ReadOnlySpan<byte> pageSlice, PageDecodeInput input)
     {
+        if (input.Header.RepLevelsByteLen < 0 || input.Header.DefLevelsByteLen < 0)
+        {
+            throw new InvalidDataException("Parquet V2 level byte lengths cannot be negative.");
+        }
+
         var levelsLen = checked(input.Header.RepLevelsByteLen + input.Header.DefLevelsByteLen);
         if (levelsLen > pageSlice.Length)
         {
@@ -415,6 +420,11 @@ internal static class ParquetPageDecoder
         while (pos < data.Length)
         {
             var b = data[pos++];
+            if (shift == 28 && b > 0x0F)
+            {
+                throw new InvalidDataException("Parquet RLE varint header overflows 32 bits.");
+            }
+
             result |= (uint)(b & 0x7F) << shift;
             if ((b & 0x80) == 0)
             {

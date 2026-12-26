@@ -60,10 +60,43 @@ public sealed class GeoParquetRangeClientTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => session.QueryAsync());
     }
 
+    [Fact]
+    public async Task Open_WhenServerReturnsWrongContentRange_ThrowsInvalidDataException()
+    {
+        var bytes = CorpusFile.Get("none.parquet").ReadBytes();
+        var handler = new RangeStubHandler(bytes, "\"v1\"") { CorruptRangeStart = true };
+        using var http = new HttpClient(handler);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => GeoParquetRangeSession.OpenAsync(SignedUri, http));
+    }
+
+    [Fact]
+    public async Task Query_WithProjectionAndOrderBy_IncludesSortColumn()
+    {
+        var bytes = CorpusFile.Get("none.parquet").ReadBytes();
+        var handler = new RangeStubHandler(bytes, "\"v1\"");
+        using var http = new HttpClient(handler);
+
+        var session = await GeoParquetRangeSession.OpenAsync(SignedUri, http);
+        var primaryGeom = session.Metadata.Geo!.PrimaryColumn;
+        var attrCols = session.Metadata.Columns.Where(c => c.Name != primaryGeom).Select(c => c.Name).ToArray();
+        Assert.True(attrCols.Length >= 2);
+
+        var projectedCol = attrCols[0];
+        var sortCol = attrCols[1];
+        var full = await session.QueryAsync(new VectorPayloadQuery { OrderBy = $"{sortCol} DESC" });
+        var projected = await session.QueryAsync(new VectorPayloadQuery { OrderBy = $"{sortCol} DESC" }, columns: [projectedCol]);
+
+        Assert.Equal(
+            full.Features.Select(f => f.Attributes[projectedCol].GetRawText()),
+            projected.Features.Select(f => f.Attributes[projectedCol].GetRawText()));
+    }
+
     private sealed class RangeStubHandler(byte[] data, string initialETag) : HttpMessageHandler
     {
         public string CurrentETag { get; set; } = initialETag;
         public long ReportedTotalLength { get; set; } = data.Length;
+        public bool CorruptRangeStart { get; set; }
         public List<Uri> RequestUris { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -82,7 +115,9 @@ public sealed class GeoParquetRangeClientTests
             {
                 Content = new ByteArrayContent(slice),
             };
-            response.Content.Headers.ContentRange = new ContentRangeHeaderValue(start, end, ReportedTotalLength);
+            var reportedStart = CorruptRangeStart && start > 0 ? start - 1 : start;
+            var reportedEnd = CorruptRangeStart && start > 0 ? end - 1 : end;
+            response.Content.Headers.ContentRange = new ContentRangeHeaderValue(reportedStart, reportedEnd, ReportedTotalLength);
             response.Headers.ETag = EntityTagHeaderValue.Parse(CurrentETag);
             return Task.FromResult(response);
         }

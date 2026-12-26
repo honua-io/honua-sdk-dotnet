@@ -106,7 +106,8 @@ public sealed partial class JsonFileOfflineSyncStore :
             return false;
         }
 
-        if (feature.Feature.Id is not null && filter.FeatureIds.Contains(feature.Feature.Id))
+        if ((feature.Feature.Id is not null && filter.FeatureIds.Contains(feature.Feature.Id))
+            || filter.FeatureIds.Contains(feature.Key))
         {
             return true;
         }

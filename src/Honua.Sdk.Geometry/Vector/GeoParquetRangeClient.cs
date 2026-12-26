@@ -196,7 +196,9 @@ public sealed class GeoParquetRangeSession
         string? primaryColumn,
         IReadOnlyList<ParquetSchemaColumn> allColumns)
     {
-        if (columns is not { Count: > 0 } || !string.IsNullOrWhiteSpace(query?.Where))
+        if (columns is not { Count: > 0 }
+            || !string.IsNullOrWhiteSpace(query?.Where)
+            || !string.IsNullOrWhiteSpace(query?.OrderBy))
         {
             return null;
         }
@@ -230,7 +232,7 @@ public sealed class GeoParquetRangeSession
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         request.Headers.Range = new RangeHeaderValue(null, suffixBytes);
         using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        return await ReadRangeResponseAsync(response, suffixBytes, expectedTotal: null, cancellationToken).ConfigureAwait(false);
+        return await ReadRangeResponseAsync(response, suffixBytes, expected: new ExpectedRange(null, null, suffixBytes), cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<RangeReply> FetchRangeAsync(
@@ -251,13 +253,13 @@ public sealed class GeoParquetRangeSession
             throw new InvalidOperationException("The remote GeoParquet file changed while reading (HTTP 412 Precondition Failed).");
         }
 
-        return await ReadRangeResponseAsync(response, fetch.MaxBytes, expectedTotal, cancellationToken).ConfigureAwait(false);
+        return await ReadRangeResponseAsync(response, fetch.MaxBytes, expected: new ExpectedRange(fetch.Start, fetch.End, expectedTotal), cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<RangeReply> ReadRangeResponseAsync(
         HttpResponseMessage response,
         long maxBytes,
-        long? expectedTotal,
+        ExpectedRange expected,
         CancellationToken cancellationToken)
     {
         if (response.StatusCode != HttpStatusCode.PartialContent)
@@ -270,9 +272,9 @@ public sealed class GeoParquetRangeSession
             throw new InvalidDataException("HTTP 206 response is missing Content-Range total length.");
         }
 
-        if (expectedTotal is { } expected && totalLength != expected)
+        if (expected.Start is not null && totalLength != expected.TotalOrSuffix)
         {
-            throw new InvalidOperationException($"The remote GeoParquet file size changed from {expected} to {totalLength} bytes while reading.");
+            throw new InvalidOperationException($"The remote GeoParquet file size changed from {expected.TotalOrSuffix} to {totalLength} bytes while reading.");
         }
 
         var bodyStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -280,9 +282,31 @@ public sealed class GeoParquetRangeSession
         {
             using var copy = await BoundedHttpContentReader.TryCopyToMemoryAsync(bodyStream, maxBytes, cancellationToken).ConfigureAwait(false);
             var bytes = copy?.ToArray() ?? throw new InvalidDataException($"GeoParquet range response exceeded limit of {maxBytes} bytes.");
+            ValidateContentRangeBounds(response.Content.Headers.ContentRange!, bytes.Length, totalLength, expected);
             return new RangeReply(bytes, totalLength, response.Headers.ETag?.ToString());
         }
     }
+
+    private static void ValidateContentRangeBounds(
+        ContentRangeHeaderValue contentRange,
+        int actualLength,
+        long totalLength,
+        ExpectedRange expected)
+    {
+        if (contentRange.From is not { } from || contentRange.To is not { } to || from < 0 || to < from || to >= totalLength)
+        {
+            throw new InvalidDataException("HTTP 206 Content-Range bounds are missing or out of range.");
+        }
+
+        var expectedStart = expected.Start ?? Math.Max(0, totalLength - expected.TotalOrSuffix);
+        var expectedEnd = expected.End ?? (totalLength - 1);
+        if (from != expectedStart || to != expectedEnd || to - from + 1 != actualLength)
+        {
+            throw new InvalidDataException($"HTTP 206 Content-Range ({from}-{to}, {actualLength} bytes) does not match requested range ({expectedStart}-{expectedEnd}).");
+        }
+    }
+
+    private readonly record struct ExpectedRange(long? Start, long? End, long TotalOrSuffix);
 
     private readonly record struct RangeFetch(Uri Uri, HttpClient Client, long Start, long End, string? ETag, long MaxBytes);
 
