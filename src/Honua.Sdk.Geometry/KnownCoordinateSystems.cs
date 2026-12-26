@@ -34,11 +34,11 @@ internal static class KnownCoordinateSystems
         3857 => ProjectedCoordinateSystem.WebMercator,
         >= 32601 and <= 32660 => ProjectedCoordinateSystem.WGS84_UTM(code - 32600, true),
         >= 32701 and <= 32760 => ProjectedCoordinateSystem.WGS84_UTM(code - 32700, false),
-        >= 25828 and <= 25838 => CreateUtm(Etrs89, code - 25800, north: true, code),
-        >= 26901 and <= 26923 => CreateUtm(Nad83, code - 26900, north: true, code),
-        >= 28348 and <= 28356 => CreateUtm(Gda94, code - 28300, north: false, code),
-        >= 7848 and <= 7856 => CreateUtm(Gda2020, code - 7800, north: false, code),
-        >= 31978 and <= 31985 => CreateUtm(Sirgas2000, code - 31960, north: false, code),
+        >= 25828 and <= 25838 => CreateNorthernUtm(Etrs89, code - 25800, code),
+        >= 26901 and <= 26923 => CreateNorthernUtm(Nad83, code - 26900, code),
+        >= 28348 and <= 28356 => CreateSouthernUtm(Gda94, code - 28300, code),
+        >= 7848 and <= 7856 => CreateSouthernUtm(Gda2020, code - 7800, code),
+        >= 31978 and <= 31985 => CreateSouthernUtm(Sirgas2000, code - 31960, code),
         _ => null,
     };
 
@@ -58,17 +58,25 @@ internal static class KnownCoordinateSystems
         return system;
     }
 
-    private static ProjectedCoordinateSystem CreateUtm(GeographicCoordinateSystem geographic, int zone, bool north, int code)
+    private static ProjectedCoordinateSystem CreateNorthernUtm(GeographicCoordinateSystem geographic, int zone, int code)
+        => CreateNamedUtm(geographic, $"{geographic.Name} / UTM zone {zone}N", ProjectedCoordinateSystem.WGS84_UTM(zone, true), code);
+
+    private static ProjectedCoordinateSystem CreateSouthernUtm(GeographicCoordinateSystem geographic, int zone, int code)
+        => CreateNamedUtm(geographic, $"{geographic.Name} / UTM zone {zone}S", ProjectedCoordinateSystem.WGS84_UTM(zone, false), code);
+
+    private static ProjectedCoordinateSystem CreateNamedUtm(
+        GeographicCoordinateSystem geographic,
+        string name,
+        ProjectedCoordinateSystem template,
+        int code)
     {
-        var wgs84Zone = ProjectedCoordinateSystem.WGS84_UTM(zone, north);
-        var hemisphere = north ? "N" : "S";
         var system = Factory.CreateProjectedCoordinateSystem(
-            $"{geographic.Name} / UTM zone {zone}{hemisphere}",
+            name,
             geographic,
-            wgs84Zone.Projection,
-            wgs84Zone.LinearUnit,
-            wgs84Zone.GetAxis(0),
-            wgs84Zone.GetAxis(1));
+            template.Projection,
+            template.LinearUnit,
+            template.GetAxis(0),
+            template.GetAxis(1));
         system.Authority = "EPSG";
         system.AuthorityCode = code;
         return system;
