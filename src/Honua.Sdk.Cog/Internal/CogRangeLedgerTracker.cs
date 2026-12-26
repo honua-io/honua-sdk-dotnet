@@ -43,7 +43,7 @@ internal sealed partial class CogRangeLedgerTracker
 
     internal CogRangeRequestMeta PrepareRange(string purpose, long offset, long length)
     {
-        if (offset < 0 || length <= 0)
+        if (offset < 0 || length <= 0 || offset > long.MaxValue - (length - 1))
         {
             throw new HonuaCogException("invalid-range", $"Invalid byte range ({offset}, {length}).");
         }
@@ -170,8 +170,13 @@ internal sealed partial class CogRangeLedgerTracker
             throw new HonuaCogException("invalid-range-response", $"Missing or malformed Content-Range header: '{rawRange}'.");
         }
 
-        var start = long.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
-        var end = long.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+        if (!long.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var start)
+            || !long.TryParse(match.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var end))
+        {
+            AppendRejection(meta, response, "invalid-range-response");
+            throw new HonuaCogException("invalid-range-response", $"Malformed Content-Range bounds: '{rawRange}'.");
+        }
+
         var totalRaw = match.Groups[3].Value;
         if (start != meta.Offset || end < start)
         {
@@ -179,15 +184,21 @@ internal sealed partial class CogRangeLedgerTracker
             throw new HonuaCogException("invalid-range-response", $"Content-Range '{rawRange}' does not match offset {meta.Offset}.");
         }
 
-        var span = end - start + 1;
+        var span = (Int128)end - start + 1;
         if (span > meta.Length)
         {
-            RejectOverflow(meta, response, span);
+            RejectOverflow(meta, response, span > long.MaxValue ? long.MaxValue : (long)span);
         }
 
         if (totalRaw != "*")
         {
-            SizeBytes = long.Parse(totalRaw, CultureInfo.InvariantCulture);
+            if (!long.TryParse(totalRaw, NumberStyles.None, CultureInfo.InvariantCulture, out var total))
+            {
+                AppendRejection(meta, response, "invalid-range-response");
+                throw new HonuaCogException("invalid-range-response", $"Malformed Content-Range total: '{rawRange}'.");
+            }
+
+            SizeBytes = total;
         }
     }
 
@@ -215,6 +226,12 @@ internal sealed partial class CogRangeLedgerTracker
         var validator = CogResponseHeaders.ReadValidator(response);
         if (validator is null)
         {
+            if (Validator is not null)
+            {
+                AppendRejection(meta, response, "asset-changed");
+                throw new HonuaCogException("asset-changed", "COG validator disappeared between range requests.");
+            }
+
             return;
         }
 

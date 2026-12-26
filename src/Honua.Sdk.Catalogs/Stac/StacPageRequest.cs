@@ -22,7 +22,7 @@ internal sealed class StacPageRequest(Uri address, JsonElement? body = null, IRe
 
     private readonly string? _json = body is { } json ? JsonSerializer.Serialize(json, StacJsonContext.Default.JsonElement) : null;
 
-    private readonly KeyValuePair<string, string>[] _sentHeaders = body is null || linkHeaders is null
+    private readonly KeyValuePair<string, string>[] _sentHeaders = linkHeaders is null
         ? []
         : [.. linkHeaders
             .Where(static header => !string.IsNullOrWhiteSpace(header.Key) && !RestrictedHeaders.Contains(header.Key.Trim()))
@@ -34,16 +34,20 @@ internal sealed class StacPageRequest(Uri address, JsonElement? body = null, IRe
 
     public HttpRequestMessage CreateMessage()
     {
+        HttpRequestMessage request;
         if (_json is null)
         {
-            return new HttpRequestMessage(HttpMethod.Get, Address);
+            request = new HttpRequestMessage(HttpMethod.Get, Address);
+        }
+        else
+        {
+            request = new HttpRequestMessage(HttpMethod.Post, Address)
+            {
+                Content = new StringContent(_json, new MediaTypeHeaderValue("application/json")),
+            };
+            request.MarkRead();
         }
 
-        var request = new HttpRequestMessage(HttpMethod.Post, Address)
-        {
-            Content = new StringContent(_json, new MediaTypeHeaderValue("application/json")),
-        };
-        request.MarkRead();
         foreach (var (name, value) in _sentHeaders)
         {
             request.Headers.TryAddWithoutValidation(name, value);
