@@ -165,6 +165,7 @@ internal sealed class SqlConditionParser
             }
             else if (pi < pattern.Length && TryMatchLikeChar(text, ref ti, pattern, ref pi))
             {
+                continue;
             }
             else if (starPatternIndex >= 0)
             {
