@@ -90,7 +90,7 @@ internal static class FlatGeobufPropertyDecoder
 
     private static void EnsureRemaining(ReadOnlySpan<byte> data, int offset, int required)
     {
-        if (offset + required > data.Length)
+        if (required < 0 || required > data.Length - offset)
         {
             throw new InvalidDataException("Unexpected end of FlatGeobuf property buffer.");
         }

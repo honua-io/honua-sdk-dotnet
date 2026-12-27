@@ -29,6 +29,7 @@
     "release/",
     "schemas/",
     "scripts/",
+    "skills/",
     "src/",
     "tests/",
     "third_party/"

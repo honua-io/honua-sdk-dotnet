@@ -30,7 +30,9 @@ internal static class WfsTransactionResponseParser
             TotalReplaced = replaced ?? 0,
             TotalDeleted = deleted ?? 0,
             ReportedInserted = inserted,
-            ReportedUpdatedOrReplaced = updated.HasValue || replaced.HasValue ? (updated ?? 0) + (replaced ?? 0) : null,
+            ReportedUpdatedOrReplaced = updated.HasValue || replaced.HasValue
+                ? (int)Math.Clamp((long)(updated ?? 0) + (replaced ?? 0), int.MinValue, int.MaxValue)
+                : null,
             ReportedDeleted = deleted,
             InsertedFeatures = ParseFeatureResults(OgcClassicClientHelpers.FindChild(root, "InsertResults")),
             ReplacedFeatures = ParseFeatureResults(OgcClassicClientHelpers.FindChild(root, "ReplaceResults")),

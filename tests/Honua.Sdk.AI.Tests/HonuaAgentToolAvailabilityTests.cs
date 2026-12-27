@@ -42,11 +42,11 @@ public sealed class HonuaAgentToolAvailabilityTests
     [InlineData("SourceFactory", "honua_query_features", "honua_describe_layer")]
     [InlineData("FeatureQueryClient", "honua_query_features")]
     [InlineData("FeatureDescriptorClient", "honua_describe_layer")]
-    [InlineData("FeatureServerClient", "honua_query_features", "honua_describe_layer")]
+    [InlineData("FeatureServerClient", "honua_query_features", "honua_describe_layer", "honua_list_services", "honua_list_layers", "honua_layer_count", "honua_layer_statistics")]
     [InlineData("SceneClient", "honua_list_scenes", "honua_resolve_scene")]
     [InlineData("PortalClient", "honua_portal_search")]
-    [InlineData("CatalogClient", "honua_portal_search")]
-    [InlineData("ProcessesClient", "honua_gp_list_processes", "honua_gp_execute")]
+    [InlineData("CatalogClient", "honua_list_services", "honua_portal_search")]
+    [InlineData("ProcessesClient", "honua_gp_list_processes", "honua_gp_execute", "honua_gp_get_job")]
     [InlineData("AdminOpsClient", "honua_admin_diagnostics")]
     [InlineData("AdminObservabilityClient", "honua_admin_diagnostics")]
     public void EachClient_BringsTheToolsItCanServe(string clientName, params string[] expected)
@@ -98,7 +98,7 @@ public sealed class HonuaAgentToolAvailabilityTests
         using var provider = services.BuildServiceProvider();
 
         Assert.Equal(
-            ["honua_query_features", "honua_describe_layer", "honua_gp_list_processes"],
+            ["honua_query_features", "honua_describe_layer", "honua_list_services", "honua_list_layers", "honua_layer_count", "honua_layer_statistics", "honua_gp_list_processes", "honua_gp_get_job"],
             provider.GetRequiredService<HonuaAgentToolkit>().ListTools().Select(tool => tool.Name));
     }
 
@@ -124,7 +124,7 @@ public sealed class HonuaAgentToolAvailabilityTests
 
         Assert.Empty(tools);
         Assert.Contains("No Honua client is configured", tools.EmptyReason, StringComparison.Ordinal);
-        Assert.Equal(8, tools.Omitted.Count);
+        Assert.Equal(13, tools.Omitted.Count);
         Assert.Equal("capability_not_configured", (await toolkit.InvokeAsync("honua_list_scenes")).Error!.Code);
     }
 

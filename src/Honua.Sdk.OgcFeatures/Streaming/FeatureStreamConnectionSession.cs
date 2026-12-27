@@ -27,6 +27,7 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
     private Task _silenceWatchTask = Task.CompletedTask;
     private Exception? _terminalError;
     private int _disposed;
+    private int _resourcesDisposed;
 
     private FeatureStreamConnectionSession(
         WebSocket socket,
@@ -206,9 +207,7 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         }
 
         _router.CompleteAll(null);
-        _socket.Dispose();
-        _sendLock.Dispose();
-        _cts.Dispose();
+        DisposeResourcesOnce();
     }
 
     public void Dispose()
@@ -219,8 +218,34 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         }
 
         _cts.Cancel();
-        _socket.Abort();
+        AbortSocket();
         _router.CompleteAll(null);
+        var loops = Task.WhenAll(_receiveLoopTask, _silenceWatchTask);
+        if (loops.IsCompleted)
+        {
+            DisposeResourcesOnce();
+            return;
+        }
+
+        _ = loops.ContinueWith(
+            static (task, state) =>
+            {
+                _ = task.Exception;
+                ((FeatureStreamConnectionSession)state!).DisposeResourcesOnce();
+            },
+            this,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private void DisposeResourcesOnce()
+    {
+        if (Interlocked.Exchange(ref _resourcesDisposed, 1) != 0)
+        {
+            return;
+        }
+
         _socket.Dispose();
         _sendLock.Dispose();
         _cts.Dispose();
@@ -407,7 +432,7 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         }
         catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or IOException or ObjectDisposedException)
         {
-            _socket.Abort();
+            AbortSocket();
         }
     }
 

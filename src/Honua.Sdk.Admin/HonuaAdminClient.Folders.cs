@@ -59,8 +59,16 @@ public sealed partial class HonuaAdminClient
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.IfMatch);
         var message = new HttpRequestMessage(method, FolderUri(path, options.Namespace)) { Content = content };
-        message.Headers.TryAddWithoutValidation("If-Match", options.IfMatch);
-        return message;
+        try
+        {
+            SetHeader(message, "If-Match", options.IfMatch);
+            return message;
+        }
+        catch
+        {
+            message.Dispose();
+            throw;
+        }
     }
 
     private static Uri FolderUri(string path, string? namespaceName)

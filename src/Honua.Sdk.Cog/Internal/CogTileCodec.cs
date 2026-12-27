@@ -53,7 +53,22 @@ internal static class CogTileCodec
     }
 
     internal static byte[] DecodeMaskTileBytes(byte[] compressed, CogMaskLevel mask)
-        => DecompressTile(compressed, mask.Compression, checked((int)mask.TileBytes));
+    {
+        if (mask.Layout.TileWidth <= 0 || mask.Layout.TileHeight <= 0 || mask.BitsPerSample <= 0)
+        {
+            throw new HonuaCogException("invalid-metadata", "COG mask tile dimensions must be positive.");
+        }
+
+        var rowBits = (Int128)mask.Layout.TileWidth * mask.BitsPerSample;
+        var rowBytes = (rowBits + 7) / 8;
+        var expected = rowBytes * mask.Layout.TileHeight;
+        if (expected <= 0 || expected > int.MaxValue)
+        {
+            throw new HonuaCogException("byte-limit-exceeded", "Expected decoded COG mask tile size exceeds supported bounds.");
+        }
+
+        return DecompressTile(compressed, mask.Compression, (int)expected);
+    }
 
     internal static int ComputeExpectedTileBytes(CogTileDecodeSpec spec)
     {
@@ -152,7 +167,7 @@ internal static class CogTileCodec
 
             return output.ToArray();
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
             throw new HonuaCogException(
                 "decoder-failed",

@@ -10,6 +10,11 @@ internal static class ParquetPlainValues
 {
     public static byte[] FromByteStreamSplit(ReadOnlySpan<byte> data, int count, int width)
     {
+        if (count < 0 || width <= 0)
+        {
+            throw new InvalidDataException($"Invalid Parquet byte-stream-split shape ({count} x {width}).");
+        }
+
         if (data.Length < (long)count * width)
         {
             throw Truncated();
@@ -65,12 +70,18 @@ internal static class ParquetPlainValues
         for (var index = 0; index < count; index++)
         {
             var prefixLength = prefixLengths[index];
-            if (prefixLength < 0 || prefixLength > previous.Length)
+            var suffixLength = suffixLengths[index];
+            if (prefixLength < 0 || prefixLength > previous.Length || suffixLength < 0)
             {
                 throw new InvalidDataException("A Parquet value repeats more bytes than the value before it has.");
             }
 
-            byte[] value = [.. previous.AsSpan(0, (int)prefixLength), .. Take(ref data, suffixLengths[index])];
+            if (plain.Length + prefixLength + suffixLength + sizeof(int) > maxBytes)
+            {
+                throw new InvalidDataException($"A Parquet page holds a negative length or more than {maxBytes} bytes.");
+            }
+
+            byte[] value = [.. previous.AsSpan(0, (int)prefixLength), .. Take(ref data, suffixLength)];
             WriteLength(plain, value.Length, maxBytes);
             plain.Write(value);
             previous = value;

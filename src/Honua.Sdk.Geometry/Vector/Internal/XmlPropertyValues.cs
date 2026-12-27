@@ -11,6 +11,8 @@ namespace Honua.Sdk.Geometry.Vector.Internal;
 // Feature properties in XML as JSON values: text, nil, nested elements and repeated elements.
 internal static partial class XmlPropertyValues
 {
+    private const int MaxNestingDepth = 64;
+
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
 
     private enum ValueKind
@@ -45,19 +47,32 @@ internal static partial class XmlPropertyValues
             : property.Name.LocalName;
 
     // A nested property is named by its path, such as address/unit.
-    private static IEnumerable<(string Name, ValueKind Kind)> ReadKinds(XElement property, string name)
-        => property.HasElements ? property.Elements().SelectMany(child => ReadKinds(child, $"{name}/{ReadName(child)}"))
+    private static IEnumerable<(string Name, ValueKind Kind)> ReadKinds(XElement property, string name, int depth = 0)
+    {
+        if (depth >= MaxNestingDepth)
+        {
+            throw new InvalidDataException($"XML property nesting exceeds maximum depth of {MaxNestingDepth}.");
+        }
+
+        return property.HasElements
+            ? property.Elements().SelectMany(child => ReadKinds(child, $"{name}/{ReadName(child)}", depth + 1))
             : string.IsNullOrWhiteSpace(property.Value) ? []
             : [(name, KindOf(property.Value))];
+    }
 
-    private static JsonNode? ToNode(IEnumerable<XElement> sameName, string name, IReadOnlySet<string> textNames)
+    private static JsonNode? ToNode(IEnumerable<XElement> sameName, string name, IReadOnlySet<string> textNames, int depth = 0)
     {
-        var values = sameName.Select(property => ToNode(property, name, textNames)).ToArray();
+        var values = sameName.Select(property => ToNode(property, name, textNames, depth)).ToArray();
         return values.Length == 1 ? values[0] : new JsonArray(values);
     }
 
-    private static JsonNode? ToNode(XElement property, string name, IReadOnlySet<string> textNames)
+    private static JsonNode? ToNode(XElement property, string name, IReadOnlySet<string> textNames, int depth)
     {
+        if (depth >= MaxNestingDepth)
+        {
+            throw new InvalidDataException($"XML property nesting exceeds maximum depth of {MaxNestingDepth}.");
+        }
+
         if (property.Attribute(Xsi + "nil")?.Value.Trim() is "true" or "1")
         {
             return null;
@@ -66,7 +81,7 @@ internal static partial class XmlPropertyValues
         return property.HasElements
             ? new JsonObject(property.Elements()
                 .GroupBy(ReadName, StringComparer.Ordinal)
-                .Select(group => KeyValuePair.Create(group.Key, ToNode(group, $"{name}/{group.Key}", textNames))))
+                .Select(group => KeyValuePair.Create(group.Key, ToNode(group, $"{name}/{group.Key}", textNames, depth + 1))))
             : textNames.Contains(name) ? ToText(property.Value)
             : ToTypedValue(property.Value);
     }

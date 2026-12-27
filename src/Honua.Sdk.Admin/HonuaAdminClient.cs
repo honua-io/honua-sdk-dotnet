@@ -341,6 +341,15 @@ public sealed partial class HonuaAdminClient : IHonuaAdminClient, IHonuaAdminApi
 
     private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 
+    private static void SetHeader(HttpRequestMessage message, string name, string value)
+    {
+        var trimmed = value.Trim();
+        if (trimmed.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0 || !message.Headers.TryAddWithoutValidation(name, trimmed))
+        {
+            throw new ArgumentException($"Invalid {name} header value.", nameof(value));
+        }
+    }
+
     private static string? GetETag(HttpResponseMessage response) => response.Headers.ETag?.ToString();
 
     private static string BuildQuery(params ReadOnlySpan<(string Key, string? Value)> parameters)

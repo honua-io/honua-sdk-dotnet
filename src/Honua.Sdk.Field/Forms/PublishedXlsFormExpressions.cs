@@ -79,7 +79,14 @@ public sealed partial class PublishedXlsFormExpressions
             {
                 IEnumerable<string> selected => string.Join(' ', selected),
                 JsonElement { ValueKind: JsonValueKind.Array } json =>
-                    string.Join(' ', json.EnumerateArray().Select(item => item.GetString())),
+                    string.Join(' ', json.EnumerateArray()
+                        .Select(static item => item.ValueKind switch
+                        {
+                            JsonValueKind.String => item.GetString(),
+                            JsonValueKind.Null or JsonValueKind.Undefined => null,
+                            _ => item.GetRawText(),
+                        })
+                        .Where(static text => !string.IsNullOrEmpty(text))),
                 _ => null,
             };
             if (string.IsNullOrEmpty(codes))

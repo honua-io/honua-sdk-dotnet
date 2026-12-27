@@ -282,7 +282,18 @@ public static class GeoServicesGeometryConverter
         var values = new List<double?>();
         foreach (var value in coordinate.EnumerateArray())
         {
-            values.Add(value.ValueKind == JsonValueKind.Null ? null : value.GetDouble());
+            if (value.ValueKind == JsonValueKind.Null)
+            {
+                values.Add(null);
+            }
+            else if (value.ValueKind == JsonValueKind.Number && value.GetDouble() is var ordinate && double.IsFinite(ordinate))
+            {
+                values.Add(ordinate);
+            }
+            else
+            {
+                throw new JsonException("Coordinate ordinates must be finite numbers or null.");
+            }
         }
 
         if (values.Count < 2)
@@ -351,6 +362,11 @@ public static class GeoServicesGeometryConverter
             element.ValueKind == JsonValueKind.Number)
         {
             value = element.GetDouble();
+            if (!double.IsFinite(value))
+            {
+                throw new JsonException($"GeoServices '{propertyName}' value must be a finite number.");
+            }
+
             return true;
         }
 

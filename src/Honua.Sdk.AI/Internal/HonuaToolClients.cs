@@ -48,11 +48,16 @@ internal static class HonuaToolClients
     {
         ["honua_query_features"] = [SourceFactory, FeatureQuery, FeatureServer],
         ["honua_describe_layer"] = [SourceFactory, FeatureDescriptor, FeatureServer],
+        ["honua_list_services"] = [FeatureServer, Catalog],
+        ["honua_list_layers"] = [FeatureServer],
+        ["honua_layer_count"] = [FeatureServer],
+        ["honua_layer_statistics"] = [FeatureServer],
         ["honua_list_scenes"] = [Scenes],
         ["honua_resolve_scene"] = [Scenes],
         ["honua_portal_search"] = [Portal, Catalog],
         ["honua_gp_list_processes"] = [Processes],
         ["honua_gp_execute"] = [Processes],
+        ["honua_gp_get_job"] = [Processes],
         ["honua_admin_diagnostics"] = [AdminOps, AdminObservability],
     };
 

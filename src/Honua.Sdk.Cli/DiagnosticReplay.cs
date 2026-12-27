@@ -151,7 +151,10 @@ internal static partial class DiagnosticReplay
             throw new DiagnosticSafetyException("unsafe-path", "Replay refuses placeholder path segments.");
 
         string decoded = Uri.UnescapeDataString(path);
-        if (decoded.Split('/').Any(segment => segment is "." or "..") || ForbiddenPath().IsMatch(decoded))
+        if (decoded.Contains('\\', StringComparison.Ordinal)
+            || decoded.Any(static character => character is <= '\u001f' or '\u007f')
+            || decoded.Split('/').Any(segment => segment is "." or "..")
+            || ForbiddenPath().IsMatch(decoded))
             throw new DiagnosticSafetyException("unsafe-path", "Replay path is mutation-, subscription-, or traversal-capable.");
         return path;
     }

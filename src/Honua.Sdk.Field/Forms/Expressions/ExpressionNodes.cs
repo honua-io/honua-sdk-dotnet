@@ -129,6 +129,10 @@ internal sealed class BinaryNode : ExpressionNode
         };
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Performance",
+        "CA1859:Use concrete types when possible for improved performance",
+        Justification = "Add returns double for numeric sums, string for concatenation, or null.")]
     private static object? Add(object? left, object? right, EvaluationScope scope)
     {
         // Null propagates rather than silently coercing to an empty string;
@@ -140,7 +144,7 @@ internal sealed class BinaryNode : ExpressionNode
 
         return FieldValue.Canonical(left) is not string && FieldValue.Canonical(right) is not string
             && scope.TryToNumber(left, out var leftNumber) && scope.TryToNumber(right, out var rightNumber)
-                ? leftNumber + rightNumber
+                ? FiniteOrThrow(leftNumber + rightNumber)
                 : FieldValue.Text(left) + FieldValue.Text(right);
     }
 
@@ -151,7 +155,7 @@ internal sealed class BinaryNode : ExpressionNode
             return null;
         }
 
-        return _op switch
+        double? result = _op switch
         {
             "-" => leftNumber - rightNumber,
             "*" => leftNumber * rightNumber,
@@ -159,7 +163,13 @@ internal sealed class BinaryNode : ExpressionNode
             "%" when rightNumber is not 0 => leftNumber % rightNumber,
             _ => null,
         };
+        return result is { } value ? FiniteOrThrow(value) : null;
     }
+
+    private static double FiniteOrThrow(double value)
+        => double.IsFinite(value)
+            ? value
+            : throw new ExpressionEvaluationException("Numeric result is outside the finite range.");
 }
 
 internal sealed class FunctionNode : ExpressionNode

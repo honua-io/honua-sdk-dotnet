@@ -352,47 +352,93 @@ public sealed class HonuaStacClient : IHonuaStacClient
     private static JsonElement ResolvePostNextLinkBody(StacLink nextLink, JsonElement originalBody)
         => nextLink.Merge is true ? MergeJsonObjects(originalBody, nextLink.Body) : nextLink.Body ?? originalBody;
 
-    /// <summary>
-    /// Merges the members of <paramref name="overlay"/> onto <paramref name="baseline"/>, with overlay
-    /// members overriding. Both are expected to be JSON objects; non-object inputs degrade gracefully.
-    /// </summary>
     private static JsonElement MergeJsonObjects(JsonElement baseline, JsonElement? overlay)
     {
-        if (overlay is not { ValueKind: JsonValueKind.Object } overlayElement)
+        if (overlay is not { } overlayElement)
         {
             return baseline;
         }
 
-        if (baseline.ValueKind != JsonValueKind.Object)
+        if (overlayElement.ValueKind != JsonValueKind.Object || baseline.ValueKind != JsonValueKind.Object)
         {
             return overlayElement;
-        }
-
-        var merged = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        foreach (var property in baseline.EnumerateObject())
-        {
-            merged[property.Name] = property.Value;
-        }
-
-        foreach (var property in overlayElement.EnumerateObject())
-        {
-            merged[property.Name] = property.Value;
         }
 
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
         {
-            writer.WriteStartObject();
-            foreach (var entry in merged)
-            {
-                writer.WritePropertyName(entry.Key);
-                entry.Value.WriteTo(writer);
-            }
-
-            writer.WriteEndObject();
+            WriteMergedJsonObject(writer, baseline, overlayElement);
         }
 
         return JsonSerializer.Deserialize(buffer.ToArray(), StacJsonContext.Default.JsonElement);
+    }
+
+    private static void WriteMergedJsonObject(Utf8JsonWriter writer, JsonElement baseline, JsonElement overlay)
+    {
+        var patch = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var property in overlay.EnumerateObject())
+        {
+            patch[property.Name] = property.Value;
+        }
+
+        writer.WriteStartObject();
+        foreach (var property in baseline.EnumerateObject())
+        {
+            if (!patch.Remove(property.Name, out var patchValue))
+            {
+                writer.WritePropertyName(property.Name);
+                property.Value.WriteTo(writer);
+                continue;
+            }
+
+            if (patchValue.ValueKind == JsonValueKind.Null)
+            {
+                continue;
+            }
+
+            writer.WritePropertyName(property.Name);
+            WriteMergedJsonValue(writer, property.Value, patchValue);
+        }
+
+        foreach (var entry in patch)
+        {
+            if (entry.Value.ValueKind == JsonValueKind.Null)
+            {
+                continue;
+            }
+
+            writer.WritePropertyName(entry.Key);
+            WriteMergedJsonValue(writer, default, entry.Value);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteMergedJsonValue(Utf8JsonWriter writer, JsonElement baseline, JsonElement patch)
+    {
+        if (patch.ValueKind == JsonValueKind.Object)
+        {
+            if (baseline.ValueKind == JsonValueKind.Object)
+            {
+                WriteMergedJsonObject(writer, baseline, patch);
+                return;
+            }
+
+            writer.WriteStartObject();
+            foreach (var property in patch.EnumerateObject())
+            {
+                if (property.Value.ValueKind != JsonValueKind.Null)
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteMergedJsonValue(writer, default, property.Value);
+                }
+            }
+
+            writer.WriteEndObject();
+            return;
+        }
+
+        patch.WriteTo(writer);
     }
 
     private static StacLink? FindNextLink(StacItemCollection page)

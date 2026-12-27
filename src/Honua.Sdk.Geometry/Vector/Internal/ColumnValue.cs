@@ -26,6 +26,11 @@ internal static partial class ColumnValue
     public static object ReadNumber(string text)
     {
         var approximate = double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+        if (!double.IsFinite(approximate))
+        {
+            throw new FormatException($"The value '{text}' is not a finite number.");
+        }
+
         var hasExactValue = decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) &&
             (approximate == 0 || Math.Abs(approximate) >= SmallestExactDecimal);
         return hasExactValue ? exact : approximate;

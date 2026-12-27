@@ -1,8 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Text.RegularExpressions;
-
 namespace Honua.Sdk.Geometry.Vector.Internal;
 
 // True, false, or null when a null value leaves the answer unknown.
@@ -13,11 +11,6 @@ internal delegate object? SqlOperand(VectorPayloadFeature row);
 internal sealed class SqlConditionParser
 {
     private const int MaximumNesting = 100;
-
-    // A character outside the basic plane takes two UTF-16 units.
-    private const string AnyCharacter = @"(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[^\uD800-\uDFFF])";
-
-    private static readonly TimeSpan PatternTimeout = TimeSpan.FromSeconds(1);
 
     private readonly SqlTokens _tokens;
     private readonly FileColumns _columns;
@@ -148,14 +141,74 @@ internal sealed class SqlConditionParser
             throw _tokens.Unexpected(token);
         }
 
-        var pattern = Regex.Escape(token.Value).Replace("%", ".*", StringComparison.Ordinal).Replace("_", AnyCharacter, StringComparison.Ordinal);
-        var expression = new Regex($@"\A{pattern}\z", RegexOptions.Singleline | RegexOptions.CultureInvariant, PatternTimeout);
+        var pattern = token.Value;
         return row => left(row) switch
         {
             null => null,
-            string text => expression.IsMatch(text),
+            string text => MatchesLikePattern(text, pattern),
             var value => throw new ArgumentException($"LIKE needs a text value, not '{value}'."),
         };
+    }
+
+    private static bool MatchesLikePattern(string text, string pattern)
+    {
+        var ti = 0;
+        var pi = 0;
+        var starPatternIndex = -1;
+        var starTextIndex = 0;
+        while (ti < text.Length)
+        {
+            if (pi < pattern.Length && pattern[pi] == '%')
+            {
+                starPatternIndex = pi++;
+                starTextIndex = ti;
+            }
+            else if (pi < pattern.Length && TryMatchLikeChar(text, ref ti, pattern, ref pi))
+            {
+                continue;
+            }
+            else if (starPatternIndex >= 0)
+            {
+                pi = starPatternIndex + 1;
+                AdvanceRune(text, ref starTextIndex);
+                ti = starTextIndex;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        while (pi < pattern.Length && pattern[pi] == '%')
+        {
+            pi++;
+        }
+
+        return pi == pattern.Length;
+    }
+
+    private static bool TryMatchLikeChar(string text, ref int ti, string pattern, ref int pi)
+    {
+        if (pattern[pi] == '_')
+        {
+            AdvanceRune(text, ref ti);
+            pi++;
+            return true;
+        }
+
+        if (text[ti] != pattern[pi])
+        {
+            return false;
+        }
+
+        ti++;
+        pi++;
+        return true;
+    }
+
+    private static void AdvanceRune(string text, ref int index)
+    {
+        index += index + 1 < text.Length && char.IsSurrogatePair(text[index], text[index + 1]) ? 2 : 1;
     }
 
     private SqlOperand ParseOperand()
@@ -166,7 +219,16 @@ internal sealed class SqlConditionParser
             case SqlTokenKind.Text:
                 return _ => token.Value;
             case SqlTokenKind.Number:
-                var number = ColumnValue.ReadNumber(token.Value);
+                object number;
+                try
+                {
+                    number = ColumnValue.ReadNumber(token.Value);
+                }
+                catch (FormatException ex)
+                {
+                    throw new ArgumentException($"Cannot read number '{token.Value}': {ex.Message}", ex);
+                }
+
                 return _ => number;
             case SqlTokenKind.Name:
                 return _columns.Reader(token.Value);

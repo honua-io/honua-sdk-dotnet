@@ -22,7 +22,7 @@ internal sealed record CogMaskLevel
 
     internal long TileBytes => (long)RowBytes * Layout.TileHeight;
 
-    private int RowBytes => ((Layout.TileWidth * BitsPerSample) + 7) / 8;
+    private int RowBytes => checked((Layout.TileWidth * BitsPerSample) + 7) / 8;
 
     internal void RequireSupported()
     {
