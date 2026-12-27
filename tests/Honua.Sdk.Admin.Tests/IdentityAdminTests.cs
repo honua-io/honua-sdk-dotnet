@@ -188,6 +188,22 @@ public sealed class IdentityAdminTests
         Assert.Equal(42.5, result.ResponseTimeMs);
     }
 
+    [Fact]
+    public async Task GetRoleAndUserAsync_ReturnNullForNotFound_AndRejectBlankUserId()
+    {
+        var roleId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var client = TestHelpers.CreateClient(req =>
+        {
+            Assert.Equal(HttpMethod.Get, req.Method);
+            return Task.FromResult(TestHelpers.CreateErrorResponse(HttpStatusCode.NotFound, "not found"));
+        });
+
+        Assert.Null(await client.GetRoleAsync(roleId));
+        Assert.Null(await client.GetUserAsync("missing-user"));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetUserAsync("   "));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.TestIdentityProviderAsync("   "));
+    }
+
     private static object CreateProvider(bool enabled = true) => new
     {
         providerId = ProviderId,

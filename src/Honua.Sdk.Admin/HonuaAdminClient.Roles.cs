@@ -1,11 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
-using System.Text.Json;
-using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
-using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Admin;
 
@@ -18,26 +14,15 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/roles/",
             HonuaAdminJsonContext.Default.ApiResponseRoleResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListRoles");
+        return RequireReadData(data, "ListRoles");
     }
 
     /// <summary>Gets a single RBAC role by identifier, or null when not found.</summary>
-    public async Task<RoleResponse?> GetRoleAsync(Guid roleId, CancellationToken cancellationToken = default)
-    {
-        using var response = await _http.GetOrFailAsync(
-            CreateRequestUri($"{ApiPrefix}/roles/{roleId:D}"), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-
-        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
-        AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
-
-        var envelope = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.ApiResponseRoleResponse, "Admin API response");
-        return envelope?.Data;
-    }
+    public Task<RoleResponse?> GetRoleAsync(Guid roleId, CancellationToken cancellationToken = default)
+        => GetOrNullAsync(
+            $"{ApiPrefix}/roles/{roleId:D}",
+            HonuaAdminJsonContext.Default.ApiResponseRoleResponse,
+            cancellationToken);
 
     /// <summary>Creates a new RBAC role.</summary>
     public async Task<RoleResponse> CreateRoleAsync(CreateRoleRequest request, CancellationToken cancellationToken = default)
@@ -48,7 +33,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.CreateRoleRequest,
             HonuaAdminJsonContext.Default.ApiResponseRoleResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null role.", "CreateRole");
+        return RequireWriteData(data, "CreateRole", "Server returned null role.");
     }
 
     /// <summary>Updates an existing RBAC role.</summary>
@@ -60,7 +45,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateRoleRequest,
             HonuaAdminJsonContext.Default.ApiResponseRoleResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null role.", "UpdateRole");
+        return RequireWriteData(data, "UpdateRole", "Server returned null role.");
     }
 
     /// <summary>Deletes an RBAC role.</summary>
@@ -74,7 +59,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/roles/{roleId:D}/permissions",
             HonuaAdminJsonContext.Default.ApiResponsePermissionGrantResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "GetRolePermissions");
+        return RequireReadData(data, "GetRolePermissions");
     }
 
     /// <summary>Replaces the permission grants assigned to an RBAC role.</summary>
@@ -86,6 +71,6 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.SetPermissionsRequest,
             HonuaAdminJsonContext.Default.ApiResponsePermissionGrantResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned no data.", "SetRolePermissions");
+        return RequireWriteData(data, "SetRolePermissions");
     }
 }

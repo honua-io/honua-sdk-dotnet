@@ -8,6 +8,8 @@ namespace Honua.Sdk.Cog.Zarr.Internal;
 
 internal static class ZarrMetadataParser
 {
+    private const int MaxDimensions = 64;
+
     internal static ZarrArrayMetadata ParseV3(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object)
@@ -197,40 +199,66 @@ internal static class ZarrMetadataParser
 
     private static long[] ReadInt64Array(JsonElement root, string name)
     {
-        if (!root.TryGetProperty(name, out var element) || element.ValueKind != JsonValueKind.Array)
+        if (TryGetDimensionArray(root, name) is not { } element)
         {
             return [];
         }
 
-        var values = new List<long>();
+        var values = new long[element.GetArrayLength()];
+        var index = 0;
         foreach (var item in element.EnumerateArray())
         {
-            if (item.ValueKind == JsonValueKind.Number && item.TryGetInt64(out var parsed))
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt64(out var parsed) || parsed < 0)
             {
-                values.Add(parsed);
+                throw new InvalidDataException($"Zarr metadata property '{name}' must contain only non-negative 64-bit integers.");
             }
+
+            values[index++] = parsed;
         }
 
-        return [.. values];
+        return values;
     }
 
     private static int[] ReadInt32Array(JsonElement root, string name)
     {
-        if (!root.TryGetProperty(name, out var element) || element.ValueKind != JsonValueKind.Array)
+        if (TryGetDimensionArray(root, name) is not { } element)
         {
             return [];
         }
 
-        var values = new List<int>();
+        var values = new int[element.GetArrayLength()];
+        var index = 0;
         foreach (var item in element.EnumerateArray())
         {
-            if (item.ValueKind == JsonValueKind.Number && item.TryGetInt32(out var parsed))
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var parsed) || parsed <= 0)
             {
-                values.Add(parsed);
+                throw new InvalidDataException($"Zarr metadata property '{name}' must contain only positive 32-bit integers.");
             }
+
+            values[index++] = parsed;
         }
 
-        return [.. values];
+        return values;
+    }
+
+    private static JsonElement? TryGetDimensionArray(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty(name, out var element))
+        {
+            return null;
+        }
+
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidDataException($"Zarr metadata property '{name}' must be a JSON array.");
+        }
+
+        if (element.GetArrayLength() > MaxDimensions)
+        {
+            throw new InvalidDataException($"Zarr metadata property '{name}' exceeds the maximum supported rank of {MaxDimensions}.");
+        }
+
+        return element;
     }
 
     private static string?[] ReadDimensionNames(JsonElement root)
