@@ -205,7 +205,7 @@ public sealed partial class HonuaAdminClient
 
         if (!string.IsNullOrWhiteSpace(approvalCapability))
         {
-            message.Headers.TryAddWithoutValidation(ApprovalCapabilityHeader, approvalCapability.Trim());
+            SetHeader(message, ApprovalCapabilityHeader, approvalCapability);
         }
 
         return await SendRawJsonAsync(

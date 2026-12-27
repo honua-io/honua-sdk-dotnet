@@ -95,6 +95,17 @@ public sealed partial class HonuaAdminClient
 
         var interval = pollInterval ?? TimeSpan.FromSeconds(2);
         var bound = timeout ?? TimeSpan.FromMinutes(30);
+        if (interval <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pollInterval), interval, "Poll interval must be greater than zero.");
+        }
+
+        var maxTimerTimeout = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+        if (bound <= TimeSpan.Zero || bound > maxTimerTimeout)
+        {
+            throw new ArgumentOutOfRangeException(nameof(timeout), bound, $"Timeout must be greater than zero and at most {maxTimerTimeout}.");
+        }
+
         using var timeoutCts = new CancellationTokenSource(bound);
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 

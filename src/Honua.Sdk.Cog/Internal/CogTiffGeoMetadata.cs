@@ -50,6 +50,8 @@ internal static class CogTiffGeoMetadata
         TiffHeader header,
         Dictionary<int, TiffTagValue> primary)
     {
+        EnsureUniformTagValues(primary, TagBitsPerSample, "bitsPerSample");
+        EnsureUniformTagValues(primary, TagSampleFormat, "sampleFormat");
         var bits = FirstInt(primary, TagBitsPerSample, 8);
         var sampleFormat = FirstInt(primary, TagSampleFormat, 1);
         var pixelType = (sampleFormat, bits) switch
@@ -75,6 +77,25 @@ internal static class CogTiffGeoMetadata
         }
 
         return (bits, sampleFormat, pixelType);
+    }
+
+    private static void EnsureUniformTagValues(Dictionary<int, TiffTagValue> tags, int tag, string label)
+    {
+        if (!tags.TryGetValue(tag, out var value) || value.Integers is not { Length: > 1 } ints)
+        {
+            return;
+        }
+
+        var first = ints[0];
+        for (var i = 1; i < ints.Length; i++)
+        {
+            if (ints[i] != first)
+            {
+                throw new HonuaCogException(
+                    "unsupported-sample-type",
+                    $"Heterogeneous TIFF {label} values across bands are not supported.");
+            }
+        }
     }
 
     internal static (int? Srid, bool IsCustom) ParseCrs(Dictionary<int, TiffTagValue> tags)

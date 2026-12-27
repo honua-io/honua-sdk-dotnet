@@ -43,7 +43,7 @@ public sealed partial class HonuaAgentSafetyPolicy
         var origin = ValidateOrigin(targetUri, toolName);
         if (targetUri.HostNameType != UriHostNameType.Dns
             || AllowPrivateNetworks
-            || IsAllowedPrivateHost(targetUri.IdnHost, targetUri.Port))
+            || IsAllowedPrivateHost(targetUri.IdnHost, targetUri.Port, targetUri.Scheme))
         {
             return origin;
         }
@@ -70,7 +70,8 @@ public sealed partial class HonuaAgentSafetyPolicy
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         try
         {
-            if (IsAllowedPrivateHost(endPoint.Host, endPoint.Port))
+            var requestScheme = context.InitialRequestMessage?.RequestUri?.Scheme;
+            if (IsAllowedPrivateHost(endPoint.Host, endPoint.Port, requestScheme))
             {
                 await socket.ConnectAsync(endPoint, cancellationToken).ConfigureAwait(false);
             }
@@ -90,10 +91,14 @@ public sealed partial class HonuaAgentSafetyPolicy
         }
     }
 
-    private bool IsAllowedPrivateHost(string host, int port)
-        => HonuaOriginGuard.IsPrivateOrReservedHost(host)
+    private bool IsAllowedPrivateHost(string host, int port, string? scheme)
+    {
+        var normalizedHost = host.TrimEnd('.');
+        return HonuaOriginGuard.IsPrivateOrReservedHost(normalizedHost)
             && AllowedOriginUris().Any(allowed => allowed.Port == port
-                && string.Equals(allowed.IdnHost, host, StringComparison.OrdinalIgnoreCase));
+                && string.Equals(allowed.IdnHost.TrimEnd('.'), normalizedHost, StringComparison.OrdinalIgnoreCase)
+                && (scheme is null || string.Equals(allowed.Scheme, scheme, StringComparison.OrdinalIgnoreCase)));
+    }
 
     private async ValueTask<IReadOnlyList<IPAddress>?> TryResolveAsync(string host, CancellationToken cancellationToken)
     {
