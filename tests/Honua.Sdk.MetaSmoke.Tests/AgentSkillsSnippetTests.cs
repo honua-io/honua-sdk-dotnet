@@ -240,11 +240,11 @@ public sealed class AgentSkillsSnippetTests : IDisposable
     private static async Task VerifyReadOnlyToolkitAsync(HonuaAgentToolkit readOnly, CancellationToken ct)
     {
         var listed = readOnly.ListTools();
-        Assert.Equal(3, listed.Count);
+        Assert.Equal(8, listed.Count);
         Assert.DoesNotContain(listed, s => s.Name == "honua_gp_execute");
-        Assert.Equal(3, readOnly.ToMcpTools().Count);
-        Assert.Equal(3, readOnly.ToOpenAiTools().Count);
-        Assert.Equal(3, readOnly.ToAnthropicTools().Count);
+        Assert.Equal(8, readOnly.ToMcpTools().Count);
+        Assert.Equal(8, readOnly.ToOpenAiTools().Count);
+        Assert.Equal(8, readOnly.ToAnthropicTools().Count);
 
         var queryResult = await readOnly.InvokeAsync("honua_query_features", new Dictionary<string, JsonElement>
         {
