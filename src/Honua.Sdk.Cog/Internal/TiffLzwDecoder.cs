@@ -16,6 +16,11 @@ internal static class TiffLzwDecoder
 
     internal static byte[] Decompress(ReadOnlySpan<byte> compressed, int maxBytes)
     {
+        if (maxBytes < 0)
+        {
+            throw new HonuaCogException("invalid-metadata", $"LZW byte limit ({maxBytes}) cannot be negative.");
+        }
+
         var reader = new MsbBitReader(compressed);
         using var state = new DecoderState(maxBytes);
         var prevCode = -1;

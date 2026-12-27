@@ -108,6 +108,14 @@ internal sealed class Parser
         switch (token.Type)
         {
             case TokenType.Number:
+                if (token.Literal is double number && !double.IsFinite(number))
+                {
+                    throw new ExpressionEvaluationException($"Invalid number literal '{token.Text}'.");
+                }
+
+                Advance();
+                return new LiteralNode(token.Literal);
+
             case TokenType.String:
                 Advance();
                 return new LiteralNode(token.Literal);

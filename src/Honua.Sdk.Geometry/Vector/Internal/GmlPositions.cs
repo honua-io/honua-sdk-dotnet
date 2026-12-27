@@ -81,11 +81,19 @@ internal static class GmlPositions
         => values.Length > dimension && values.AsSpan(0, dimension).SequenceEqual(values.AsSpan(values.Length - dimension));
 
     private static int? DeclaredDimension(XElement element)
-        => element.AncestorsAndSelf()
+    {
+        var raw = element.AncestorsAndSelf()
             .Select(candidate => candidate.Attribute("srsDimension")?.Value)
-            .FirstOrDefault(value => value is not null) is { } declared
-                ? int.Parse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture)
-                : null;
+            .FirstOrDefault(value => value is not null);
+        if (raw is null)
+        {
+            return null;
+        }
+
+        return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var dimension)
+            ? dimension
+            : throw new FormatException($"GML srsDimension '{raw}' is not a valid integer.");
+    }
 
     // GML 2 lets the element choose its separators: "1,2 3,4" by default.
     private static IEnumerable<Coordinate> ReadTuples(XElement coordinates)
@@ -120,5 +128,11 @@ internal static class GmlPositions
             ? new CoordinateZ(Parse(values[0]), Parse(values[1]), Parse(values[2]))
             : new Coordinate(Parse(values[0]), Parse(values[1]));
 
-    private static double Parse(string value) => double.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
+    private static double Parse(string value)
+    {
+        var parsed = double.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
+        return double.IsFinite(parsed)
+            ? parsed
+            : throw new FormatException($"GML coordinate value '{value}' is not a finite number.");
+    }
 }

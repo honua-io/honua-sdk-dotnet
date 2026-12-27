@@ -142,21 +142,28 @@ internal static class ZarrChunkDecoder
 
     private static byte[] Decompress(byte[] data, int maxBytes, Func<Stream, Stream> createStream)
     {
-        using var input = new MemoryStream(data, writable: false);
-        using var codec = createStream(input);
-        using var output = new MemoryStream();
-        var buffer = new byte[8192];
-        int read;
-        while ((read = codec.Read(buffer, 0, buffer.Length)) > 0)
+        try
         {
-            if (read > maxBytes - output.Length)
+            using var input = new MemoryStream(data, writable: false);
+            using var codec = createStream(input);
+            using var output = new MemoryStream();
+            var buffer = new byte[8192];
+            int read;
+            while ((read = codec.Read(buffer, 0, buffer.Length)) > 0)
             {
-                throw new InvalidDataException($"Decompressed Zarr chunk exceeds maximum allowed size of {maxBytes} bytes.");
+                if (read > maxBytes - output.Length)
+                {
+                    throw new InvalidDataException($"Decompressed Zarr chunk exceeds maximum allowed size of {maxBytes} bytes.");
+                }
+
+                output.Write(buffer, 0, read);
             }
 
-            output.Write(buffer, 0, read);
+            return output.ToArray();
         }
-
-        return output.ToArray();
+        catch (IOException ex)
+        {
+            throw new InvalidDataException("Failed to decompress Zarr chunk payload.", ex);
+        }
     }
 }

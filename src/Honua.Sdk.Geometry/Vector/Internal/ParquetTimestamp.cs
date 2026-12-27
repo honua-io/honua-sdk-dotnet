@@ -36,7 +36,7 @@ internal readonly record struct ParquetTimestamp(ParquetTimeUnit Unit, bool IsUt
     {
         var unit = ParquetTimeUnit.Nanoseconds;
         var (seconds, fraction) = unit.Split(BinaryPrimitives.ReadInt64LittleEndian(stored));
-        var days = BinaryPrimitives.ReadInt32LittleEndian(stored[sizeof(long)..]) - JulianDayOfUnixEpoch;
+        var days = (long)BinaryPrimitives.ReadInt32LittleEndian(stored[sizeof(long)..]) - JulianDayOfUnixEpoch;
         return new ParquetTimestamp(unit, IsUtc: false).Format((seconds + (days * ParquetTimeUnit.SecondsPerDay), fraction), columnName);
     }
 
