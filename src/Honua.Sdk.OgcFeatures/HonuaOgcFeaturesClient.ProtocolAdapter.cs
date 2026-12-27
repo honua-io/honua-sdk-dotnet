@@ -7,6 +7,7 @@ using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -120,37 +121,7 @@ public sealed partial class HonuaOgcFeaturesClient
     }
 
     private static void EnsureSupportedSharedQueryModes(FeatureQueryRequest request)
-    {
-        request.ThrowIfVersion("OGC API Features queries");
-        if (request.ReturnDistinct is true ||
-            request.ReturnCountOnly is true ||
-            request.ReturnIdsOnly is true ||
-            request.ReturnExtentOnly is true)
-        {
-            throw new NotSupportedException(
-                "OGC API Features shared queries do not support distinct, count-only, IDs-only, or extent-only modes yet.");
-        }
-
-        if (request.OutStatistics is { Count: > 0 } ||
-            request.GroupBy is { Count: > 0 } ||
-            !string.IsNullOrWhiteSpace(request.Having))
-        {
-            throw new NotSupportedException(
-                "OGC API Features shared queries do not support provider-neutral statistics, group-by, or having clauses yet.");
-        }
-
-        if (request.SpatialFilter is not null)
-        {
-            throw new NotSupportedException(
-                "OGC API Features shared queries do not support explicit geometry spatial filters yet. Use Bbox for envelope filters.");
-        }
-
-        if (request.TimeFilter?.Relation is FeatureTimeRelation.AfterStartWithinEnd or FeatureTimeRelation.Within)
-        {
-            throw new NotSupportedException(
-                "OGC API Features shared time filters support only provider-default or overlap datetime intervals.");
-        }
-    }
+        => OgcSharedFeatureQueryGuards.EnsureSupportedModes(request, OgcSharedQueryProtocol.OgcApiFeatures);
 
     private static string? BuildOgcDatetime(FeatureTimeFilter? timeFilter)
     {
@@ -175,25 +146,16 @@ public sealed partial class HonuaOgcFeaturesClient
     }
 
     private static List<string>? BuildIds(FeatureQueryRequest request)
-    {
-        if (request.FeatureIds is { Count: > 0 })
-        {
-            return request.FeatureIds.Distinct().ToList();
-        }
-
-        return request.SelectsNoRows()
-            ? []
-            : request.Ids?.Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
-    }
+        => request.SelectsNoRows() ? [] : OgcSharedFeatureQueryGuards.CollectDistinctIds(request);
 
     private FeatureQueryResult ToFeatureQueryResult(OgcFeatureCollection response, FeatureQueryRequest request)
     {
         var isNorthFirst = IsNorthFirst(response.Crs);
         Func<JsonElement, JsonElement> readGeometry = isNorthFirst ? GeoJsonAxisOrder.WithSwappedAxes : static geometry => geometry.Clone();
         var features = response.Features?.Select(feature => ToFeatureRecord(feature, request, readGeometry)).ToList() ?? [];
-        if (!CrsName.TryParse(response.Crs, out _) && CrsRequestText.AsksForNorthFirst(request.OutputCrs) && features.Exists(static row => row.Geometry is not null))
+        if (features.Exists(static row => row.Geometry is not null))
         {
-            throw StatedCrs.UnknownAxisOrder(request.OutputCrs);
+            OgcSharedFeatureQueryGuards.EnsureKnownAxisOrder(response.Crs, request.OutputCrs);
         }
 
         return new FeatureQueryResult

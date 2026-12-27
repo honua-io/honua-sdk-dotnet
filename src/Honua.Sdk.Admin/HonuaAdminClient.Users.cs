@@ -2,12 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Net;
-using System.Text.Json;
-using Honua.Sdk.Abstractions;
-using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
-using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Admin;
 
@@ -28,72 +23,47 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/users/{queryString}",
             HonuaAdminJsonContext.Default.ApiResponseUserListResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListUsers");
+        return RequireReadData(data, "ListUsers");
     }
 
     /// <summary>Gets a user by identifier, or null when not found.</summary>
-    public async Task<UserResponse?> GetUserAsync(string userId, CancellationToken cancellationToken = default)
+    public Task<UserResponse?> GetUserAsync(string userId, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            throw new ArgumentException("User ID must be supplied.", nameof(userId));
-        }
-
-        using var response = await _http.GetOrFailAsync(
-            CreateRequestUri($"{ApiPrefix}/users/{HonuaPathSegment.Escape(userId, nameof(userId))}"), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-
-        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
-        AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
-
-        var envelope = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.ApiResponseUserResponse, "Admin API response");
-        return envelope?.Data;
+        var escapedId = EscapeRequiredId(userId, nameof(userId), "User ID");
+        return GetOrNullAsync(
+            $"{ApiPrefix}/users/{escapedId}",
+            HonuaAdminJsonContext.Default.ApiResponseUserResponse,
+            cancellationToken);
     }
 
     /// <summary>Updates the roles assigned to a user.</summary>
     public async Task<UserResponse> UpdateUserRolesAsync(string userId, UpdateUserRolesRequest request, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            throw new ArgumentException("User ID must be supplied.", nameof(userId));
-        }
-
+        var escapedId = EscapeRequiredId(userId, nameof(userId), "User ID");
         var data = await PutAsync<UserResponse>(
-            $"{ApiPrefix}/users/{HonuaPathSegment.Escape(userId, nameof(userId))}/roles",
+            $"{ApiPrefix}/users/{escapedId}/roles",
             request,
             HonuaAdminJsonContext.Default.UpdateUserRolesRequest,
             HonuaAdminJsonContext.Default.ApiResponseUserResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null user.", "UpdateUserRoles");
+        return RequireWriteData(data, "UpdateUserRoles", "Server returned null user.");
     }
 
     /// <summary>Deprovisions a user account.</summary>
     public Task DeprovisionUserAsync(string userId, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            throw new ArgumentException("User ID must be supplied.", nameof(userId));
-        }
-
-        return DeleteEnvelopeAsync($"{ApiPrefix}/users/{HonuaPathSegment.Escape(userId, nameof(userId))}", cancellationToken);
+        var escapedId = EscapeRequiredId(userId, nameof(userId), "User ID");
+        return DeleteEnvelopeAsync($"{ApiPrefix}/users/{escapedId}", cancellationToken);
     }
 
     /// <summary>Gets the effective permissions resolved for a user.</summary>
     public async Task<EffectivePermissionsResponse> GetEffectivePermissionsAsync(string userId, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            throw new ArgumentException("User ID must be supplied.", nameof(userId));
-        }
-
+        var escapedId = EscapeRequiredId(userId, nameof(userId), "User ID");
         var data = await GetAsync<EffectivePermissionsResponse>(
-            $"{ApiPrefix}/users/{HonuaPathSegment.Escape(userId, nameof(userId))}/effective-permissions",
+            $"{ApiPrefix}/users/{escapedId}/effective-permissions",
             HonuaAdminJsonContext.Default.ApiResponseEffectivePermissionsResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null effective permissions.", "GetEffectivePermissions");
+        return RequireReadData(data, "GetEffectivePermissions", "Server returned null effective permissions.");
     }
 }

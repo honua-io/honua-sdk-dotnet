@@ -1,12 +1,12 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
 
@@ -274,32 +274,7 @@ public sealed partial class HonuaWfsClient
     }
 
     private static void EnsureSupportedSharedQueryModes(FeatureQueryRequest request)
-    {
-        request.ThrowIfVersion("WFS feature queries");
-        if (request.ReturnDistinct is true ||
-            request.ReturnCountOnly is true ||
-            request.ReturnIdsOnly is true ||
-            request.ReturnExtentOnly is true)
-        {
-            throw new NotSupportedException(
-                "WFS shared queries do not support distinct, count-only, IDs-only, or extent-only modes yet.");
-        }
-
-        if (request.TimeFilter is not null ||
-            request.OutStatistics is { Count: > 0 } ||
-            request.GroupBy is { Count: > 0 } ||
-            !string.IsNullOrWhiteSpace(request.Having))
-        {
-            throw new NotSupportedException(
-                "WFS shared queries do not support provider-neutral time filters, statistics, group-by, or having clauses yet.");
-        }
-
-        if (request.SpatialFilter is not null)
-        {
-            throw new NotSupportedException(
-                "WFS shared queries do not support explicit geometry spatial filters yet. Use Bbox for envelope filters.");
-        }
-    }
+        => OgcSharedFeatureQueryGuards.EnsureSupportedModes(request, OgcSharedQueryProtocol.Wfs);
 
     private FeatureQueryRequest[] SplitLongIdList(FeatureQueryRequest request, GetFeaturesRequest query)
     {
@@ -316,15 +291,13 @@ public sealed partial class HonuaWfsClient
     }
 
     private static string[]? ResourceIds(FeatureQueryRequest request)
-        => request.FeatureIds is { Count: > 0 } featureIds
-            ? featureIds.Distinct().ToArray()
-            : request.Ids?.Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray();
+        => OgcSharedFeatureQueryGuards.CollectDistinctIds(request)?.ToArray();
 
     private FeatureQueryResult ToFeatureQueryResult(WfsFeatureCollection response, FeatureQueryRequest request)
     {
-        if (!CrsName.TryParse(response.Crs, out _) && CrsRequestText.AsksForNorthFirst(request.OutputCrs) && response.Features.Any(static feature => feature.Geometry is not null))
+        if (response.Features.Any(static feature => feature.Geometry is not null))
         {
-            throw StatedCrs.UnknownAxisOrder(request.OutputCrs);
+            OgcSharedFeatureQueryGuards.EnsureKnownAxisOrder(response.Crs, request.OutputCrs);
         }
 
         var records = response.Features.Select(ToFeatureRecord);

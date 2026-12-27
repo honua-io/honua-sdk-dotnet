@@ -243,7 +243,7 @@ internal static class HonuaOptionsRegistration
         return string.IsNullOrWhiteSpace(raw) ? null : raw;
     }
 
-    private static void TryReadUri(IConfigurationSection section, string key, Action<Uri> assign)
+    public static void TryReadUri(IConfigurationSection section, string key, Action<Uri> assign)
     {
         var raw = section[key];
         if (string.IsNullOrWhiteSpace(raw))
@@ -343,7 +343,7 @@ internal static class HonuaOptionsRegistration
         assign(parsed);
     }
 
-    private static string[]? ReadScopes(IConfigurationSection section)
+    public static string[]? ReadScopes(IConfigurationSection section)
     {
         var scopesSection = section.GetSection(nameof(IHonuaAuthenticationOptions.AuthenticationScopes));
         if (!scopesSection.Exists())
