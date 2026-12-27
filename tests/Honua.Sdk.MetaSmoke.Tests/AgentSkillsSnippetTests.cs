@@ -107,34 +107,7 @@ public sealed class AgentSkillsSnippetTests : IDisposable
         var fs = new HonuaFeatureServerClient(http);
         var ct = CancellationToken.None;
 
-        var response = await fs.ApplyEditsAsync("maui-parcels", 1, new FeatureServerEditRequest
-        {
-            Adds =
-            [
-                new FeatureServerFeature
-                {
-                    Attributes = new Dictionary<string, JsonElement>
-                    {
-                        ["tmk_txt"] = JsonElement.Parse("\"237004999\""),
-                        ["taxacres"] = JsonElement.Parse("1.25"),
-                    },
-                },
-            ],
-            Updates =
-            [
-                new FeatureServerFeature
-                {
-                    Attributes = new Dictionary<string, JsonElement>
-                    {
-                        ["OBJECTID"] = JsonElement.Parse("42"),
-                        ["taxacres"] = JsonElement.Parse("2.5"),
-                    },
-                },
-            ],
-            RollbackOnFailure = false,
-            IdempotencyKey = "skill-draft-edit-1",
-        }, ct);
-
+        var response = await fs.ApplyEditsAsync("maui-parcels", 1, CreatePartialFailureEditRequest(), ct);
         var failed = response.AddResults
             .Concat(response.UpdateResults)
             .Concat(response.DeleteResults)
@@ -150,34 +123,13 @@ public sealed class AgentSkillsSnippetTests : IDisposable
             Protocol = FeatureProtocolIds.GeoServicesFeatureService,
             Locator = new SourceLocator { ServiceId = "maui-parcels", LayerId = 1 },
         };
-        await store.EnqueueAsync(new OfflineChangeJournalEntry
-        {
-            OperationId = "op-add-1",
-            PackageId = "field-pkg-1",
-            SourceId = "maui-parcels",
-            Source = source.ToFeatureSource(),
-            OperationKind = OfflineEditOperationKind.Add,
-            Feature = new FeatureEditFeature
-            {
-                ObjectId = -1,
-                Attributes = new Dictionary<string, JsonElement> { ["tmk_txt"] = JsonElement.Parse("\"237005001\"") },
-            },
-        }, ct);
+        await store.EnqueueAsync(CreateOfflineJournalEntry(source), ct);
 
         handler.ReturnAllEditsSucceeded = true;
         var engine = new OfflineSyncEngine([fs], [fs], store.CreateStores());
-        var manifest = new OfflinePackageManifest
-        {
-            PackageId = "field-pkg-1",
-            Sources = [new OfflineSourceDescriptor { SourceId = "maui-parcels", Source = source }],
-        };
-        var run = await engine.SyncAsync(manifest, ct);
+        var run = await engine.SyncAsync(CreateManifest("field-pkg-1", source), ct);
 
-        var badManifest = new OfflinePackageManifest
-        {
-            PackageId = "field-pkg-bad",
-            Sources = [new OfflineSourceDescriptor { SourceId = "maui-parcels", Source = source with { Protocol = "geoservices" } }],
-        };
+        var badManifest = CreateManifest("field-pkg-bad", source with { Protocol = "geoservices" });
         var ex = await Assert.ThrowsAsync<Honua.Sdk.Abstractions.HonuaConfigurationException>(() => engine.SyncAsync(badManifest, ct));
         Assert.Contains("geoservices-feature-service", ex.Message, StringComparison.Ordinal);
 
@@ -198,7 +150,71 @@ public sealed class AgentSkillsSnippetTests : IDisposable
         var processes = new HonuaProcessesClient(httpGp);
         var ct = CancellationToken.None;
 
-        var readOnly = new HonuaAgentToolkit(
+        var readOnly = CreateReadOnlyToolkit(origin, fs, processes);
+        await VerifyReadOnlyToolkitAsync(readOnly, ct);
+
+        var mutating = CreateMutatingToolkit(origin, processes);
+        var gpResult = await mutating.InvokeAsync("honua_gp_execute", new Dictionary<string, JsonElement>
+        {
+            ["process_id"] = JsonElement.Parse("\"geometry.buffer\""),
+            ["inputs"] = JsonElement.Parse("""{"distance":100}"""),
+            ["timeout_seconds"] = JsonElement.Parse("5"),
+        }, ct);
+        Assert.True(gpResult.Ok, gpResult.Error?.Message);
+    }
+
+    private static FeatureServerEditRequest CreatePartialFailureEditRequest() => new()
+    {
+        Adds =
+        [
+            new FeatureServerFeature
+            {
+                Attributes = new Dictionary<string, JsonElement>
+                {
+                    ["tmk_txt"] = JsonElement.Parse("\"237004999\""),
+                    ["taxacres"] = JsonElement.Parse("1.25"),
+                },
+            },
+        ],
+        Updates =
+        [
+            new FeatureServerFeature
+            {
+                Attributes = new Dictionary<string, JsonElement>
+                {
+                    ["OBJECTID"] = JsonElement.Parse("42"),
+                    ["taxacres"] = JsonElement.Parse("2.5"),
+                },
+            },
+        ],
+        RollbackOnFailure = false,
+        IdempotencyKey = "skill-draft-edit-1",
+    };
+
+    private static OfflineChangeJournalEntry CreateOfflineJournalEntry(SourceDescriptor source) => new()
+    {
+        OperationId = "op-add-1",
+        PackageId = "field-pkg-1",
+        SourceId = "maui-parcels",
+        Source = source.ToFeatureSource(),
+        OperationKind = OfflineEditOperationKind.Add,
+        Feature = new FeatureEditFeature
+        {
+            ObjectId = -1,
+            Attributes = new Dictionary<string, JsonElement> { ["tmk_txt"] = JsonElement.Parse("\"237005001\"") },
+        },
+    };
+
+    private static OfflinePackageManifest CreateManifest(string packageId, SourceDescriptor source) => new()
+    {
+        PackageId = packageId,
+        Sources = [new OfflineSourceDescriptor { SourceId = "maui-parcels", Source = source }],
+    };
+
+    private static HonuaAgentToolkit CreateReadOnlyToolkit(
+        Uri origin,
+        HonuaFeatureServerClient fs,
+        HonuaProcessesClient processes) => new(
             new HonuaAgentClients
             {
                 TargetOrigin = origin,
@@ -210,6 +226,19 @@ public sealed class AgentSkillsSnippetTests : IDisposable
                 Policy = new HonuaAgentSafetyPolicy { MaxFeatures = 50 },
             });
 
+    private static HonuaAgentToolkit CreateMutatingToolkit(Uri origin, HonuaProcessesClient processes) => new(
+        new HonuaAgentClients { TargetOrigin = origin, ProcessesClient = processes },
+        new HonuaAgentToolkitOptions
+        {
+            Policy = new HonuaAgentSafetyPolicy
+            {
+                AllowMutations = true,
+                ConfirmationHandler = (req, _) => ValueTask.FromResult(req.ToolName == "honua_gp_execute"),
+            },
+        });
+
+    private static async Task VerifyReadOnlyToolkitAsync(HonuaAgentToolkit readOnly, CancellationToken ct)
+    {
         var listed = readOnly.ListTools();
         Assert.Equal(3, listed.Count);
         Assert.DoesNotContain(listed, s => s.Name == "honua_gp_execute");
@@ -234,25 +263,6 @@ public sealed class AgentSkillsSnippetTests : IDisposable
             ["filter"] = JsonElement.Parse("\"1=1\""),
         }, ct);
         Assert.False(badResult.Ok);
-
-        var mutating = new HonuaAgentToolkit(
-            new HonuaAgentClients { TargetOrigin = origin, ProcessesClient = processes },
-            new HonuaAgentToolkitOptions
-            {
-                Policy = new HonuaAgentSafetyPolicy
-                {
-                    AllowMutations = true,
-                    ConfirmationHandler = (req, _) => ValueTask.FromResult(req.ToolName == "honua_gp_execute"),
-                },
-            });
-
-        var gpResult = await mutating.InvokeAsync("honua_gp_execute", new Dictionary<string, JsonElement>
-        {
-            ["process_id"] = JsonElement.Parse("\"geometry.buffer\""),
-            ["inputs"] = JsonElement.Parse("""{"distance":100}"""),
-            ["timeout_seconds"] = JsonElement.Parse("5"),
-        }, ct);
-        Assert.True(gpResult.Ok, gpResult.Error?.Message);
     }
 
     private static string FindRepoRoot()
@@ -302,16 +312,14 @@ public sealed class AgentSkillsSnippetTests : IDisposable
                 _ => null,
             };
 
-            var response = json is null
-                ? new HttpResponseMessage(HttpStatusCode.NotFound)
-                {
-                    Content = new StringContent($$"""{"error":"Unhandled {{request.Method}} {{path}}"}""", Encoding.UTF8, "application/json"),
-                }
-                : new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new StringContent(json, Encoding.UTF8, "application/json"),
-                };
-            return Task.FromResult(response);
+            return Task.FromResult(json is null
+                ? CreateJsonResponse(HttpStatusCode.NotFound, $$"""{"error":"Unhandled {{request.Method}} {{path}}"}""")
+                : CreateJsonResponse(HttpStatusCode.OK, json));
         }
+
+        private static HttpResponseMessage CreateJsonResponse(HttpStatusCode statusCode, string body) => new(statusCode)
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json"),
+        };
     }
 }
