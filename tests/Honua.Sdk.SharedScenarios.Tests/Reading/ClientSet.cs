@@ -44,6 +44,7 @@ internal sealed class ClientSet : IAsyncDisposable
             options.UseGeoServices = true;
             options.UseWfs = true;
             options.UseProcesses = true;
+            options.UseFeatureStream = true;
         });
         services.AddHonuaOData(options =>
         {
@@ -69,6 +70,8 @@ internal sealed class ClientSet : IAsyncDisposable
     public IHonuaWfsClient Wfs => Get<IHonuaWfsClient>();
 
     public IHonuaProcessesClient Processes => Get<IHonuaProcessesClient>();
+
+    public IHonuaFeatureStreamClient FeatureStream => Get<IHonuaFeatureStreamClient>();
 
     public IHonuaAdminClient Admin => Get<IHonuaAdminClient>();
 
