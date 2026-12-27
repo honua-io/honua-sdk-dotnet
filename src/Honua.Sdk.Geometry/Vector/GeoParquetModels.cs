@@ -17,8 +17,14 @@ public sealed record ParquetSchemaColumn
     /// <summary>Parquet physical type name (for example <c>BYTE_ARRAY</c>, <c>INT64</c>, <c>DOUBLE</c>).</summary>
     public required string PhysicalType { get; init; }
 
-    /// <summary>Optional Parquet converted/logical type name (for example <c>UTF8</c>).</summary>
+    /// <summary>Optional Parquet converted/logical type name (for example <c>UTF8</c>, <c>GEOMETRY</c>, or <c>GEOGRAPHY</c>).</summary>
     public string? ConvertedType { get; init; }
+
+    /// <summary>Optional CRS metadata carried by Parquet native <c>GEOMETRY</c> or <c>GEOGRAPHY</c> logical types.</summary>
+    public string? Crs { get; init; }
+
+    /// <summary>Optional edge interpolation algorithm carried by a Parquet native <c>GEOGRAPHY</c> logical type (for example <c>SPHERICAL</c>, <c>VINCENTY</c>, <c>THOMAS</c>, <c>ANDOYER</c>, or <c>KARNEY</c>).</summary>
+    public string? EdgeAlgorithm { get; init; }
 
     /// <summary>Whether values in this column may be null.</summary>
     public bool IsOptional { get; init; }
@@ -61,7 +67,7 @@ public sealed record GeoParquetColumnMetadata
 /// <summary>Parsed GeoParquet <c>geo</c> key-value metadata block.</summary>
 public sealed record GeoParquetMetadata
 {
-    /// <summary>GeoParquet specification version (for example <c>1.0.0</c> or <c>1.1.0</c>).</summary>
+    /// <summary>GeoParquet specification version (for example <c>1.0.0</c>, <c>1.1.0</c>, or <c>2.0.0</c>).</summary>
     public required string Version { get; init; }
 
     /// <summary>Name of the primary geometry column.</summary>

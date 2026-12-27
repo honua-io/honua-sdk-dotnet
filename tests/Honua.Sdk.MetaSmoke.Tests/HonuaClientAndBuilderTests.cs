@@ -543,6 +543,17 @@ public sealed class HonuaClientAndBuilderTests
             stream.ConnectAsync(new FeatureStreamConnectRequest()));
     }
 
+    [Fact]
+    public void DiHonuaClient_Geofencing_CachesInstance()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaClient(BaseUri);
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IHonuaClient>();
+        Assert.Same(client.Geofencing, client.Geofencing);
+    }
+
     private sealed class PathDispatchHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

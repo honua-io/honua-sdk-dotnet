@@ -43,6 +43,7 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 {
     private readonly IServiceProvider _serviceProvider =
         serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+    private HonuaGeofenceClient? _geofencing;
 
     public IHonuaSourceFactory Sources => ResolveRequired<IHonuaSourceFactory>("AddHonua");
 
@@ -110,7 +111,8 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 
     public IHonuaConsoleShareClient ConsoleShare => ResolveRequired<IHonuaConsoleShareClient>("UseConsoleShare / AddConsoleShare");
 
-    public HonuaGeofenceClient Geofencing => new(Admin);
+    public HonuaGeofenceClient Geofencing
+        => LazyInitializer.EnsureInitialized(ref _geofencing, () => new HonuaGeofenceClient(Admin));
 
     public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
         => Sources.Layer(serviceId, layerId, protocol);

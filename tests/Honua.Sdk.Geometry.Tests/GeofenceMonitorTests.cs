@@ -285,6 +285,39 @@ public sealed class GeofenceMonitorTests
         Assert.Contains("EPSG:4326", ex.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task WatchEventsAsync_UsesBoundedChannelDroppingOldestOnBurst()
+    {
+        var t0 = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
+        using var monitor = new GeofenceMonitor(
+            [CreateSquareZone("yard")],
+            new GeofenceMonitorOptions { WatchChannelCapacity = 2 });
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await using var enumerator = monitor.WatchEventsAsync(cts.Token).GetAsyncEnumerator(cts.Token);
+        var pendingFirst = enumerator.MoveNextAsync().AsTask();
+
+        monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0, "t-1"));
+        Assert.True(await pendingFirst);
+        Assert.Equal("t-1", enumerator.Current.TrackId);
+
+        for (var i = 2; i <= 6; i++)
+        {
+            monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0.AddSeconds(i), $"t-{i}"));
+        }
+
+        Assert.True(await enumerator.MoveNextAsync());
+        var firstRetained = enumerator.Current.TrackId;
+        Assert.True(await enumerator.MoveNextAsync());
+        var secondRetained = enumerator.Current.TrackId;
+        Assert.Equal("t-5", firstRetained);
+        Assert.Equal("t-6", secondRetained);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new GeofenceMonitor(new GeofenceMonitorOptions { WatchChannelCapacity = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => monitor.WatchEventsAsync(capacity: 0));
+    }
+
     [Theory]
     [InlineData(25, null)]
     [InlineData(0, 25.0)]

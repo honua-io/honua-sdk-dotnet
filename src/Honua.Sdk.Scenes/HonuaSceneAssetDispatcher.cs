@@ -26,7 +26,17 @@ internal sealed class HonuaSceneAssetDispatcher(string sceneId, HonuaSceneAssetS
             return null;
         }
 
-        var payload = await content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        var read = await BoundedHttpContentReader
+            .TryReadBytesAsync(content, BoundedHttpContentReader.DefaultMaxResponseBytes, cancellationToken)
+            .ConfigureAwait(false);
+        if (read.Exceeded)
+        {
+            throw SceneFailures.Invalid(
+                $"Scene request body exceeded the maximum allowed size of {BoundedHttpContentReader.DefaultMaxResponseBytes} bytes.");
+        }
+
+        using var buffer = read.Buffer!;
+        var payload = buffer.ToArray();
         var headers = content.Headers
             .Select(header => new KeyValuePair<string, string[]>(header.Key, header.Value.ToArray()))
             .ToArray();

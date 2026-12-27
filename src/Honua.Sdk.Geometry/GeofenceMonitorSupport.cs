@@ -25,6 +25,7 @@ internal static class GeofenceMonitorSupport
             throw new ArgumentOutOfRangeException(nameof(options), "DwellCheckInterval must be positive.");
         }
 
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.WatchChannelCapacity, nameof(options));
         return options;
     }
 

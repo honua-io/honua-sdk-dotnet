@@ -233,11 +233,29 @@ public sealed class GeofenceMonitor : IDisposable
         return new CallbackUnsubscriber(this, id);
     }
 
-    /// <summary>Streams geofence events asynchronously as positions and dwell timers are evaluated.</summary>
-    public async IAsyncEnumerable<GeofenceEvent> WatchEventsAsync(
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    /// <summary>Streams geofence events asynchronously using the monitor's bounded channel capacity.</summary>
+    public IAsyncEnumerable<GeofenceEvent> WatchEventsAsync(
+        CancellationToken cancellationToken = default)
+        => WatchEventsCoreAsync(_options.WatchChannelCapacity, cancellationToken);
+
+    /// <summary>Streams geofence events asynchronously with an explicit bounded channel capacity that drops oldest items on overflow.</summary>
+    public IAsyncEnumerable<GeofenceEvent> WatchEventsAsync(
+        int capacity,
+        CancellationToken cancellationToken = default)
     {
-        var channel = Channel.CreateUnbounded<GeofenceEvent>(new UnboundedChannelOptions { SingleReader = true });
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        return WatchEventsCoreAsync(capacity, cancellationToken);
+    }
+
+    private async IAsyncEnumerable<GeofenceEvent> WatchEventsCoreAsync(
+        int capacity,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var channel = Channel.CreateBounded<GeofenceEvent>(new BoundedChannelOptions(capacity)
+        {
+            SingleReader = true,
+            FullMode = BoundedChannelFullMode.DropOldest,
+        });
         long id;
         lock (_gate)
         {
