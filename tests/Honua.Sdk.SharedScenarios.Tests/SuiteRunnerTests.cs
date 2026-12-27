@@ -72,6 +72,34 @@ public sealed class SuiteRunnerTests
     }
 
     [Fact]
+    public void W10_IsRegistered()
+        => Assert.Equal(
+            (RunScenario)StreamScenarios.FollowLiveUpdatesAsync,
+            ScenarioIndex.Find("W10"));
+
+    [Fact]
+    public void MeasureReconnects_CountsAttemptsAndDelaysAfterSecondCut()
+    {
+        ProxyLogEntry[] entries =
+        [
+            new(1, 10.0, "response", "GET", "/api/v1/streaming/features", "stream-cut"),
+            new(2, 10.5, "response", "GET", "/api/v1/streaming/features", "stream-cut"),
+            new(3, 10.75, "response", "GET", "/api/v1/streaming/features", "connection-refused"),
+            new(4, 11.25, "response", "GET", "/api/v1/streaming/features", "connection-refused"),
+            new(5, 12.25, "response", "GET", "/api/v1/streaming/features", "connection-refused"),
+            new(6, 14.25, "response", "GET", "/api/v1/streaming/features", "connection-refused"),
+            new(7, 18.25, "response", "GET", "/api/v1/streaming/features", "connection-refused"),
+            new(8, 26.25, "response", "GET", "/api/v1/streaming/features", "forwarded"),
+            new(9, 27.0, "response", "POST", "/rest/services/test/FeatureServer/0/applyEdits", "forwarded")
+        ];
+
+        var (count, delays) = StreamScenarios.MeasureReconnects(entries, secondCutSequence: 2, secondCutAt: 10.5);
+
+        Assert.Equal(6, count);
+        Assert.Equal([0.25, 0.5, 1.0, 2.0, 4.0, 8.0], delays);
+    }
+
+    [Fact]
     public void IdHash_SortsNumbersAndJoinsThemWithCommas()
         => Assert.Equal(IdHash.OfText(["2", "10"]), IdHash.OfNumbers([10L, 2L]));
 

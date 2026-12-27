@@ -37,7 +37,8 @@ internal static class ScenarioIndex
         ["W06"] = OfflineScenarios.KeepUnsentEditsVisibleAsync,
         ["W07"] = OfflineScenarios.RecoverFromOutageAsync,
         ["W08"] = OfflineScenarios.ResolveConflictAsync,
-        ["W09"] = EditScenarios.KeepAttachmentAsync
+        ["W09"] = EditScenarios.KeepAttachmentAsync,
+        ["W10"] = StreamScenarios.FollowLiveUpdatesAsync
     };
 
     public static RunScenario Find(string scenario)

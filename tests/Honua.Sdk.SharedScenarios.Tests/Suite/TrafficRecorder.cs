@@ -50,6 +50,15 @@ internal sealed class TrafficRecorder(Uri proxyControl, Uri secondOriginControl)
     public Task<IReadOnlyList<RecordedRequest>> SecondOriginAsync(CancellationToken cancellationToken)
         => ReadAsync(secondOriginControl, cancellationToken);
 
+    /// <summary>Reads the raw request and response entries recorded by the fault proxy.</summary>
+    public async Task<IReadOnlyList<ProxyLogEntry>> LogAsync(CancellationToken cancellationToken)
+    {
+        var log = await Http
+            .GetFromJsonAsync<JsonElement>(new Uri(proxyControl, "/log"), cancellationToken)
+            .ConfigureAwait(false);
+        return log.EnumerateArray().Select(ProxyLogEntry.From).ToArray();
+    }
+
     private static async Task DeleteAsync(Uri address, CancellationToken cancellationToken)
     {
         using var response = await Http.DeleteAsync(address, cancellationToken).ConfigureAwait(false);
@@ -96,4 +105,23 @@ internal sealed record RecordedRequest(string Method, string Path, bool HasCrede
             ? hash.GetString()
             : null
     };
+}
+
+internal sealed record ProxyLogEntry(
+    long Sequence,
+    double At,
+    string Event,
+    string Method,
+    string Path,
+    string? Outcome)
+{
+    public static ProxyLogEntry From(JsonElement entry) => new(
+        entry.TryGetProperty("sequence", out var sequence) ? sequence.GetInt64() : 0,
+        entry.TryGetProperty("at", out var at) ? at.GetDouble() : 0,
+        entry.GetProperty("event").GetString() ?? string.Empty,
+        entry.TryGetProperty("method", out var method) ? method.GetString() ?? string.Empty : string.Empty,
+        entry.TryGetProperty("path", out var path) ? path.GetString() ?? string.Empty : string.Empty,
+        entry.TryGetProperty("outcome", out var outcome) && outcome.ValueKind == JsonValueKind.String
+            ? outcome.GetString()
+            : null);
 }
