@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Buffers;
-using System.Collections;
 using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
@@ -290,52 +289,6 @@ public static class MobileRequestConverters
     }
 
     private static void WriteValue(Utf8JsonWriter writer, object? value)
-    {
-        switch (value)
-        {
-            case null:
-                writer.WriteNullValue();
-                break;
-            case string stringValue:
-                writer.WriteStringValue(stringValue);
-                break;
-            case bool boolValue:
-                writer.WriteBooleanValue(boolValue);
-                break;
-            case int intValue:
-                writer.WriteNumberValue(intValue);
-                break;
-            case long longValue:
-                writer.WriteNumberValue(longValue);
-                break;
-            case float floatValue:
-                GrpcJsonSerializer.WriteFloatingPoint(writer, floatValue);
-                break;
-            case double doubleValue:
-                GrpcJsonSerializer.WriteFloatingPoint(writer, doubleValue);
-                break;
-            case decimal decimalValue:
-                writer.WriteNumberValue(decimalValue);
-                break;
-            case JsonElement element:
-                element.WriteTo(writer);
-                break;
-            case IReadOnlyDictionary<string, object?> objectDictionary:
-                WriteObject(writer, objectDictionary);
-                break;
-            case IEnumerable enumerable:
-                writer.WriteStartArray();
-                foreach (var item in enumerable)
-                {
-                    WriteValue(writer, item);
-                }
-
-                writer.WriteEndArray();
-                break;
-            default:
-                writer.WriteStringValue(value.ToString());
-                break;
-        }
-    }
+        => GrpcJsonSerializer.WriteValue(writer, value);
 }
 

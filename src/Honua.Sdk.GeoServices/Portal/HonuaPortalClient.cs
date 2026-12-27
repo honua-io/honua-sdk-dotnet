@@ -153,7 +153,7 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
             return new(page, page.Results.Count, page.HasMore ? () => search with { Start = Math.Max(search.Start, page.NextStart) } : null)
             {
                 MayBeEmpty = true,
-                ExpectedRows = page.Total > 0 ? page.Total - firstPage.Start + 1 : null,
+                ExpectedRows = page.Total > 0 ? Math.Max(0, page.Total - firstPage.Start + 1) : null,
             };
         }
     }

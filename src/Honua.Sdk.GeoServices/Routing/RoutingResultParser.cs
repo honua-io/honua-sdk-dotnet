@@ -176,7 +176,15 @@ internal static partial class RoutingResultParser
     private static TimeSpan? ReadMinutes(JsonElement element, params string[] names)
     {
         var value = ReadDouble(element, names);
-        return value is null ? null : TimeSpan.FromMinutes(value.Value);
+        if (value is not { } minutes
+            || !double.IsFinite(minutes)
+            || minutes < TimeSpan.MinValue.TotalMinutes
+            || minutes > TimeSpan.MaxValue.TotalMinutes)
+        {
+            return null;
+        }
+
+        return TimeSpan.FromMinutes(minutes);
     }
 
     private static bool TryGetProperty(JsonElement element, string name, out JsonElement value)
