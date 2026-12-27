@@ -3,7 +3,6 @@
 
 using System.Runtime.CompilerServices;
 using Grpc.Core;
-using Grpc.Core.Interceptors;
 using Grpc.Net.Client;
 using Honua.Sdk.Processes.Models;
 using Microsoft.Extensions.Options;
@@ -16,29 +15,25 @@ namespace Honua.Sdk.Grpc;
 /// </summary>
 public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposable, IAsyncDisposable
 {
+    private const string ProviderName = "process-grpc";
+
+    private static readonly GrpcChannelSpec ChannelSpec = new(
+        ProviderName,
+        HonuaSharedGrpcChannel.ProcessServiceName,
+        HonuaSharedGrpcChannel.RetryableProcessMethods);
 
     private readonly Proto.ProcessService.ProcessServiceClient _client;
-    private readonly GrpcChannel? _ownedChannel;
-    private readonly HonuaGrpcClientOptions _options;
-    private readonly string? _channelTarget;
-    private readonly Metadata? _metadataOverride;
+    private readonly HonuaGrpcClientRuntime _runtime;
+
+    internal GrpcChannel? OwnedChannel => _runtime.OwnedChannel;
 
     /// <summary>
     /// Creates a process gRPC client using configured options.
     /// </summary>
     public HonuaProcessGrpcClient(IOptions<HonuaGrpcClientOptions> options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-
-        var opts = options.Value;
-        _ownedChannel = HonuaGrpcChannelFactory.Create(
-            opts,
-            HonuaGrpcClientSupport.BuildServiceConfig(
-                opts,
-                HonuaSharedGrpcChannel.ProcessServiceName,
-                HonuaSharedGrpcChannel.RetryableProcessMethods));
-        _client = new Proto.ProcessService.ProcessServiceClient(_ownedChannel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
-        _options = opts;
+        _runtime = HonuaGrpcClientRuntime.FromOptions(options, ChannelSpec);
+        _client = new Proto.ProcessService.ProcessServiceClient(_runtime.Invoker);
     }
 
     /// <summary>
@@ -46,128 +41,81 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
     /// </summary>
     public HonuaProcessGrpcClient(GrpcChannel channel, HonuaGrpcClientOptions? options = null)
     {
-        ArgumentNullException.ThrowIfNull(channel);
-
-        var opts = options ?? new HonuaGrpcClientOptions();
-        HonuaGrpcClientOptions.ValidateTimeout(opts.Timeout);
-        if (HonuaGrpcClientSupport.HasCredentials(opts))
-        {
-            HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, HonuaGrpcClientSupport.ResolveChannelAddress(channel));
-        }
-
-        _client = new Proto.ProcessService.ProcessServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
-        _options = opts;
-        _channelTarget = channel.Target;
+        _runtime = HonuaGrpcClientRuntime.FromChannel(channel, options, ProviderName);
+        _client = new Proto.ProcessService.ProcessServiceClient(_runtime.Invoker);
     }
 
     internal HonuaProcessGrpcClient(HonuaSharedGrpcChannel sharedChannel)
     {
-        ArgumentNullException.ThrowIfNull(sharedChannel);
-        _client = new Proto.ProcessService.ProcessServiceClient(
-            sharedChannel.Channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
-        _options = sharedChannel.Options;
+        _runtime = HonuaGrpcClientRuntime.FromShared(sharedChannel, ProviderName);
+        _client = new Proto.ProcessService.ProcessServiceClient(_runtime.Invoker);
     }
 
     internal HonuaProcessGrpcClient(Proto.ProcessService.ProcessServiceClient client, Metadata? metadata = null)
     {
         _client = client;
-        _options = new HonuaGrpcClientOptions();
-        _metadataOverride = metadata ?? new Metadata();
+        _runtime = HonuaGrpcClientRuntime.ForMetadataStub(ProviderName, metadata);
     }
 
     internal HonuaProcessGrpcClient(Proto.ProcessService.ProcessServiceClient client, HonuaGrpcClientOptions options)
     {
         _client = client;
-        HonuaGrpcClientOptions.ValidateTimeout(options.Timeout);
-        _options = options;
+        _runtime = HonuaGrpcClientRuntime.ForOptionsStub(ProviderName, options);
     }
 
     /// <inheritdoc />
-    public async Task<HonuaProcessPlanValidationResult> ValidatePlanAsync(HonuaAnalysisPlan plan, CancellationToken cancellationToken = default)
+    public Task<HonuaProcessPlanValidationResult> ValidatePlanAsync(HonuaAnalysisPlan plan, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(plan);
-
-        AsyncUnaryCall<Proto.ValidateResponse>? call = null;
-        try
-        {
-            var deadline = CreateDeadline();
-            var metadata = await BuildMetadataAsync("ValidatePlan", deadline, cancellationToken).ConfigureAwait(false);
-            call = _client.ValidatePlanAsync(
-                new Proto.ValidatePlanRequest { Plan = ToProtoPlan(plan) },
-                metadata,
-                deadline: deadline,
-                cancellationToken: cancellationToken);
-            var response = await call.ResponseAsync.ConfigureAwait(false);
-            return new HonuaProcessPlanValidationResult
-            {
-                Valid = response.Valid,
-                Issues = response.Issues.Select(ToValidationIssue).ToList()
-            };
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("ValidatePlan"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
-        }
+        var request = new Proto.ValidatePlanRequest { Plan = ToProtoPlan(plan) };
+        return _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<Proto.ValidateResponse, HonuaProcessPlanValidationResult>(
+                "ValidatePlan",
+                (metadata, deadline, token) => _client.ValidatePlanAsync(request, metadata, deadline: deadline, cancellationToken: token),
+                static response => new HonuaProcessPlanValidationResult
+                {
+                    Valid = response.Valid,
+                    Issues = response.Issues.Select(ToValidationIssue).ToList()
+                }),
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<HonuaProcessDryRunResult> DryRunPlanAsync(HonuaAnalysisPlan plan, CancellationToken cancellationToken = default)
+    public Task<HonuaProcessDryRunResult> DryRunPlanAsync(HonuaAnalysisPlan plan, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(plan);
-
-        AsyncUnaryCall<Proto.DryRunResponse>? call = null;
-        try
-        {
-            var deadline = CreateDeadline();
-            var metadata = await BuildMetadataAsync("DryRunPlan", deadline, cancellationToken).ConfigureAwait(false);
-            call = _client.DryRunPlanAsync(
-                new Proto.DryRunPlanRequest { Plan = ToProtoPlan(plan) },
-                metadata,
-                deadline: deadline,
-                cancellationToken: cancellationToken);
-            var response = await call.ResponseAsync.ConfigureAwait(false);
-            return new HonuaProcessDryRunResult
-            {
-                Valid = response.Valid,
-                Issues = response.Issues.Select(ToValidationIssue).ToList(),
-                Result = response.Result is null ? null : ToDryRunSummary(response.Result)
-            };
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("DryRunPlan"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
-        }
+        var request = new Proto.DryRunPlanRequest { Plan = ToProtoPlan(plan) };
+        return _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<Proto.DryRunResponse, HonuaProcessDryRunResult>(
+                "DryRunPlan",
+                (metadata, deadline, token) => _client.DryRunPlanAsync(request, metadata, deadline: deadline, cancellationToken: token),
+                static response => new HonuaProcessDryRunResult
+                {
+                    Valid = response.Valid,
+                    Issues = response.Issues.Select(ToValidationIssue).ToList(),
+                    Result = response.Result is null ? null : ToDryRunSummary(response.Result)
+                }),
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<HonuaProcessExecutionOutcome> ExecutePlanAsync(
+    public Task<HonuaProcessExecutionOutcome> ExecutePlanAsync(
         HonuaAnalysisPlan plan,
         HonuaProcessExecutionContext? context = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(plan);
-
-        AsyncUnaryCall<Proto.ExecutePlanResponse>? call = null;
-        try
+        var request = new Proto.ExecutePlanRequest
         {
-            var deadline = CreateDeadline();
-            var metadata = await BuildMetadataAsync("ExecutePlan", deadline, cancellationToken).ConfigureAwait(false);
-            call = _client.ExecutePlanAsync(
-                new Proto.ExecutePlanRequest
-                {
-                    Plan = ToProtoPlan(plan),
-                    Context = ToProtoContext(context)
-                },
-                metadata,
-                deadline: deadline,
-                cancellationToken: cancellationToken);
-            var response = await call.ResponseAsync.ConfigureAwait(false);
-            return ToExecutionOutcome(response.JobId, response.OutcomeCase, response.Result, response.Error);
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("ExecutePlan"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
-        }
+            Plan = ToProtoPlan(plan),
+            Context = ToProtoContext(context)
+        };
+        return _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<Proto.ExecutePlanResponse, HonuaProcessExecutionOutcome>(
+                "ExecutePlan",
+                (metadata, deadline, token) => _client.ExecutePlanAsync(request, metadata, deadline: deadline, cancellationToken: token),
+                static response => ToExecutionOutcome(response.JobId, response.OutcomeCase, response.Result, response.Error)),
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -178,183 +126,108 @@ public sealed class HonuaProcessGrpcClient : IHonuaProcessGrpcClient, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(plan);
 
-        AsyncServerStreamingCall<Proto.ExecutionEvent> call;
-        try
+        var stream = _runtime.Call("ExecutePlanStream");
+        var deadline = _runtime.CreateStreamDeadline();
+        var metadata = await _runtime.BuildMetadataAsync("ExecutePlanStream", deadline, cancellationToken).ConfigureAwait(false);
+        var request = new Proto.ExecutePlanRequest
         {
-            var deadline = HonuaGrpcClientSupport.CreateStreamDeadline(_options);
-            var metadata = await BuildMetadataAsync("ExecutePlanStream", deadline, cancellationToken).ConfigureAwait(false);
-            call = _client.ExecutePlanStream(
-                new Proto.ExecutePlanRequest
-                {
-                    Plan = ToProtoPlan(plan),
-                    Context = ToProtoContext(context)
-                },
-                metadata,
-                deadline: deadline,
-                cancellationToken: cancellationToken);
-        }
-        catch (RpcException ex)
+            Plan = ToProtoPlan(plan),
+            Context = ToProtoContext(context)
+        };
+        using var call = await HonuaGrpcClientSupport.OpenStreamAsync(
+            () => _client.ExecutePlanStream(request, metadata, deadline: deadline, cancellationToken: cancellationToken),
+            stream,
+            cancellationToken).ConfigureAwait(false);
+
+        var hasOutcome = false;
+        while (await HonuaGrpcStream.ReadNextAsync(call, stream, cancellationToken).ConfigureAwait(false) is { } current)
         {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("ExecutePlanStream"), responseHeaders: null, cancellationToken).ConfigureAwait(false);
+            hasOutcome |= current.EventCase is Proto.ExecutionEvent.EventOneofCase.Result or Proto.ExecutionEvent.EventOneofCase.Error;
+            yield return ToExecutionEvent(current);
         }
 
-        using (call)
+        if (!hasOutcome)
         {
-            var stream = Call("ExecutePlanStream");
-            var hasOutcome = false;
-            while (await HonuaGrpcStream.ReadNextAsync(call, stream, cancellationToken).ConfigureAwait(false) is { } current)
-            {
-                hasOutcome |= current.EventCase is Proto.ExecutionEvent.EventOneofCase.Result or Proto.ExecutionEvent.EventOneofCase.Error;
-                yield return ToExecutionEvent(current);
-            }
-
-            if (!hasOutcome)
-            {
-                throw new HonuaGrpcException(
-                    StatusCode.Unavailable, "The event stream closed before a result or an error. The outcome of the process is unknown.")
-                    .AfterPossibleCommit();
-            }
+            throw new HonuaGrpcException(
+                StatusCode.Unavailable, "The event stream closed before a result or an error. The outcome of the process is unknown.")
+                .AfterPossibleCommit();
         }
     }
 
     /// <inheritdoc />
-    public async Task<HonuaProcessJobStatus> SubmitJobAsync(
+    public Task<HonuaProcessJobStatus> SubmitJobAsync(
         HonuaAnalysisPlan plan,
         HonuaProcessExecutionContext? context = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(plan);
-
-        AsyncUnaryCall<Proto.SubmitJobResponse>? call = null;
-        try
+        var request = new Proto.SubmitJobRequest
         {
-            var deadline = CreateDeadline();
-            var metadata = await BuildMetadataAsync("SubmitJob", deadline, cancellationToken).ConfigureAwait(false);
-            call = _client.SubmitJobAsync(
-                new Proto.SubmitJobRequest
+            Plan = ToProtoPlan(plan),
+            Context = ToProtoContext(context)
+        };
+        return _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<Proto.SubmitJobResponse, HonuaProcessJobStatus>(
+                "SubmitJob",
+                (metadata, deadline, token) => _client.SubmitJobAsync(request, metadata, deadline: deadline, cancellationToken: token),
+                static response => new HonuaProcessJobStatus
                 {
-                    Plan = ToProtoPlan(plan),
-                    Context = ToProtoContext(context)
-                },
-                metadata,
-                deadline: deadline,
-                cancellationToken: cancellationToken);
-            var response = await call.ResponseAsync.ConfigureAwait(false);
-            return new HonuaProcessJobStatus
-            {
-                JobId = response.JobId,
-                Status = MapJobStateToOgcStatus(response.State),
-                Type = "process"
-            };
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("SubmitJob"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
-        }
+                    JobId = response.JobId,
+                    Status = MapJobStateToOgcStatus(response.State),
+                    Type = "process"
+                }),
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<HonuaProcessJobStatus> GetJobAsync(string jobId, CancellationToken cancellationToken = default)
+    public Task<HonuaProcessJobStatus> GetJobAsync(string jobId, CancellationToken cancellationToken = default)
     {
         EnsureJobId(jobId);
-
-        AsyncUnaryCall<Proto.GetJobResponse>? call = null;
-        try
-        {
-            var deadline = CreateDeadline();
-            var metadata = await BuildMetadataAsync("GetJob", deadline, cancellationToken).ConfigureAwait(false);
-            call = _client.GetJobAsync(
-                new Proto.GetJobRequest { JobId = jobId },
-                metadata,
-                deadline: deadline,
-                cancellationToken: cancellationToken);
-            var response = await call.ResponseAsync.ConfigureAwait(false);
-            return ToJobStatus(response.JobId, response.State, response.Progress);
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("GetJob"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
-        }
+        var request = new Proto.GetJobRequest { JobId = jobId };
+        return _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<Proto.GetJobResponse, HonuaProcessJobStatus>(
+                "GetJob",
+                (metadata, deadline, token) => _client.GetJobAsync(request, metadata, deadline: deadline, cancellationToken: token),
+                static response => ToJobStatus(response.JobId, response.State, response.Progress)),
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<HonuaProcessExecutionOutcome> GetJobResultAsync(string jobId, CancellationToken cancellationToken = default)
+    public Task<HonuaProcessExecutionOutcome> GetJobResultAsync(string jobId, CancellationToken cancellationToken = default)
     {
         EnsureJobId(jobId);
-
-        AsyncUnaryCall<Proto.GetJobResultResponse>? call = null;
-        try
-        {
-            var deadline = CreateDeadline();
-            var metadata = await BuildMetadataAsync("GetJobResult", deadline, cancellationToken).ConfigureAwait(false);
-            call = _client.GetJobResultAsync(
-                new Proto.GetJobResultRequest { JobId = jobId },
-                metadata,
-                deadline: deadline,
-                cancellationToken: cancellationToken);
-            var response = await call.ResponseAsync.ConfigureAwait(false);
-            return ToExecutionOutcome(response.JobId, response.OutcomeCase, response.Result, response.Error);
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("GetJobResult"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
-        }
+        var request = new Proto.GetJobResultRequest { JobId = jobId };
+        return _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<Proto.GetJobResultResponse, HonuaProcessExecutionOutcome>(
+                "GetJobResult",
+                (metadata, deadline, token) => _client.GetJobResultAsync(request, metadata, deadline: deadline, cancellationToken: token),
+                static response => ToExecutionOutcome(response.JobId, response.OutcomeCase, response.Result, response.Error)),
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<HonuaProcessJobStatus> CancelJobAsync(string jobId, CancellationToken cancellationToken = default)
+    public Task<HonuaProcessJobStatus> CancelJobAsync(string jobId, CancellationToken cancellationToken = default)
     {
         EnsureJobId(jobId);
-
-        AsyncUnaryCall<Proto.CancelJobResponse>? call = null;
-        try
-        {
-            var deadline = CreateDeadline();
-            var metadata = await BuildMetadataAsync("CancelJob", deadline, cancellationToken).ConfigureAwait(false);
-            call = _client.CancelJobAsync(
-                new Proto.CancelJobRequest { JobId = jobId },
-                metadata,
-                deadline: deadline,
-                cancellationToken: cancellationToken);
-            var response = await call.ResponseAsync.ConfigureAwait(false);
-            return new HonuaProcessJobStatus
-            {
-                JobId = response.JobId,
-                Status = MapJobStateToOgcStatus(response.State),
-                Type = "process"
-            };
-        }
-        catch (RpcException ex)
-        {
-            throw await HonuaGrpcFailures.TranslateAsync(ex, Call("CancelJob"), call?.ResponseHeadersAsync, cancellationToken).ConfigureAwait(false);
-        }
+        var request = new Proto.CancelJobRequest { JobId = jobId };
+        return _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<Proto.CancelJobResponse, HonuaProcessJobStatus>(
+                "CancelJob",
+                (metadata, deadline, token) => _client.CancelJobAsync(request, metadata, deadline: deadline, cancellationToken: token),
+                static response => new HonuaProcessJobStatus
+                {
+                    JobId = response.JobId,
+                    Status = MapJobStateToOgcStatus(response.State),
+                    Type = "process"
+                }),
+            cancellationToken);
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        _ownedChannel?.Dispose();
-    }
+    public void Dispose() => _runtime.Dispose();
 
     /// <summary>Asynchronously shuts down and disposes the owned gRPC channel, if any.</summary>
-    public async ValueTask DisposeAsync()
-    {
-        if (_ownedChannel is not null)
-        {
-            await _ownedChannel.ShutdownAsync().ConfigureAwait(false);
-            _ownedChannel.Dispose();
-        }
-    }
-
-    private Task<Metadata> BuildMetadataAsync(string methodName, DateTime? deadline, CancellationToken cancellationToken)
-        => _metadataOverride is { } metadata
-            ? Task.FromResult(metadata)
-            : HonuaGrpcClientSupport.BuildMetadataAsync(Call(methodName), "process-grpc", deadline, cancellationToken);
-
-    private HonuaGrpcCall Call(string methodName) => new(methodName, _options, _channelTarget);
-
-    private DateTime CreateDeadline()
-        => HonuaGrpcClientSupport.CreateDeadline(_options);
+    public ValueTask DisposeAsync() => _runtime.DisposeAsync();
 
     private static Proto.ExecutionPlan ToProtoPlan(HonuaAnalysisPlan plan)
     {
