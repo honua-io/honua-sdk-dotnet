@@ -108,41 +108,11 @@ public sealed class ServerRouteParityTests
     [Fact]
     public async Task EveryWebSocketCall_ConnectsToARouteThePinnedServerServes()
     {
-        var sessionId = Guid.Parse("11111111-2222-3333-4444-555555555555");
-        var connected = $$"""{"type":"status","status":"connected","message":"connected","sessionId":"{{sessionId}}","timestamp":"2026-05-01T12:00:00Z"}""";
         var opened = new ConcurrentQueue<Uri>();
         var frameTypes = new ConcurrentQueue<string>();
-
-        FakeFeatureStreamWebSocket CreateSocket(Uri uri)
-        {
-            opened.Enqueue(uri);
-            var socket = new FakeFeatureStreamWebSocket((message, self) =>
-            {
-                using var doc = JsonDocument.Parse(message);
-                var type = doc.RootElement.GetProperty("type").GetString()!;
-                frameTypes.Enqueue(type);
-                switch (type)
-                {
-                    case "ping":
-                        self.EnqueueText("""{"type":"heartbeat","timestamp":"2026-05-01T12:00:05Z"}""");
-                        break;
-                    case "unsubscribe":
-                        self.EnqueueText("""{"type":"status","status":"unsubscribed","subscriptionId":"sub-1","timestamp":"2026-05-01T12:00:05Z"}""");
-                        break;
-                    case "subscribe":
-                        self.EnqueueText("""{"type":"status","status":"subscribed","subscriptionId":"sub-1","timestamp":"2026-05-01T12:00:05Z"}""");
-                        break;
-                }
-
-                return Task.CompletedTask;
-            });
-            socket.EnqueueText(connected);
-            return socket;
-        }
-
         await using var client = new HonuaFeatureStreamClient(
             new HonuaFeatureStreamClientOptions { BaseAddress = RestClientHost.BaseAddress },
-            (uri, _, _) => Task.FromResult<System.Net.WebSockets.WebSocket>(CreateSocket(uri)));
+            (uri, _, _) => Task.FromResult<System.Net.WebSockets.WebSocket>(CreateFeatureStreamSocket(uri, opened, frameTypes)));
 
         var subscribe = new FeatureStreamSubscribeRequest
         {
@@ -153,7 +123,6 @@ public sealed class ServerRouteParityTests
         var connection = await client.ConnectAsync(new FeatureStreamConnectRequest { Subscriptions = [subscribe] });
         _ = await client.HeartbeatAsync(new FeatureStreamHeartbeatRequest { ConnectionId = connection.ConnectionId });
         await client.UnsubscribeAsync(new FeatureStreamUnsubscribeRequest { SubscriptionId = "sub-1" });
-
         _ = await client.ReconnectAsync(new FeatureStreamReconnectRequest
         {
             ConnectionId = connection.ConnectionId,
@@ -187,81 +156,8 @@ public sealed class ServerRouteParityTests
         var sent = new ConcurrentQueue<SentRequest>();
         using var host = new RestClientHost(async (request, _) =>
         {
-            var recorded = await SentRequest.ReadAsync(request);
-            sent.Enqueue(recorded);
-
-            var path = request.RequestUri!.AbsolutePath;
-            if (path.EndsWith("/mcp", StringComparison.OrdinalIgnoreCase))
-            {
-                var response = new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    RequestMessage = request,
-                    Content = new StringContent(
-                        """{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{},"serverInfo":{"name":"honua","version":"1.0"}}}""",
-                        Encoding.UTF8,
-                        "application/json"),
-                };
-                response.Headers.TryAddWithoutValidation("Mcp-Session-Id", "sample-session");
-                return response;
-            }
-
-            if (path.EndsWith("/resolve", StringComparison.OrdinalIgnoreCase))
-            {
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    RequestMessage = request,
-                    Content = new StringContent(
-                        """
-                        {
-                          "sceneId": "sample",
-                          "endpoints": [
-                            {
-                              "kind": "primary",
-                              "endpointFormat": "3d-tiles",
-                              "url": "https://gis.example.test/scenes/sample/tileset.json",
-                              "requiresAuthentication": true,
-                              "accessSession": {
-                                "method": "POST",
-                                "href": "/scenes/sample/access-envelope"
-                              }
-                            }
-                          ]
-                        }
-                        """,
-                        Encoding.UTF8,
-                        "application/json"),
-                };
-            }
-
-            if (path.EndsWith("/access-envelope", StringComparison.OrdinalIgnoreCase))
-            {
-                var now = DateTimeOffset.UtcNow;
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    RequestMessage = request,
-                    Content = new StringContent(
-                        $$"""
-                        {
-                          "sceneId": "sample",
-                          "token": "sample-token",
-                          "expiresAt": "{{now.AddMinutes(15):O}}",
-                          "refreshAfter": "{{now.AddMinutes(7):O}}",
-                          "allowedMethods": ["GET", "HEAD"],
-                          "contractVersion": "2026-08-v1",
-                          "transports": [{ "kind": "header", "name": "X-Honua-Token", "valueTemplate": "{token}", "preferred": true }],
-                          "assetScopes": [{ "scheme": "https", "host": "gis.example.test", "port": 443, "pathPrefix": "/scenes/sample/" }]
-                        }
-                        """,
-                        Encoding.UTF8,
-                        "application/json"),
-                };
-            }
-
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                RequestMessage = request,
-                Content = new StringContent("""{"success":true,"data":{}}""", Encoding.UTF8, "application/json"),
-            };
+            sent.Enqueue(await SentRequest.ReadAsync(request));
+            return CreateSessionFollowUpResponse(request);
         });
 
         var mcp = host.Client<HonuaMcpClient>();
@@ -291,130 +187,251 @@ public sealed class ServerRouteParityTests
     public async Task EveryGrpcClientRequest_MatchesItsProtocolDefinition()
     {
         var problems = new ConcurrentBag<string>();
-        var calls = GrpcServices.Keys
+        await Parallel.ForEachAsync(GrpcClientMethods(), async (call, _) =>
+        {
+            foreach (var problem in await CheckGrpcCallAsync(call.Client, call.Method))
+            {
+                problems.Add(problem);
+            }
+        });
+
+        Assert.True(problems.IsEmpty, string.Join(Environment.NewLine, problems.Order(StringComparer.Ordinal)));
+    }
+
+    private static FakeFeatureStreamWebSocket CreateFeatureStreamSocket(
+        Uri uri,
+        ConcurrentQueue<Uri> opened,
+        ConcurrentQueue<string> frameTypes)
+    {
+        var sessionId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        var connected = $$"""{"type":"status","status":"connected","message":"connected","sessionId":"{{sessionId}}","timestamp":"2026-05-01T12:00:00Z"}""";
+
+        opened.Enqueue(uri);
+        var socket = new FakeFeatureStreamWebSocket((message, self) =>
+        {
+            using var doc = JsonDocument.Parse(message);
+            var type = doc.RootElement.GetProperty("type").GetString()!;
+            frameTypes.Enqueue(type);
+            EnqueueWebSocketReply(self, type);
+            return Task.CompletedTask;
+        });
+        socket.EnqueueText(connected);
+        return socket;
+    }
+
+    private static void EnqueueWebSocketReply(FakeFeatureStreamWebSocket socket, string frameType)
+    {
+        switch (frameType)
+        {
+            case "ping":
+                socket.EnqueueText("""{"type":"heartbeat","timestamp":"2026-05-01T12:00:05Z"}""");
+                break;
+            case "unsubscribe":
+                socket.EnqueueText("""{"type":"status","status":"unsubscribed","subscriptionId":"sub-1","timestamp":"2026-05-01T12:00:05Z"}""");
+                break;
+            case "subscribe":
+                socket.EnqueueText("""{"type":"status","status":"subscribed","subscriptionId":"sub-1","timestamp":"2026-05-01T12:00:05Z"}""");
+                break;
+        }
+    }
+
+    private static HttpResponseMessage CreateSessionFollowUpResponse(HttpRequestMessage request)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        if (path.EndsWith("/mcp", StringComparison.OrdinalIgnoreCase))
+        {
+            var response = JsonResponse(
+                request,
+                """{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{},"serverInfo":{"name":"honua","version":"1.0"}}}""");
+            response.Headers.TryAddWithoutValidation("Mcp-Session-Id", "sample-session");
+            return response;
+        }
+
+        if (path.EndsWith("/resolve", StringComparison.OrdinalIgnoreCase))
+        {
+            return JsonResponse(
+                request,
+                """
+                {
+                  "sceneId": "sample",
+                  "endpoints": [
+                    {
+                      "kind": "primary",
+                      "endpointFormat": "3d-tiles",
+                      "url": "https://gis.example.test/scenes/sample/tileset.json",
+                      "requiresAuthentication": true,
+                      "accessSession": {
+                        "method": "POST",
+                        "href": "/scenes/sample/access-envelope"
+                      }
+                    }
+                  ]
+                }
+                """);
+        }
+
+        if (path.EndsWith("/access-envelope", StringComparison.OrdinalIgnoreCase))
+        {
+            return JsonResponse(request, CreateAccessEnvelopeJson());
+        }
+
+        return JsonResponse(request, """{"success":true,"data":{}}""");
+    }
+
+    private static string CreateAccessEnvelopeJson()
+    {
+        var now = DateTimeOffset.UtcNow;
+        return $$"""
+        {
+          "sceneId": "sample",
+          "token": "sample-token",
+          "expiresAt": "{{now.AddMinutes(15):O}}",
+          "refreshAfter": "{{now.AddMinutes(7):O}}",
+          "allowedMethods": ["GET", "HEAD"],
+          "contractVersion": "2026-08-v1",
+          "transports": [{ "kind": "header", "name": "X-Honua-Token", "valueTemplate": "{token}", "preferred": true }],
+          "assetScopes": [{ "scheme": "https", "host": "gis.example.test", "port": 443, "pathPrefix": "/scenes/sample/" }]
+        }
+        """;
+    }
+
+    private static HttpResponseMessage JsonResponse(HttpRequestMessage request, string json) =>
+        new(HttpStatusCode.OK)
+        {
+            RequestMessage = request,
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
+
+    private static IEnumerable<(Type Client, MethodInfo Method)> GrpcClientMethods() =>
+        GrpcServices.Keys
             .OrderBy(client => client.Name, StringComparer.Ordinal)
             .SelectMany(client => client.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
                 .Where(method => method.Name.EndsWith("Async", StringComparison.Ordinal)
                     && method.Name != nameof(IAsyncDisposable.DisposeAsync) && !method.ContainsGenericParameters)
                 .Select(method => (Client: client, Method: method)));
 
-        await Parallel.ForEachAsync(calls, async (call, _) =>
+    private static async Task<IReadOnlyList<string>> CheckGrpcCallAsync(Type client, MethodInfo method)
+    {
+        var descriptor = GrpcServices[client];
+        var validPaths = descriptor.Methods
+            .Select(rpc => $"/{descriptor.FullName}/{rpc.Name}")
+            .ToHashSet(StringComparer.Ordinal);
+
+        var sent = new ConcurrentQueue<SentRequest>();
+        using var handler = CreateGrpcWebHandler(sent);
+        using var channel = GrpcChannel.ForAddress(RestClientHost.BaseAddress, new GrpcChannelOptions
         {
-            var descriptor = GrpcServices[call.Client];
-            var validPaths = descriptor.Methods
-                .Select(rpc => $"/{descriptor.FullName}/{rpc.Name}")
-                .ToHashSet(StringComparer.Ordinal);
+            HttpHandler = handler,
+            DisposeHttpClient = false,
+        });
+        var options = new HonuaGrpcClientOptions
+        {
+            BaseAddress = RestClientHost.BaseAddress,
+            PrimaryHttpMessageHandlerFactory = () => CreateGrpcWebHandler(sent),
+        };
 
-            var sent = new ConcurrentQueue<SentRequest>();
-            using var handler = new MockHttpHandler(async (request, _) =>
-            {
-                sent.Enqueue(await SentRequest.ReadAsync(request));
-                var response = new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    RequestMessage = request,
-                    Content = new ByteArrayContent([0, 0, 0, 0, 0]),
-                };
-                response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/grpc-web");
-                response.Headers.TryAddWithoutValidation("grpc-status", "0");
-                return response;
-            });
-
-            using var channel = GrpcChannel.ForAddress(RestClientHost.BaseAddress, new GrpcChannelOptions
-            {
-                HttpHandler = handler,
-                DisposeHttpClient = false,
-            });
-            var options = new HonuaGrpcClientOptions
-            {
-                BaseAddress = RestClientHost.BaseAddress,
-                PrimaryHttpMessageHandlerFactory = () => new MockHttpHandler(async (request, _) =>
-                {
-                    sent.Enqueue(await SentRequest.ReadAsync(request));
-                    var response = new HttpResponseMessage(HttpStatusCode.OK)
-                    {
-                        RequestMessage = request,
-                        Content = new ByteArrayContent([0, 0, 0, 0, 0]),
-                    };
-                    response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/grpc-web");
-                    response.Headers.TryAddWithoutValidation("grpc-status", "0");
-                    return response;
-                }),
-            };
-
-            object instance = call.Client == typeof(HonuaSceneTileGrpcClient)
-                ? new HonuaSceneTileGrpcClient(
-                    new HonuaSceneGrpcTileDelivery
-                    {
-                        SceneId = "sample",
-                        TargetUri = RestClientHost.BaseAddress,
-                        Authority = RestClientHost.BaseAddress.Authority,
-                        TransportProfile = HonuaGrpcTransport.GrpcWeb,
-                        TlsRequired = true,
-                        ServiceName = TileService.Descriptor.FullName,
-                        GetTile = new HonuaSceneGrpcOperation
-                        {
-                            FullMethodName = $"{TileService.Descriptor.FullName}/GetTile",
-                            CallShape = HonuaSceneGrpcCallShape.Unary,
-                        },
-                        StreamTiles = new HonuaSceneGrpcOperation
-                        {
-                            FullMethodName = $"{TileService.Descriptor.FullName}/StreamTiles",
-                            CallShape = HonuaSceneGrpcCallShape.ServerStreaming,
-                        },
-                    },
-                    options)
-                : Activator.CreateInstance(call.Client, channel, options)!;
-
-            Exception? failure = null;
-            foreach (var setOptionalValues in new[] { false, true })
-            {
-                using var deadline = new CancellationTokenSource(LongestCall);
-                var arguments = new SampleArguments("sample", setOptionalValues, deadline.Token);
-                var invokeArgs = arguments.For(call.Method);
-                var parameters = call.Method.GetParameters();
-                for (var index = 0; index < parameters.Length; index++)
-                {
-                    if (parameters[index].ParameterType == typeof(FeatureEditRequest))
-                    {
-                        invokeArgs[index] = new FeatureEditRequest
-                        {
-                            Source = new FeatureSource { ServiceId = "sample", LayerId = 1 },
-                            DeleteObjectIds = [1],
-                        };
-                    }
-                }
-
-                var exception = await Record.ExceptionAsync(async () =>
-                    await FinishAsync(call.Method.Invoke(instance, invokeArgs)).WaitAsync(LongestCall));
-                failure = exception?.GetBaseException() ?? failure;
-            }
-
+        var instance = CreateGrpcClient(client, channel, options);
+        Exception? failure;
+        try
+        {
+            failure = await InvokeGrpcMethodAsync(instance, method);
+        }
+        finally
+        {
             if (instance is IDisposable disposable)
             {
                 disposable.Dispose();
             }
+        }
 
-            var name = $"{call.Client.Name}.{call.Method.Name}";
-            if (sent.IsEmpty)
+        return CollectGrpcProblems($"{client.Name}.{method.Name}", descriptor.FullName, validPaths, sent, failure);
+    }
+
+    private static MockHttpHandler CreateGrpcWebHandler(ConcurrentQueue<SentRequest> sent) =>
+        new(async (request, _) =>
+        {
+            sent.Enqueue(await SentRequest.ReadAsync(request));
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
             {
-                if (!(NotInTheProtocol.Contains(name) && failure is NotSupportedException))
-                {
-                    problems.Add($"{name}: sent nothing: {failure?.Message}");
-                }
-
-                return;
-            }
-
-            foreach (var request in sent)
-            {
-                if (request.Method != "POST" || !validPaths.Contains(request.Address.AbsolutePath))
-                {
-                    problems.Add($"{name}: {request.Method} {request.Address.AbsolutePath} is not in {descriptor.FullName}");
-                }
-            }
+                RequestMessage = request,
+                Content = new ByteArrayContent([0, 0, 0, 0, 0]),
+            };
+            response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/grpc-web");
+            response.Headers.TryAddWithoutValidation("grpc-status", "0");
+            return response;
         });
 
-        Assert.True(problems.IsEmpty, string.Join(Environment.NewLine, problems.Order(StringComparer.Ordinal)));
+    private static object CreateGrpcClient(Type client, GrpcChannel channel, HonuaGrpcClientOptions options) =>
+        client == typeof(HonuaSceneTileGrpcClient)
+            ? new HonuaSceneTileGrpcClient(
+                new HonuaSceneGrpcTileDelivery
+                {
+                    SceneId = "sample",
+                    TargetUri = RestClientHost.BaseAddress,
+                    Authority = RestClientHost.BaseAddress.Authority,
+                    TransportProfile = HonuaGrpcTransport.GrpcWeb,
+                    TlsRequired = true,
+                    ServiceName = TileService.Descriptor.FullName,
+                    GetTile = new HonuaSceneGrpcOperation
+                    {
+                        FullMethodName = $"{TileService.Descriptor.FullName}/GetTile",
+                        CallShape = HonuaSceneGrpcCallShape.Unary,
+                    },
+                    StreamTiles = new HonuaSceneGrpcOperation
+                    {
+                        FullMethodName = $"{TileService.Descriptor.FullName}/StreamTiles",
+                        CallShape = HonuaSceneGrpcCallShape.ServerStreaming,
+                    },
+                },
+                options)
+            : Activator.CreateInstance(client, channel, options)!;
+
+    private static async Task<Exception?> InvokeGrpcMethodAsync(object instance, MethodInfo method)
+    {
+        Exception? failure = null;
+        foreach (var setOptionalValues in new[] { false, true })
+        {
+            using var deadline = new CancellationTokenSource(LongestCall);
+            var arguments = new SampleArguments("sample", setOptionalValues, deadline.Token);
+            var invokeArgs = arguments.For(method);
+            var parameters = method.GetParameters();
+            for (var index = 0; index < parameters.Length; index++)
+            {
+                if (parameters[index].ParameterType == typeof(FeatureEditRequest))
+                {
+                    invokeArgs[index] = new FeatureEditRequest
+                    {
+                        Source = new FeatureSource { ServiceId = "sample", LayerId = 1 },
+                        DeleteObjectIds = [1],
+                    };
+                }
+            }
+
+            var exception = await Record.ExceptionAsync(async () =>
+                await FinishAsync(method.Invoke(instance, invokeArgs)).WaitAsync(LongestCall));
+            failure = exception?.GetBaseException() ?? failure;
+        }
+
+        return failure;
+    }
+
+    private static IReadOnlyList<string> CollectGrpcProblems(
+        string name,
+        string serviceName,
+        HashSet<string> validPaths,
+        ConcurrentQueue<SentRequest> sent,
+        Exception? failure)
+    {
+        if (sent.IsEmpty)
+        {
+            return !(NotInTheProtocol.Contains(name) && failure is NotSupportedException)
+                ? [$"{name}: sent nothing: {failure?.Message}"]
+                : [];
+        }
+
+        return [.. sent
+            .Where(request => request.Method != "POST" || !validPaths.Contains(request.Address.AbsolutePath))
+            .Select(request => $"{name}: {request.Method} {request.Address.AbsolutePath} is not in {serviceName}")];
     }
 
     private static IEnumerable<(Type Client, MethodInfo Method)> ClientMethods()
