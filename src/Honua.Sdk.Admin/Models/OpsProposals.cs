@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Authentication;
 
 namespace Honua.Sdk.Admin.Models;
 
@@ -191,6 +192,10 @@ public sealed record OpsProposalHumanReviewGrant
     /// <summary>Transient opaque approval capability to pass on approve; never persist or log.</summary>
     [JsonPropertyName("capability")]
     public string Capability { get; init; } = string.Empty;
+
+    /// <summary>Formats the review grant with its capability redacted.</summary>
+    public override string ToString()
+        => $"OpsProposalHumanReviewGrant {{ ScopeId = {ScopeId}, ProposalId = {ProposalId}, ProposalVersion = {ProposalVersion}, PlanHash = {PlanHash}, ExpiresAt = {ExpiresAt}, Capability = {HonuaAuthenticationSupport.RedactSecret(Capability)} }}";
 }
 
 /// <summary>Request payload to reject a governed operation proposal.</summary>
