@@ -204,6 +204,63 @@ public sealed class JsonFileOfflineSyncStoreTests : IDisposable
         await Assert.ThrowsAsync<JsonException>(() => store.GetCheckpointAsync("pkg-1", "parcels"));
     }
 
+    [Fact]
+    public async Task MarkPendingAsync_DoesNotResurrectFailedOrClearRetryWindow()
+    {
+        var path = Path.Join(_tempDir, "mark-pending.json");
+        using var store = new JsonFileOfflineSyncStore(path);
+        await store.EnqueueAsync(Edit("op-failed", OfflineEditOperationKind.Update, 1));
+        await store.MarkFailedAsync("op-failed", "permanent");
+        await store.MarkPendingAsync("op-failed");
+        Assert.Single(await store.GetFailedAsync("pkg-1"));
+        Assert.Empty(await store.GetPendingAsync("pkg-1", 10));
+
+        await store.EnqueueAsync(Edit("op-retry", OfflineEditOperationKind.Update, 2));
+        await store.MarkRetryAsync(new OfflineRetryCheckpoint
+        {
+            OperationId = "op-retry",
+            PackageId = "pkg-1",
+            SourceId = "parcels",
+            AttemptCount = 1,
+            RetryAfterUtc = DateTimeOffset.UtcNow.AddHours(1),
+            Reason = "transient",
+        });
+        await store.MarkPendingAsync("op-retry");
+        Assert.Empty(await store.GetPendingAsync("pkg-1", 10));
+    }
+
+    [Fact]
+    public async Task DeleteFeaturesAsync_MatchesStoredKeyWhenFeatureIdIsNull()
+    {
+        var path = Path.Join(_tempDir, "delete-by-key.json");
+        var source = new SourceDescriptor { Id = "parcels", Protocol = "geoservices" };
+        using var store = new JsonFileOfflineSyncStore(path);
+        await store.SaveFeaturesAsync(new OfflineFeaturePage
+        {
+            PackageId = "pkg-1",
+            SourceId = "parcels",
+            Source = source,
+            RefreshId = "r1",
+            Result = new FeatureQueryResult
+            {
+                Features =
+                [
+                    new FeatureRecord
+                    {
+                        Id = null,
+                        Attributes = new Dictionary<string, JsonElement>
+                        {
+                            ["OBJECTID"] = JsonElement.Parse("10"),
+                        },
+                    },
+                ],
+            },
+        });
+
+        await store.DeleteFeaturesAsync("pkg-1", "parcels", ["10"], []);
+        Assert.Empty(await store.ListFeaturesOutsideRefreshAsync("pkg-1", "parcels", "r2"));
+    }
+
     private static OfflineChangeJournalEntry Edit(string operationId, OfflineEditOperationKind kind, long objectId)
         => new()
         {

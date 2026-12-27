@@ -143,6 +143,75 @@ public sealed class ParquetPageGuardTests
             () => ParquetThriftFooterParser.DecompressPage(page.AsSpan(0, page.Length / 2), codec, values.Length, MaxBytes));
     }
 
+    [Fact]
+    public void ThriftBoolList_ConsumesOneBytePerElement_AndRejectsHugeCountFast()
+    {
+        byte[] valid = [0x32, 0x01, 0x02, 0x01];
+        var reader = new ThriftCompactReader(valid);
+        reader.SkipValue(9);
+        Assert.Equal(valid.Length, reader.Position);
+
+        byte[] huge = [0xF2, 0x80, 0x94, 0xEB, 0xDC, 0x03];
+        Assert.Throws<InvalidDataException>(() =>
+        {
+            var r = new ThriftCompactReader(huge);
+            r.SkipValue(9);
+        });
+    }
+
+    [Fact]
+    public void ThriftVarint_WithOverflowHighBits_ThrowsInvalidData()
+    {
+        byte[] overflow = [0x80, 0x80, 0x80, 0x80, 0x10];
+        Assert.Throws<InvalidDataException>(() =>
+        {
+            var reader = new ThriftCompactReader(overflow);
+            _ = reader.ReadInt32();
+        });
+    }
+
+    [Fact]
+    public void DictionaryIndices_WithOverflowingVarintHeader_ThrowsInvalidData()
+    {
+        byte[] crafted = [1, 0x80, 0x80, 0x80, 0x80, 0x12, 0x00];
+        Assert.Throws<InvalidDataException>(() => ParquetPageDecoder.ReadDictionaryIndices(crafted, 1, ["a", "b"]));
+    }
+
+    [Fact]
+    public void FlatBufferTableReader_OverflowVectorAndNegativeOffset_ThrowInvalidData()
+    {
+        byte[] crafted =
+        [
+            0x0C, 0x00, 0x00, 0x00,
+            0x06, 0x00, 0x08, 0x00,
+            0x04, 0x00,
+            0x00, 0x00,
+            0x08, 0x00, 0x00, 0x00,
+            0x04, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x40,
+        ];
+        Assert.Throws<InvalidDataException>(() =>
+        {
+            var table = FlatBufferTableReader.ReadRoot(crafted);
+            _ = table.ReadUInt32Vector(0);
+        });
+
+        byte[] backward =
+        [
+            0x0C, 0x00, 0x00, 0x00,
+            0x06, 0x00, 0x08, 0x00,
+            0x04, 0x00,
+            0x00, 0x00,
+            0x08, 0x00, 0x00, 0x00,
+            0xF8, 0xFF, 0xFF, 0xFF, // relative uint offset >= 0x80000000
+        ];
+        Assert.Throws<InvalidDataException>(() =>
+        {
+            var table = FlatBufferTableReader.ReadRoot(backward);
+            _ = table.TryReadTable(0, out _);
+        });
+    }
+
     private static byte[] Compress(byte[] values, int codec)
     {
         using var output = new MemoryStream();

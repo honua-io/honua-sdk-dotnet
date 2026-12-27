@@ -105,9 +105,12 @@ public sealed partial class JsonFileOfflineSyncStore
         ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
         await MutateAsync(state =>
         {
-            if (FindJournal(state, operationId) is { } record && record.Status != PersistedJournalStatus.Succeeded)
+            if (FindJournal(state, operationId) is { } record
+                && record.Status is PersistedJournalStatus.Claimed or PersistedJournalStatus.Conflict)
             {
-                record.Status = PersistedJournalStatus.Pending;
+                record.Status = record.RetryAfterUtc is not null
+                    ? PersistedJournalStatus.Retry
+                    : PersistedJournalStatus.Pending;
             }
         }, cancellationToken).ConfigureAwait(false);
     }

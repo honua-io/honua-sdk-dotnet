@@ -72,7 +72,17 @@ internal static class HonuaGeoServicesEnvelopeInspector
 
         var originalContent = response.Content;
         var stream = await originalContent.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var probe = await ReadUpToAsync(stream, PrefixProbeBytes, cancellationToken).ConfigureAwait(false);
+        StreamReadChunk probe;
+        try
+        {
+            probe = await ReadUpToAsync(stream, PrefixProbeBytes, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
         if (!isCandidatePrefix(probe.Bytes))
         {
             response.Content = CreateReplayableContent(originalContent, probe, stream);
@@ -98,10 +108,19 @@ internal static class HonuaGeoServicesEnvelopeInspector
             return probe.Chunk.Bytes;
         }
 
-        var remaining = await ReadUpToAsync(
-            probe.Remainder,
-            MaxEnvelopeBytes - probe.Chunk.Bytes.Length + 1,
-            cancellationToken).ConfigureAwait(false);
+        StreamReadChunk remaining;
+        try
+        {
+            remaining = await ReadUpToAsync(
+                probe.Remainder,
+                MaxEnvelopeBytes - probe.Chunk.Bytes.Length + 1,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await probe.Remainder.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
         var combined = Combine(probe.Chunk.Bytes, remaining.Bytes);
         if (remaining.Status != StreamReadStatus.EndOfStream || combined.Length > MaxEnvelopeBytes)
         {
