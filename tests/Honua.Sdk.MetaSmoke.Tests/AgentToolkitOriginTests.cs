@@ -84,7 +84,15 @@ public sealed class AgentToolkitOriginTests
         await using var provider = services.BuildServiceProvider();
 
         Assert.Equal(
-            ["honua_query_features", "honua_describe_layer", "honua_portal_search", "honua_gp_list_processes", "honua_admin_diagnostics"],
+            [
+                "honua_query_features",
+                "honua_describe_layer",
+                "honua_list_services",
+                "honua_portal_search",
+                "honua_gp_list_processes",
+                "honua_gp_get_job",
+                "honua_admin_diagnostics",
+            ],
             provider.GetRequiredService<HonuaAgentToolkit>().ListTools().Select(tool => tool.Name));
     }
 
@@ -101,7 +109,9 @@ public sealed class AgentToolkitOriginTests
         services.AddHonuaAI();
         await using var provider = services.BuildServiceProvider();
 
-        Assert.Equal(["honua_gp_list_processes"], provider.GetRequiredService<HonuaAgentToolkit>().ListTools().Select(tool => tool.Name));
+        Assert.Equal(
+            ["honua_gp_list_processes", "honua_gp_get_job"],
+            provider.GetRequiredService<HonuaAgentToolkit>().ListTools().Select(tool => tool.Name));
     }
 
     private static ServiceProvider BuildLocalSetup(EmptyGrpcResponseHandler server, HonuaAgentSafetyPolicy policy)

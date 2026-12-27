@@ -15,6 +15,10 @@ internal sealed class QueryFeaturesPayload
 
     public bool ExceededTransferLimit { get; init; }
 
+    public long? TotalCount { get; init; }
+
+    public long? NextOffset { get; init; }
+
     public required IReadOnlyList<FeatureItemPayload> Features { get; init; }
 }
 
@@ -146,6 +150,10 @@ internal sealed class PortalSearchEntryPayload
     public string? Url { get; init; }
 
     public string? Snippet { get; init; }
+
+    public string? ServiceName { get; init; }
+
+    public int? LayerId { get; init; }
 
     public IReadOnlyList<string> Tags { get; init; } = [];
 }

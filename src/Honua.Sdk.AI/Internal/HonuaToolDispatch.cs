@@ -37,11 +37,16 @@ internal static class HonuaToolDispatch
         {
             "honua_query_features" => QueryFeaturesAsync(ctx, call.Arguments, cancellationToken),
             "honua_describe_layer" => DescribeLayerAsync(ctx, call.Arguments, cancellationToken),
+            "honua_list_services" => HonuaParityToolDispatch.ListServicesAsync(ctx, call.Arguments, cancellationToken),
+            "honua_list_layers" => HonuaParityToolDispatch.ListLayersAsync(ctx, call.Arguments, cancellationToken),
+            "honua_layer_count" => HonuaParityToolDispatch.LayerCountAsync(ctx, call.Arguments, cancellationToken),
+            "honua_layer_statistics" => HonuaParityToolDispatch.LayerStatisticsAsync(ctx, call.Arguments, cancellationToken),
             "honua_list_scenes" => ListScenesAsync(ctx, call.Arguments, cancellationToken),
             "honua_resolve_scene" => ResolveSceneAsync(ctx, call.Arguments, cancellationToken),
             "honua_portal_search" => PortalSearchAsync(ctx, call.Arguments, cancellationToken),
             "honua_gp_list_processes" => ListProcessesAsync(ctx, cancellationToken),
             "honua_gp_execute" => ExecuteProcessAsync(ctx, call.Arguments, cancellationToken),
+            "honua_gp_get_job" => HonuaParityToolDispatch.GetJobAsync(ctx, call.Arguments, cancellationToken),
             "honua_admin_diagnostics" => AdminDiagnosticsAsync(ctx, call.Arguments, cancellationToken),
             _ => throw new KeyNotFoundException($"Unknown tool: {call.ToolName}"),
         };
@@ -93,7 +98,8 @@ internal static class HonuaToolDispatch
                     .Select(static f => new FeatureItemPayload { Attributes = f.Attributes, Geometry = f.Geometry })
                     .ToArray(),
             },
-            limit);
+            limit,
+            HonuaToolArgParser.OptionalNonNegativeInt(layerArgs.Arguments, "offset") ?? 0);
     }
 
     private static FeatureServerQueryParams BuildQueryParams(IReadOnlyDictionary<string, JsonElement> args, int limit)
