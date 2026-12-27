@@ -1,8 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Reflection;
-using Grpc.Net.Client;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Grpc.Extensions;
 using Microsoft.Extensions.Configuration;
@@ -31,18 +29,9 @@ public sealed class HonuaSharedGrpcChannelTests
         Assert.NotNull(process);
         Assert.NotNull(scene);
 
-        var ownedFeatureChannel = typeof(HonuaGrpcClient)
-            .GetField("_ownedChannel", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(feature);
-        var ownedProcessChannel = typeof(HonuaProcessGrpcClient)
-            .GetField("_ownedChannel", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(process);
-        var ownedSceneChannel = typeof(HonuaSceneGrpcClient)
-            .GetField("_ownedChannel", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(scene);
-        Assert.Null(ownedFeatureChannel);
-        Assert.Null(ownedProcessChannel);
-        Assert.Null(ownedSceneChannel);
+        Assert.Null(Assert.IsType<HonuaGrpcClient>(feature).OwnedChannel);
+        Assert.Null(Assert.IsType<HonuaProcessGrpcClient>(process).OwnedChannel);
+        Assert.Null(Assert.IsType<HonuaSceneGrpcClient>(scene).OwnedChannel);
     }
 
     [Fact]
