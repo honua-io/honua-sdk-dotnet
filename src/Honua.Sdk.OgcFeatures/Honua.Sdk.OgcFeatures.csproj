@@ -22,6 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Honua.Sdk.MetaSmoke.Tests" />
     <InternalsVisibleTo Include="Honua.Sdk.OgcFeatures.Tests" />
     <InternalsVisibleTo Include="Honua.Sdk.OgcFeatures.WfsTests" />
   </ItemGroup>
