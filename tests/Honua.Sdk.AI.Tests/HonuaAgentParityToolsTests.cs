@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Honua.Sdk.Admin.Catalog;
+using Honua.Sdk.AI.Models;
 using Honua.Sdk.AI.Safety;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
@@ -31,9 +32,9 @@ public sealed class HonuaAgentParityToolsTests
         var fsToolkit = new HonuaAgentToolkit(new HonuaAgentClients { TargetOrigin = Origin, FeatureServerClient = fs.Object });
         var fsRes = await fsToolkit.InvokeAsync("honua_list_services", Args("""{"folder_name":"utilities"}"""));
 
-        Assert.True(fsRes.Ok, fsRes.Error?.Message);
-        Assert.Equal("utilities/water", fsRes.Data!.Value.GetProperty("services")[0].GetProperty("name").GetString());
-        Assert.Equal("sub", fsRes.Data.Value.GetProperty("folders")[0].GetString());
+        var fsData = RequireData(fsRes);
+        Assert.Equal("utilities/water", fsData.GetProperty("services")[0].GetProperty("name").GetString());
+        Assert.Equal("sub", fsData.GetProperty("folders")[0].GetString());
 
         var catalog = new Mock<IHonuaCatalogClient>();
         catalog.Setup(c => c.ListServicesAsync(null, It.IsAny<CancellationToken>()))
@@ -46,8 +47,7 @@ public sealed class HonuaAgentParityToolsTests
         var catToolkit = new HonuaAgentToolkit(new HonuaAgentClients { TargetOrigin = Origin, CatalogClient = catalog.Object });
         var catRes = await catToolkit.InvokeAsync("honua_list_services", Args("""{"folder_name":"utilities"}"""));
 
-        Assert.True(catRes.Ok, catRes.Error?.Message);
-        var entry = Assert.Single(catRes.Data!.Value.GetProperty("services").EnumerateArray());
+        var entry = Assert.Single(RequireData(catRes).GetProperty("services").EnumerateArray());
         Assert.Equal("utilities/sewer", entry.GetProperty("name").GetString());
     }
 
@@ -65,9 +65,9 @@ public sealed class HonuaAgentParityToolsTests
         var toolkit = new HonuaAgentToolkit(new HonuaAgentClients { TargetOrigin = Origin, FeatureServerClient = fs.Object });
         var result = await toolkit.InvokeAsync("honua_list_layers", Args("""{"service_id":"parcels"}"""));
 
-        Assert.True(result.Ok, result.Error?.Message);
-        Assert.Equal("Parcels", result.Data!.Value.GetProperty("layers")[0].GetProperty("name").GetString());
-        Assert.Equal("Owners", result.Data.Value.GetProperty("tables")[0].GetProperty("name").GetString());
+        var data = RequireData(result);
+        Assert.Equal("Parcels", data.GetProperty("layers")[0].GetProperty("name").GetString());
+        Assert.Equal("Owners", data.GetProperty("tables")[0].GetProperty("name").GetString());
     }
 
     [Fact]
@@ -82,8 +82,7 @@ public sealed class HonuaAgentParityToolsTests
         var toolkit = new HonuaAgentToolkit(new HonuaAgentClients { TargetOrigin = Origin, FeatureServerClient = fs.Object });
         var ok = await toolkit.InvokeAsync("honua_layer_count", Args("""{"service_id":"parcels","layer_id":0,"where":"status = 'open'","bbox":[-157,20,-156,21]}"""));
 
-        Assert.True(ok.Ok, ok.Error?.Message);
-        Assert.Equal(42L, ok.Data!.Value.GetProperty("count").GetInt64());
+        Assert.Equal(42L, RequireData(ok).GetProperty("count").GetInt64());
         Assert.Equal("status = 'open'", captured!.Where);
         Assert.Equal(4326, captured.InSR);
         Assert.Contains("\"xmin\":-157", captured.SpatialFilter!.Geometry!, StringComparison.Ordinal);
@@ -132,8 +131,7 @@ public sealed class HonuaAgentParityToolsTests
         var toolkit = new HonuaAgentToolkit(new HonuaAgentClients { TargetOrigin = Origin, FeatureServerClient = fs.Object });
         var grouped = await toolkit.InvokeAsync("honua_layer_statistics", Args("""{"service_id":"parcels","layer_id":0,"stats":[{"field":"area","statistic_type":"sum","out_field":"total_area"}],"group_by":["zone"],"where":"active = 1"}"""));
 
-        Assert.True(grouped.Ok, grouped.Error?.Message);
-        Assert.Equal("R1", grouped.Data!.Value.GetProperty("rows")[0].GetProperty("zone").GetString());
+        Assert.Equal("R1", RequireData(grouped).GetProperty("rows")[0].GetProperty("zone").GetString());
         Assert.Equal("zone", statsCaptured!.GroupByFieldsForStatistics);
         Assert.Contains("\"outStatisticFieldName\":\"total_area\"", statsCaptured.OutStatistics!, StringComparison.Ordinal);
 
@@ -165,14 +163,14 @@ public sealed class HonuaAgentParityToolsTests
         var toolkit = new HonuaAgentToolkit(new HonuaAgentClients { TargetOrigin = Origin, ProcessesClient = processes.Object });
 
         var done = await toolkit.InvokeAsync("honua_gp_get_job", Args("""{"job_id":"job-done"}"""));
-        Assert.True(done.Ok, done.Error?.Message);
-        Assert.Equal("successful", done.Data!.Value.GetProperty("status").GetString());
-        Assert.Equal(42, done.Data.Value.GetProperty("outputs").GetProperty("area").GetInt32());
+        var doneData = RequireData(done);
+        Assert.Equal("successful", doneData.GetProperty("status").GetString());
+        Assert.Equal(42, doneData.GetProperty("outputs").GetProperty("area").GetInt32());
 
         var slow = await toolkit.InvokeAsync("honua_gp_get_job", Args("""{"job_id":"job-slow","timeout_seconds":1}"""));
-        Assert.True(slow.Ok, slow.Error?.Message);
-        Assert.Equal("running", slow.Data!.Value.GetProperty("status").GetString());
-        Assert.Contains("Do not submit it a second time", slow.Data.Value.GetProperty("nextStep").GetString(), StringComparison.Ordinal);
+        var slowData = RequireData(slow);
+        Assert.Equal("running", slowData.GetProperty("status").GetString());
+        Assert.Contains("Do not submit it a second time", slowData.GetProperty("nextStep").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -198,8 +196,14 @@ public sealed class HonuaAgentParityToolsTests
         var toolkit = new HonuaAgentToolkit(new HonuaAgentClients { TargetOrigin = Origin, FeatureServerClient = fs.Object });
         var result = await toolkit.InvokeAsync("honua_query_features", Args("""{"service_id":"parcels","layer_id":0,"offset":10,"limit":5}"""));
 
+        Assert.False(RequireData(result).TryGetProperty("nextOffset", out _));
+    }
+
+    private static JsonElement RequireData(HonuaToolResult result)
+    {
         Assert.True(result.Ok, result.Error?.Message);
-        Assert.False(result.Data!.Value.TryGetProperty("nextOffset", out _));
+        Assert.True(result.Data.HasValue);
+        return result.Data.Value;
     }
 
     private static Dictionary<string, JsonElement> Args(string json)
