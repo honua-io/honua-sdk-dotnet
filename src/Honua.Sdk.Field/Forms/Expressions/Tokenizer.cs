@@ -225,7 +225,7 @@ internal static class Tokenizer
         }
 
         var text = source[start..i];
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number))
         {
             throw new ExpressionEvaluationException($"Invalid number literal '{text}'.");
         }

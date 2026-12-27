@@ -35,15 +35,20 @@ internal static class Csv
                 field.Clear();
                 sawAnyChar = true;
             }
-            else if (ch == '\n')
+            else if (ch is '\n' or '\r')
             {
+                if (ch == '\r' && i + 1 < text.Length && text[i + 1] == '\n')
+                {
+                    i++;
+                }
+
                 row.Add(field.ToString());
                 field.Clear();
                 rows.Add(row);
                 row = [];
                 sawAnyChar = false;
             }
-            else if (ch != '\r')
+            else
             {
                 field.Append(ch);
                 sawAnyChar = true;

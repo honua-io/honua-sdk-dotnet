@@ -62,7 +62,7 @@ public sealed class HonuaEnrichmentClient : IHonuaEnrichmentClient
         using var response = await _http.SendOrFailAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         var body = await ReadTextAsync(response, cancellationToken).ConfigureAwait(false);
         HttpProblemResponse.EnsureSuccess(response, body, "Data enrichment request failed");
-        using var doc = JsonDocument.Parse(body);
+        using var doc = HonuaResponseReader.Default.ReadDocument(body, "Data enrichment response");
         return new EnrichmentResult { GeoJson = doc.RootElement.Clone() };
     }
 

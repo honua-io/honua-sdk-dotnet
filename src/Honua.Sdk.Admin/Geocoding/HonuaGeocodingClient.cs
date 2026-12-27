@@ -111,6 +111,15 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         ReverseGeocodeOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        if (!double.IsFinite(latitude))
+        {
+            throw new ArgumentOutOfRangeException(nameof(latitude), latitude, "Latitude must be finite.");
+        }
+
+        if (!double.IsFinite(longitude))
+        {
+            throw new ArgumentOutOfRangeException(nameof(longitude), longitude, "Longitude must be finite.");
+        }
         var wkid = options?.SpatialReferenceWkid ?? DefaultSpatialReferenceWkid;
 
         // GeoServices reverseGeocode expects location as x,y (longitude,latitude)
@@ -359,6 +368,11 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
 
     private static string FormatPoint(GeocodePoint point)
     {
+        if (!double.IsFinite(point.X) || !double.IsFinite(point.Y))
+        {
+            throw new ArgumentOutOfRangeException(nameof(point), "Point coordinates must be finite.");
+        }
+
         if (!point.SpatialReferenceWkid.HasValue)
         {
             return string.Format(CultureInfo.InvariantCulture, "{0},{1}", point.X, point.Y);
@@ -375,6 +389,12 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
 
     private static string FormatExtent(GeocodeExtent extent)
     {
+        if (!double.IsFinite(extent.XMin) || !double.IsFinite(extent.YMin) ||
+            !double.IsFinite(extent.XMax) || !double.IsFinite(extent.YMax))
+        {
+            throw new ArgumentOutOfRangeException(nameof(extent), "Extent coordinates must be finite.");
+        }
+
         if (!extent.SpatialReferenceWkid.HasValue)
         {
             return string.Format(

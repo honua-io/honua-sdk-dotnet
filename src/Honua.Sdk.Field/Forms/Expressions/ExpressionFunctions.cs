@@ -105,7 +105,9 @@ internal static class ExpressionFunctions
         var digits = 0;
         if (values.Length >= 2 && scope.TryToNumber(values[1], out var d))
         {
-            digits = Math.Clamp((int)d, 0, 15);
+            digits = double.IsFinite(d)
+                ? (int)Math.Clamp(d, 0d, 15d)
+                : double.IsPositiveInfinity(d) ? 15 : 0;
         }
 
         return Math.Round(x, digits, MidpointRounding.AwayFromZero);
