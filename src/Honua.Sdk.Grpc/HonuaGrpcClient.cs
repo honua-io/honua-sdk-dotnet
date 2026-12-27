@@ -98,7 +98,7 @@ public sealed partial class HonuaGrpcClient :
     }
 
     /// <inheritdoc />
-    public string ProviderName => GrpcProviderName;
+    public string ProviderName => "grpc";
 
     /// <inheritdoc />
     public FeatureEditCapabilities EditCapabilities => GrpcEditCapabilities;
