@@ -28,7 +28,7 @@ jobs:
       contents: read
       actions: read
       security-events: write
-    uses: honua-io/.github/.github/workflows/reusable-trivy.yml@6b996c2290ed6aeef41549a36648282c3d25ff0b # v0.36.0 Trivy workflow snapshot
+    uses: honua-io/.github/.github/workflows/reusable-trivy.yml@6579afcc92fd83e05e54f98468030a3878423a5b # v0.36.0 Trivy workflow snapshot
     with:
       scan-type: fs
 
