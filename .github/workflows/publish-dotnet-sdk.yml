@@ -22,6 +22,9 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   DOTNET_NOLOGO: true
 
+permissions:
+  contents: read
+
 concurrency:
   group: publish-dotnet-sdk-${{ github.ref }}
   cancel-in-progress: false
