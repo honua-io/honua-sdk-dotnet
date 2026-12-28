@@ -18,9 +18,6 @@ env:
 
 permissions:
   contents: read
-  security-events: write
-  actions: read
-  packages: read
 
 concurrency:
   # Supersede stale pull-request heads only: a newer push to the same PR cancels the
@@ -36,6 +33,11 @@ jobs:
     name: Analyze (csharp)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

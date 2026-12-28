@@ -10,9 +10,6 @@ on:
 
 permissions:
   contents: read
-  security-events: write
-  id-token: write
-  actions: read
 
 concurrency:
   # Supersede stale pull-request heads only: a newer push to the same PR cancels the
@@ -27,9 +24,18 @@ jobs:
   # Pin shared security workflows to an immutable commit so this repo is not
   # exposed to parser or behavior drift on honua-io/.github@main.
   trivy:
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
     uses: honua-io/.github/.github/workflows/reusable-trivy.yml@6b996c2290ed6aeef41549a36648282c3d25ff0b # v0.36.0 Trivy workflow snapshot
     with:
       scan-type: fs
 
   scorecard:
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      id-token: write
     uses: honua-io/.github/.github/workflows/reusable-scorecard.yml@e26b67e904f2c23796fe677d267d73188a764545 # v2.4.4 Scorecard workflow snapshot
