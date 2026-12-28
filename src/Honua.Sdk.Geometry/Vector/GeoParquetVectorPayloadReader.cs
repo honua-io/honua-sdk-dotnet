@@ -32,7 +32,7 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
         CancellationToken cancellationToken = default)
         => ReadMetadataAsync(stream, new VectorPayloadReadOptions(), cancellationToken);
 
-    /// <summary>Reads the footer schema and <c>geo</c> metadata of a payload up to <see cref="VectorPayloadReadOptions.MaxPayloadBytes"/>.</summary>
+    /// <summary>Reads the footer schema and <c>geo</c> metadata of a payload up to <see cref="VectorPayloadReadOptions.MaxPayloadBytes"/> (reads only the footer when <paramref name="stream"/> is seekable).</summary>
     public static async Task<GeoParquetFileMetadata> ReadMetadataAsync(
         Stream stream,
         VectorPayloadReadOptions options,
@@ -40,8 +40,51 @@ public sealed class GeoParquetVectorPayloadReader : IVectorPayloadReader
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(options);
+        if (stream.CanSeek)
+        {
+            return await ReadSeekableMetadataAsync(stream, options.MaxPayloadBytes, cancellationToken).ConfigureAwait(false);
+        }
+
         var bytes = await ReadAllBoundedAsync(stream, options.MaxPayloadBytes, cancellationToken).ConfigureAwait(false);
         return ParquetThriftFooterParser.ParseFooter(bytes).Metadata;
+    }
+
+    private static async Task<GeoParquetFileMetadata> ReadSeekableMetadataAsync(
+        Stream stream,
+        long maxPayloadBytes,
+        CancellationToken cancellationToken)
+    {
+        var maxBytes = BoundedHttpContentReader.InMemory(maxPayloadBytes);
+        var length = stream.Length;
+        if (length < 12)
+        {
+            throw new InvalidDataException("Payload is not a valid Parquet file (missing PAR1 header/footer magic).");
+        }
+
+        var header = new byte[4];
+        stream.Seek(0, SeekOrigin.Begin);
+        await stream.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
+
+        var trailer = new byte[8];
+        stream.Seek(length - 8, SeekOrigin.Begin);
+        await stream.ReadExactlyAsync(trailer, cancellationToken).ConfigureAwait(false);
+
+        if (!ParquetThriftFooterParser.HasValidMagic(header)
+            || !ParquetThriftFooterParser.HasValidMagic(trailer.AsSpan(4, 4)))
+        {
+            throw new InvalidDataException("Payload is not a valid Parquet file (missing PAR1 header/footer magic).");
+        }
+
+        var footerLength = ParquetThriftFooterParser.ReadFooterLengthFromTrailer(trailer);
+        if (footerLength > length - 12 || footerLength > maxBytes)
+        {
+            throw new InvalidDataException($"Invalid Parquet footer length: {footerLength}.");
+        }
+
+        var footerBytes = new byte[footerLength];
+        stream.Seek(length - 8 - footerLength, SeekOrigin.Begin);
+        await stream.ReadExactlyAsync(footerBytes, cancellationToken).ConfigureAwait(false);
+        return ParquetThriftFooterParser.ParseFooterPayload(footerBytes).Metadata;
     }
 
     /// <summary>Reads a GeoParquet payload stream into a typed <see cref="VectorPayloadFeatureSet"/> with NetTopologySuite geometries.</summary>

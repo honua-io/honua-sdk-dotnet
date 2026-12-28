@@ -95,6 +95,9 @@ public sealed record GeofenceZone
 /// <summary>Configuration options for <see cref="GeofenceMonitor"/>.</summary>
 public sealed record GeofenceMonitorOptions
 {
+    /// <summary>Default bounded channel capacity per <see cref="GeofenceMonitor.WatchEventsAsync(CancellationToken)"/> subscriber (1,024).</summary>
+    public const int DefaultWatchChannelCapacity = 1024;
+
     /// <summary>Default planar exit hysteresis distance applied when a zone does not specify one.</summary>
     public double HysteresisDistance { get; init; }
 
@@ -112,6 +115,9 @@ public sealed record GeofenceMonitorOptions
 
     /// <summary>Optional error handler invoked when a synchronous event subscriber throws an exception.</summary>
     public Action<Exception>? OnSubscriberError { get; init; }
+
+    /// <summary>Bounded buffer capacity per <see cref="GeofenceMonitor.WatchEventsAsync(CancellationToken)"/> subscriber, defaulting to 1,024.</summary>
+    public int WatchChannelCapacity { get; init; } = DefaultWatchChannelCapacity;
 }
 
 /// <summary>Enter, exit, or dwell event emitted by <see cref="GeofenceMonitor"/>.</summary>

@@ -39,6 +39,8 @@ internal static partial class ParquetThriftFooterParser
 
     private static ReadOnlySpan<byte> ParquetMagic => "PAR1"u8;
 
+    internal static bool HasValidMagic(ReadOnlySpan<byte> bytes) => bytes.SequenceEqual(ParquetMagic);
+
     internal static ParsedParquetFooter ParseFooter(ReadOnlySpan<byte> fileBytes)
     {
         if (fileBytes.Length < 12
@@ -164,6 +166,8 @@ internal static partial class ParquetThriftFooterParser
                     Name = path.Name,
                     PhysicalType = MapPhysicalTypeName(physicalType),
                     ConvertedType = element.TypeName,
+                    Crs = element.Crs,
+                    EdgeAlgorithm = element.EdgeAlgorithm,
                     IsOptional = element.RepetitionType == 1,
                     Path = path,
                     FixedLength = element.FixedLength,
@@ -179,6 +183,8 @@ internal static partial class ParquetThriftFooterParser
         int? convertedType = null;
         string? logicalType = null;
         ParquetDecimalType? logicalDecimal = null;
+        string? logicalCrs = null;
+        string? logicalEdgeAlgorithm = null;
         var scale = 0;
         var precision = 0;
         short last = 0;
@@ -194,7 +200,7 @@ internal static partial class ParquetThriftFooterParser
                 case 6: convertedType = reader.ReadInt32(); break;
                 case 7: scale = reader.ReadInt32(); break;
                 case 8: precision = reader.ReadInt32(); break;
-                case 10: (logicalType, logicalDecimal) = ReadLogicalType(ref reader); break;
+                case 10: (logicalType, logicalDecimal, logicalCrs, logicalEdgeAlgorithm) = ReadLogicalType(ref reader); break;
                 default: reader.SkipValue(ft); break;
             }
         }
@@ -204,13 +210,17 @@ internal static partial class ParquetThriftFooterParser
         {
             TypeName = typeName,
             Decimal = typeName == DecimalTypeName ? logicalDecimal ?? new ParquetDecimalType(precision, scale) : null,
+            Crs = logicalCrs,
+            EdgeAlgorithm = logicalEdgeAlgorithm,
         };
     }
 
-    private static (string? TypeName, ParquetDecimalType? Decimal) ReadLogicalType(ref ThriftCompactReader reader)
+    private static (string? TypeName, ParquetDecimalType? Decimal, string? Crs, string? EdgeAlgorithm) ReadLogicalType(ref ThriftCompactReader reader)
     {
         string? result = null;
         ParquetDecimalType? decimalType = null;
+        string? crs = null;
+        string? edgeAlgorithm = null;
         short last = 0;
         while (reader.TryReadFieldHeader(ref last, out var fid, out var ft))
         {
@@ -246,14 +256,50 @@ internal static partial class ParquetThriftFooterParser
                     reader.SkipValue(ft);
                     result = JsonTypeName;
                     break;
+                case 22:
+                    result = "GEOMETRY";
+                    (crs, _) = ReadSpatialLogicalType(ref reader);
+                    break;
+                case 23:
+                    result = "GEOGRAPHY";
+                    (crs, edgeAlgorithm) = ReadSpatialLogicalType(ref reader);
+                    break;
                 default:
                     reader.SkipValue(ft);
                     break;
             }
         }
 
-        return (result, decimalType);
+        return (result, decimalType, crs, edgeAlgorithm);
     }
+
+    private static (string? Crs, string? EdgeAlgorithm) ReadSpatialLogicalType(ref ThriftCompactReader reader)
+    {
+        string? crs = null;
+        string? edgeAlgorithm = null;
+        short last = 0;
+        while (reader.TryReadFieldHeader(ref last, out var fid, out var ft))
+        {
+            switch (fid)
+            {
+                case 1: crs = reader.ReadString(); break;
+                case 2: edgeAlgorithm = MapEdgeAlgorithmName(reader.ReadInt32()); break;
+                default: reader.SkipValue(ft); break;
+            }
+        }
+
+        return (crs, edgeAlgorithm);
+    }
+
+    private static string MapEdgeAlgorithmName(int algorithm) => algorithm switch
+    {
+        0 => "SPHERICAL",
+        1 => "VINCENTY",
+        2 => "THOMAS",
+        3 => "ANDOYER",
+        4 => "KARNEY",
+        _ => $"UNKNOWN({algorithm})",
+    };
 
     private static ParquetDecimalType ReadDecimalLogicalType(ref ThriftCompactReader reader)
     {
@@ -472,5 +518,7 @@ internal static partial class ParquetThriftFooterParser
         int? RepetitionType,
         int ChildCount,
         string? TypeName,
-        ParquetDecimalType? Decimal);
+        ParquetDecimalType? Decimal,
+        string? Crs,
+        string? EdgeAlgorithm);
 }
