@@ -31,7 +31,6 @@ public static class TerrainServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaTerrainClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaTerrainClientOptions>(
             sp.GetRequiredService<IOptions<HonuaTerrainClientOptions>>().Value,

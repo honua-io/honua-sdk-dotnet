@@ -8,7 +8,7 @@ using Honua.Sdk.Abstractions.Http;
 namespace Honua.Sdk.Abstractions.Authentication;
 
 /// <summary>Shared authentication handler for Honua REST clients; rejects credentials over plain HTTP to non-loopback hosts.</summary>
-public class HonuaAuthHandler<TOptions> : DelegatingHandler
+public class HonuaAuthHandler<TOptions> : DelegatingHandler, IRequestSignInHandler
     where TOptions : class, IHonuaClientOptions, IHonuaAuthenticationOptions
 {
     private readonly TOptions _options;
@@ -24,6 +24,10 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
         _options = options;
         _serviceName = serviceName;
         validateBaseAddress(options.BaseAddress);
+        if (HonuaAuthenticationSupport.HasCredentialSource(options) && options.BaseAddress is not { IsAbsoluteUri: true })
+        {
+            throw new HonuaConfigurationException($"{serviceName} base address must be an absolute URI when credentials are configured.");
+        }
     }
 
     /// <inheritdoc />
@@ -39,11 +43,12 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
         }
 
         await EnsureSecureTransportAsync(request, cancellationToken).ConfigureAwait(false);
-        await HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(
+        var sentBefore = request.WasSent();
+        await request.SignInAsync(() => HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(
             request,
             _options,
             _serviceName,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken), cancellationToken).ConfigureAwait(false);
 
         var canRefresh = HasRefreshableTokenProvider(_options);
         if (canRefresh && request.Content is not null)
@@ -57,6 +62,11 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
             return response;
         }
 
+        if (!sentBefore)
+        {
+            request.TakeBackSend();
+        }
+
         return await RetryWithRefreshedTokenAsync(request, response, cancellationToken).ConfigureAwait(false);
     }
 
@@ -68,7 +78,7 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
         bool refreshed;
         try
         {
-            refreshed = await TryRefreshAuthorizationAsync(request, cancellationToken).ConfigureAwait(false);
+            refreshed = await request.SignInAsync(() => TryRefreshAuthorizationAsync(request, cancellationToken), cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -157,7 +167,7 @@ public class HonuaAuthHandler<TOptions> : DelegatingHandler
     {
         if (baseAddress is null || !baseAddress.IsAbsoluteUri)
         {
-            return true;
+            return false;
         }
 
         if (requestUri is null)

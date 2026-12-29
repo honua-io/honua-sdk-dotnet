@@ -19,7 +19,7 @@ inventing a separate catalog model for every protocol.
 | Need | SDK surface | Notes |
 | --- | --- | --- |
 | Public standards catalog discovery | `IHonuaOgcRecordsClient` in `Honua.Sdk.Catalogs` (`Honua.Sdk.Catalogs.Records`) | Use for landing, conformance, record collections, record search, record detail, paging, bbox/time/free-text filters, and raw JSON access. |
-| Operator/control-plane discovery | `IHonuaCatalogClient` in `Honua.Sdk.Admin.Catalog` | Uses admin service summaries and FeatureServer metadata for default service/layer discovery. Explicit groups, saved source descriptors and metadata filters require a server exposing the legacy metadata-resource API. Requires admin/control-plane auth. |
+| Operator/control-plane discovery | `IHonuaCatalogClient` in `Honua.Sdk.Admin.Catalog` | Finds services and layers from admin service summaries and FeatureServer metadata. Requires admin/control-plane auth. |
 | STAC asset cataloging | `IHonuaStacClient` in `Honua.Sdk.Catalogs` (`Honua.Sdk.Catalogs.Stac`) | Use for STAC catalog discovery, collections, item pages, item detail, GET/POST search, asset links, bbox/time filters, fields projection, paging, and raw JSON access. |
 | Migration source assessment | Admin migration models and client extensions in `Honua.Sdk.Admin` | Use for external GeoServices REST/GeoServer inventory artifacts, compatibility assessments, manifests, and readiness evidence. |
 | Exact protocol capabilities | Native protocol clients | Use `Honua.Sdk.GeoServices` for FeatureServer metadata, `Honua.Sdk.OgcFeatures` for collections/queryables/items and the `Honua.Sdk.OgcFeatures.Wfs` types for capabilities and DescribeFeatureType, and `Honua.Sdk.Scenes` for scene metadata. |
@@ -34,7 +34,7 @@ the existing REST client conventions in this repo:
 - Auth options match the other REST clients: static credentials, per-request
   providers, request-aware access token providers, diagnostics, primary handler
   factories, retries, and timeout validation.
-- HTTP failures raise `HonuaOgcRecordsException`, preserving status,
+- HTTP failures raise `HonuaHttpException`, preserving status,
   response body, and RFC 7807 problem details when present.
 - `GetRecordsPagesAsync(...)` follows same-origin `next` links and rejects
   cross-origin next-page redirects.
@@ -59,7 +59,7 @@ var page = await recordsClient.SearchAsync(
     },
     ct);
 
-await foreach (var recordsPage in recordsClient.GetRecordsPagesAsync("default", ct: ct))
+await foreach (var recordsPage in recordsClient.GetRecordsPagesAsync("default", cancellationToken: ct))
 {
     foreach (var record in recordsPage.Records ?? [])
     {
@@ -110,7 +110,7 @@ var search = await stacClient.SearchAsync(
     },
     ct);
 
-await foreach (var page in stacClient.SearchPagesAsync(new StacSearchRequest
+await foreach (var page in stacClient.PostSearchPagesAsync(new StacSearchRequest
 {
     Collections = ["imagery"],
     Limit = 100
@@ -128,8 +128,8 @@ await foreach (var page in stacClient.SearchPagesAsync(new StacSearchRequest
 - Records is standards-facing catalog discovery; it should link to concrete
   protocol resources instead of replacing FeatureServer, OGC Features, WFS, or
   scene metadata clients.
-- Admin catalog remains the operator view. It can expose private metadata and
-  control-plane resources that a public Records catalog should not expose.
+- Admin catalog remains the operator view. It can expose private services and
+  layers that a public Records catalog should not expose.
 - STAC parity is explicitly not hidden inside the Records client. The linked
   child issue is `honua-sdk-dotnet#147`; this SDK surface follows the stable
   routes and cross-SDK semantics from `honua-io/honua-server#955`.
@@ -137,10 +137,6 @@ await foreach (var page in stacClient.SearchPagesAsync(new StacSearchRequest
   JS, Python, and .NET SDKs can share names, paging behavior, error behavior,
   auth forwarding, and fixtures.
 
-Default `SearchAsync`, `ListServicesAsync`, `GetServiceAsync`, `ListLayersAsync` and
-`GetLayerAsync` do not call `/api/v1/admin/metadata/resources`. Free-text queries
-search the available canonical names and descriptions. Group/source-descriptor
-kinds, tags, owner, namespace and creation/update sorting explicitly opt into
-legacy metadata reads. On current servers without that API these operations
-raise `HonuaAdminApiException` with the server status; they do not return an empty
-catalog or rely on the `metadataResources` capability flag.
+Free-text queries on `IHonuaCatalogClient` search names, descriptions, geometry types,
+protocols and capabilities. The server keeps no catalog of groups, saved source descriptors,
+owners or tags, so the client has no filter for them.

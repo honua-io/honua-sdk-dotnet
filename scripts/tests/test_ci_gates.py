@@ -3,17 +3,18 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import shutil
+import re
 import subprocess
 import sys
 import tempfile
-import textwrap
 import unittest
+
+import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = ROOT / ".github" / "workflows"
 COVERAGE_GATE = ROOT / "scripts" / "enforce-coverage.py"
-API_COMPAT_GATE = ROOT / "scripts" / "run-api-compat-check.sh"
 
 
 class CoverageGateTests(unittest.TestCase):
@@ -114,209 +115,170 @@ class CoverageGateTests(unittest.TestCase):
         self.assertIn("Branch coverage: 60.001% (floor 60%)", result.stdout)
 
 
-class ApiCompatibilityGateTests(unittest.TestCase):
-    def run_gate(
-        self,
-        *,
-        allow_breaking: bool = False,
-        approval: str = "",
-        github_event: str = "",
-        github_workflow: str = "",
-    ) -> subprocess.CompletedProcess[str]:
-        environment = os.environ.copy()
-        environment.pop("HONUA_API_COMPAT_ALLOW_BREAKING", None)
-        environment.pop("HONUA_API_COMPAT_BREAKING_APPROVAL", None)
-        environment.pop("GITHUB_ACTIONS", None)
-        environment.pop("GITHUB_EVENT_NAME", None)
-        environment.pop("GITHUB_WORKFLOW", None)
-        if allow_breaking:
-            environment["HONUA_API_COMPAT_ALLOW_BREAKING"] = "true"
-        if approval:
-            environment["HONUA_API_COMPAT_BREAKING_APPROVAL"] = approval
-        if github_event:
-            environment["GITHUB_ACTIONS"] = "true"
-            environment["GITHUB_EVENT_NAME"] = github_event
-        if github_workflow:
-            environment["GITHUB_WORKFLOW"] = github_workflow
-
-        return subprocess.run(
-            [
-                "bash",
-                str(API_COMPAT_GATE),
-                "Honua.Sdk.ControlledFixture",
-                "--",
-                "bash",
-                "-c",
-                "echo 'CP0001: CannotRemoveMember controlled fixture'; exit 17",
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-            env=environment,
-        )
-
-    def test_breaking_change_fails_closed_by_default(self) -> None:
-        result = self.run_gate()
-        self.assertEqual(17, result.returncode)
-        self.assertIn("CP0001: CannotRemoveMember", result.stdout)
-        self.assertIn("API compatibility failed", result.stdout)
-
-    def test_boolean_override_without_major_release_approval_is_rejected(self) -> None:
-        result = self.run_gate(allow_breaking=True)
-        self.assertEqual(2, result.returncode)
-        self.assertIn("major-version-release", result.stdout)
-
-    def test_explicit_major_release_override_is_honored(self) -> None:
-        result = self.run_gate(
-            allow_breaking=True, approval="major-version-release"
-        )
-        self.assertEqual(0, result.returncode)
-        self.assertIn("explicitly approved", result.stdout)
-
-    def test_approved_override_is_rejected_on_pull_request_workflow(self) -> None:
-        result = self.run_gate(
-            allow_breaking=True,
-            approval="major-version-release",
-            github_event="pull_request",
-            github_workflow=".NET SDK CI",
-        )
-        self.assertEqual(2, result.returncode)
-        self.assertIn("manually dispatched", result.stdout)
-
-    def test_approved_override_is_honored_by_manual_major_release_workflow(self) -> None:
-        result = self.run_gate(
-            allow_breaking=True,
-            approval="major-version-release",
-            github_event="workflow_dispatch",
-            github_workflow="API Compatibility Major Release Review",
-        )
-        self.assertEqual(0, result.returncode)
-        self.assertIn("explicitly approved", result.stdout)
+def load(name: str) -> dict:
+    # YAML 1.1 reads the key `on` as true.
+    workflow = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+    return {("on" if key is True else key): value for key, value in workflow.items()}
 
 
-class ApiCompatibilityBaselineToolchainTests(unittest.TestCase):
-    def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.directory = Path(temporary.name)
-        self.candidate = self.directory / "candidate"
-        self.baseline = self.directory / "historical-source"
-        for checkout, version in ((self.candidate, "11.0.100"), (self.baseline, "10.0.401")):
-            (checkout / "src").mkdir(parents=True)
-            (checkout / "global.json").write_text(json.dumps({"sdk": {
-                "version": version, "workloadVersion": version, "rollForward": "disable"}}))
-            (checkout / "src/Library.csproj").write_text(f"<Project><Version>{version}</Version></Project>")
-            (checkout / "src/Library.cs").write_text(f'public class Library {{ public const string Version = "{version}"; }}')
-            (checkout / "Directory.Packages.props").write_text(f'<Project><PackageVersion Include="Fixture" Version="{version}" /></Project>')
-        for script in ("validate-api-compat.sh", "run-api-compat-check.sh"):
-            destination = self.candidate / "scripts" / script
-            destination.parent.mkdir(exist_ok=True)
-            shutil.copy2(ROOT / "scripts" / script, destination)
-        (self.candidate / "eng").mkdir()
-        (self.candidate / "eng/shipped-packages.txt").write_text("src/Library.csproj|Honua.Sdk.Fixture\n")
-        self.log = self.directory / "commands.jsonl"
-        self.install_fake_commands()
+class MergeGateTests(unittest.TestCase):
+    GATE = json.loads((ROOT / ".github/merge-gate.v1.json").read_text(encoding="utf-8"))
+    CI = load("ci.yml")
 
-    def install_fake_commands(self) -> None:
-        commands = {
-            "git": """
-                import os, shutil, sys
-                from pathlib import Path
-                args = sys.argv[3:]
-                if args[0] == 'rev-parse':
-                    sys.exit(0)
-                if args[:2] == ['worktree', 'add']:
-                    shutil.copytree(os.environ['TEST_BASELINE'], args[3])
-                elif args[:2] == ['worktree', 'remove']:
-                    shutil.rmtree(args[3])
-                else:
-                    sys.exit('Unexpected git command: ' + repr(args))
-            """,
-            "dotnet": """
-                import json, os, sys
-                from pathlib import Path
-                args = sys.argv[1:]
-                call = {'args': args}
-                if args[0] == 'pack':
-                    checkout = Path(args[1]).parents[1]
-                    call['sdk'] = json.loads((checkout / 'global.json').read_text())
-                    call['source'] = {name: (checkout / name).read_text() for name in (
-                        'src/Library.csproj', 'src/Library.cs', 'Directory.Packages.props')}
-                with open(os.environ['TEST_COMMAND_LOG'], 'a') as output:
-                    output.write(json.dumps(call) + '\\n')
-                if args[0] == 'pack':
-                    candidate = Path(os.environ['TEST_CANDIDATE'])
-                    if call['sdk'] != json.loads((candidate / 'global.json').read_text()):
-                        sys.exit('Historical workload is unavailable under candidate SDK')
-                    output = Path(args[args.index('-o') + 1])
-                    (output / 'Honua.Sdk.Fixture.1.0.0.nupkg').write_text('fixture')
-                elif args[:3] == ['tool', 'run', 'apicompat']:
-                    sys.exit(int(os.environ['TEST_COMPAT_EXIT']))
-                elif args[:2] != ['tool', 'restore']:
-                    sys.exit('Unexpected dotnet command: ' + repr(args))
-            """,
-        }
-        self.bin_directory = self.directory / "bin"
-        self.bin_directory.mkdir()
-        for name, source in commands.items():
-            executable = self.bin_directory / name
-            executable.write_text("#!/usr/bin/env python3\n" + textwrap.dedent(source))
-            executable.chmod(0o755)
+    def test_the_gate_needs_every_other_ci_job(self) -> None:
+        jobs = self.CI["jobs"]
+        self.assertEqual(set(jobs) - {"merge-gate"}, set(jobs["merge-gate"]["needs"]))
 
-    def run_validation(self, comparison_exit: int = 0) -> subprocess.CompletedProcess[str]:
-        environment = os.environ.copy()
-        for name in ("HONUA_API_COMPAT_ALLOW_BREAKING", "HONUA_API_COMPAT_BREAKING_APPROVAL"):
-            environment.pop(name, None)
-        environment.update({
-            "PATH": str(self.bin_directory) + os.pathsep + environment["PATH"],
-            "TEST_BASELINE": str(self.baseline), "TEST_CANDIDATE": str(self.candidate),
-            "TEST_COMMAND_LOG": str(self.log), "TEST_COMPAT_EXIT": str(comparison_exit),
-        })
-        return subprocess.run(
-            ["bash", str(self.candidate / "scripts/validate-api-compat.sh"), "historical"],
-            env=environment, capture_output=True, text=True, check=False,
-        )
+    def test_the_gate_runs_whatever_happened_before_it(self) -> None:
+        gate = self.CI["jobs"]["merge-gate"]
+        self.assertEqual("Merge Gate", gate["name"])
+        self.assertEqual("${{ always() }}", gate["if"])
+        steps = {step.get("name"): step for step in gate["steps"]}
+        self.assertEqual("${{ toJSON(needs) }}", steps["Require every gating job"]["env"]["NEEDS"])
+        self.assertNotIn("if", steps["Require every gating job"])
 
-    def test_baseline_uses_candidate_tuple_without_changing_api_or_dependency_source(self) -> None:
-        result = self.run_validation()
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        calls = [json.loads(line) for line in self.log.read_text().splitlines()]
-        packs = [call for call in calls if call["args"][0] == "pack"]
-        self.assertEqual(2, len(packs))
-        candidate_pin = json.loads((self.candidate / "global.json").read_text())
-        for call, checkout in zip(packs, (self.baseline, self.candidate)):
-            self.assertEqual(candidate_pin, call["sdk"])
-            for name, contents in call["source"].items():
-                self.assertEqual((checkout / name).read_text(), contents)
-            self.assertIn("/p:TreatWarningsAsErrors=true", call["args"])
-            self.assertIn("/p:ContinuousIntegrationBuild=true", call["args"])
-        self.assertIn("/p:TargetFramework=net11.0", packs[0]["args"])
-        self.assertIn("/p:TargetFrameworks=net11.0", packs[0]["args"])
-        self.assertIn("/p:RestoreEnablePackagePruning=false", packs[0]["args"])
-        self.assertNotIn("/p:RestoreEnablePackagePruning=false", packs[1]["args"])
-        self.assertIn("/p:NuGetAudit=false", packs[0]["args"])
-        self.assertNotIn("/p:NuGetAudit=false", packs[1]["args"])
-        comparison = calls[-1]["args"]
-        self.assertEqual(["tool", "run", "apicompat", "--", "package"], comparison[:5])
-        self.assertIn("--baseline-package", comparison)
-        self.assertIn("--run-api-compat", comparison)
-        self.assertIn("--enable-rule-cannot-change-parameter-name", comparison)
-        self.assertNotEqual(comparison[5], comparison[comparison.index("--baseline-package") + 1])
-        self.assertEqual("10.0.401", json.loads((self.baseline / "global.json").read_text())["sdk"]["version"])
+    def test_every_pull_request_workflow_is_gating_or_has_a_reason(self) -> None:
+        on_pull_request = {path.name for path in WORKFLOWS.glob("*.yml")
+                           if {"pull_request", "pull_request_target"} & set(load(path.name)["on"])}
+        gating, other = set(self.GATE["gatingJobs"]), set(self.GATE["otherWorkflows"])
+        self.assertEqual(on_pull_request - {"ci.yml"}, gating | other)
+        self.assertFalse(gating & other)
 
-    def test_net11_baseline_keeps_framework_package_pruning(self) -> None:
-        (self.baseline / "src/Library.csproj").write_text(
-            "<Project><PropertyGroup><TargetFrameworks>net11.0</TargetFrameworks></PropertyGroup></Project>")
-        result = self.run_validation()
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        packs = [json.loads(line) for line in self.log.read_text().splitlines()
-                 if json.loads(line)["args"][0] == "pack"]
-        self.assertNotIn("/p:RestoreEnablePackagePruning=false", packs[0]["args"])
+    def test_every_job_of_a_gating_workflow_is_gating_or_has_a_reason(self) -> None:
+        for name, gating in self.GATE["gatingJobs"].items():
+            with self.subTest(name):
+                titles = {re.sub(r"\$\{\{.*\}\}", "pinned", job["name"]) for job in load(name)["jobs"].values()}
+                self.assertEqual(titles, set(gating) | set(self.GATE["otherJobs"].get(name, {})))
 
-    def test_comparison_failure_still_blocks_after_toolchain_alignment(self) -> None:
-        result = self.run_validation(comparison_exit=17)
-        self.assertEqual(17, result.returncode, result.stdout + result.stderr)
-        self.assertIn("API compatibility failed", result.stdout)
+    def test_gating_workflows_run_for_every_pull_request_and_trunk_commit(self) -> None:
+        for name in ("ci.yml", *self.GATE["gatingJobs"]):
+            triggers = load(name)["on"]
+            with self.subTest(name):
+                self.assertEqual({"branches": ["trunk"]}, triggers["push"])
+                self.assertEqual({"branches", "types"}, set(triggers["pull_request"]))
+                self.assertIn("workflow_dispatch", triggers)
+
+    def test_a_waiting_run_is_not_cancelled_by_another_pull_request_or_commit(self) -> None:
+        for name in ("ci.yml", *self.GATE["gatingJobs"]):
+            with self.subTest(name):
+                self.assertIn("github.event.pull_request.number || github.run_id", load(name)["concurrency"]["group"])
+
+    def test_every_test_command_requires_an_executed_test(self) -> None:
+        own_check = {"sdk-certification.yml", "sdk-conformance.yml"}
+        for path in WORKFLOWS.glob("*.yml"):
+            if path.name in own_check:
+                continue
+            for job in load(path.name)["jobs"].values():
+                for step in job.get("steps", []):
+                    if "dotnet test " in step.get("run", ""):
+                        with self.subTest(f"{path.name}: {step['name']}"):
+                            self.assertIn("scripts/check-executed-tests.py", step["run"])
+
+
+class BrowserSmokeTests(unittest.TestCase):
+    PROJECT = "tests/Honua.Sdk.BrowserSmoke.Tests"
+
+    def test_the_browser_smoke_test_cannot_skip_itself(self) -> None:
+        for source in (ROOT / self.PROJECT).rglob("*.cs"):
+            with self.subTest(source.name):
+                self.assertNotRegex(source.read_text(encoding="utf-8"), r"\bSkip(Unless|When)?\b")
+
+    def test_only_the_browser_lanes_run_it(self) -> None:
+        runs = {(path.name, step["name"]): step["run"] for path in WORKFLOWS.glob("*.yml")
+                for job in load(path.name)["jobs"].values() for step in job.get("steps", [])
+                if "dotnet test Honua.Sdk.sln" in step.get("run", "") or "run-tests.sh " + self.PROJECT in step.get("run", "")}
+        whole_solution = {name for name, run in runs.items() if '--filter "Category!=BrowserRuntime"' in run}
+        self.assertEqual({("ci.yml", "Run unit tests with coverage")}, whole_solution)
+        smoke_test = (ROOT / self.PROJECT / "BrowserRuntimeValidationTests.cs").read_text(encoding="utf-8")
+        self.assertIn('[Trait("Category", "BrowserRuntime")]', smoke_test)
+        self.assertEqual(
+            {("ci.yml", "Run browser runtime validation"), ("browser-trim.yml", "Validate trimmed browser runtime")},
+            set(runs) - whole_solution)
+
+
+class PinFollowTests(unittest.TestCase):
+    JOB = load("certification-pin-follow.yml")["jobs"]["follow"]
+    APP_TOKEN = "${{ steps.app-token.outputs.token }}"
+
+    def test_the_pin_branch_is_pushed_with_a_token_that_starts_checks(self) -> None:
+        # GitHub starts no workflow for a push made with GITHUB_TOKEN.
+        mint, checkout = (next(step for step in self.JOB["steps"] if step.get("uses", "").startswith(action))
+                          for action in ("actions/create-github-app-token@", "actions/checkout@"))
+        self.assertEqual("app-token", mint["id"])
+        self.assertEqual("write", mint["with"]["permission-contents"])
+        self.assertLess(self.JOB["steps"].index(mint), self.JOB["steps"].index(checkout))
+        self.assertEqual(self.APP_TOKEN, checkout["with"].get("token"))
+
+    def test_the_default_token_cannot_push(self) -> None:
+        self.assertEqual({"contents": "read"}, self.JOB["permissions"])
+
+
+class CloseExternalPullRequestsTests(unittest.TestCase):
+    WORKFLOW = load("close-external-prs.yml")
+
+    def test_it_uses_events_that_can_start_it(self) -> None:
+        # GitHub refuses to start pull_request_target workflows of a public repository.
+        self.assertEqual({"schedule", "workflow_dispatch"}, set(self.WORKFLOW["on"]))
+
+    def test_it_closes_only_pull_requests_from_outside(self) -> None:
+        def pull(number: int, association: str, head: str | None, user: str = "User") -> dict:
+            return {"number": number, "author_association": association, "user": {"type": user},
+                    "head": {"repo": head and {"full_name": head}}}
+
+        self.assertEqual([2, 3, 4], self.closed([
+            pull(1, "MEMBER", "honua-io/sdk"),
+            pull(2, "NONE", "outsider/sdk"),
+            pull(3, "CONTRIBUTOR", "outsider/sdk"),
+            pull(4, "NONE", None),
+            pull(5, "CONTRIBUTOR", "honua-io/sdk"),
+            pull(6, "COLLABORATOR", "collaborator/sdk"),
+            pull(7, "CONTRIBUTOR", "automation/sdk", user="Bot"),
+        ]))
+        self.assertEqual([], self.closed([]))
+
+    def test_one_failure_does_not_keep_the_others_open(self) -> None:
+        outside = [{"number": number, "author_association": "NONE", "user": {"type": "User"}, "head": {"repo": None}}
+                   for number in (2, 3)]
+        self.assertEqual([2, 3], self.closed(outside, refused=2))
+
+    def closed(self, pulls: list[dict], refused: int | None = None) -> list[int]:
+        step = self.WORKFLOW["jobs"]["close"]["steps"][0]
+        with tempfile.TemporaryDirectory() as directory:
+            calls, gh = Path(directory) / "calls", Path(directory) / "gh"
+            gh.write_text(
+                "#!/usr/bin/env bash\n"
+                "if [[ \"$1\" == api ]]; then printf '%s' \"$PULLS\"; else echo \"$2 $3\" >> \"$CALLS\"; [[ \"$3\" != \"$REFUSED\" ]]; fi\n",
+                encoding="utf-8")
+            gh.chmod(0o755)
+            calls.touch()
+            run = subprocess.run(
+                ["bash", "-eo", "pipefail", "-c", step["run"]], check=False, capture_output=True, text=True,
+                env={"PATH": f"{directory}{os.pathsep}{os.environ['PATH']}", "REFUSED": str(refused), "REPO": "honua-io/sdk",
+                     "PULLS": json.dumps(pulls), "CALLS": str(calls)})
+            lines = calls.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(refused is not None, run.returncode != 0, run.stderr)
+        return [int(line.removeprefix("close ")) for line in lines]
+
+
+class RunTestsScriptTests(unittest.TestCase):
+    def run_with(self, executed: int, exit_code: int) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory() as directory:
+            dotnet = Path(directory) / "dotnet"
+            dotnet.write_text(
+                "#!/usr/bin/env bash\n"
+                'results="${@: -1}"\n'
+                f"echo '<TestRun><ResultSummary><Counters executed=\"{executed}\" /></ResultSummary></TestRun>' "
+                '> "${results}/results.trx"\n'
+                f"exit {exit_code}\n", encoding="utf-8")
+            dotnet.chmod(0o755)
+            return subprocess.run(
+                [str(ROOT / "scripts/run-tests.sh"), "tests/Fixture.csproj", "--configuration", "Release"],
+                env={"PATH": f"{directory}:/usr/bin:/bin"}, check=False, capture_output=True, text=True)
+
+    def test_a_project_without_an_executed_test_fails(self) -> None:
+        self.assertEqual(0, self.run_with(executed=3, exit_code=0).returncode)
+        self.assertNotEqual(0, self.run_with(executed=0, exit_code=0).returncode)
+        self.assertNotEqual(0, self.run_with(executed=3, exit_code=1).returncode)
 
 
 if __name__ == "__main__":

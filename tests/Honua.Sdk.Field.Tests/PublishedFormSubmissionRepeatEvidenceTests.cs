@@ -5,6 +5,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Field.Forms;
 using Honua.Sdk.Field.Records;
 
@@ -50,6 +51,16 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
         Assert.Equal(102L, rowTwoOutcome.AttachmentId);
         Assert.Equal(hashTwo, rowTwoOutcome.Sha256);
         Assert.Equal(first.AttachmentOutcomes, replay.AttachmentOutcomes);
+    }
+
+    [Fact]
+    public async Task SubmitAsync_PartWithAnInvalidContentType_IsRefused()
+    {
+        var submission = PublishedFormSubmission.Create("bridge-inspection", CreateRepeatEnvelope("one", "two"),
+            [new PublishedFormPart("file0", "row1.png", "png", () => new MemoryStream(PhotoRowOne))]);
+        using var http = CreateHttp((_, _) => throw new InvalidOperationException("The form was sent."));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(submission));
     }
 
     private static async Task AssertRepeatMultipartPayloadAsync(
@@ -129,7 +140,7 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
     [InlineData("row-1", "0000000000000000000000000000000000000000000000000000000000000000", "[\"row-1\",\"row-2\"]")]
     [InlineData("row-1", "HASH1", "[\"row-2\",\"row-1\"]")]
     [InlineData("row-1", "HASH1", "null")]
-    public async Task SubmitAsync_WithMismatchedEchoedCorrelation_ThrowsJsonException(
+    public async Task SubmitAsync_WithMismatchedEchoedCorrelation_ThrowsInvalidResponse(
         string echoedRowId,
         string echoedHashToken,
         string echoedRowIdsJson)
@@ -151,14 +162,15 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
             }
             """)));
 
-        await Assert.ThrowsAsync<JsonException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(submission));
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(submission));
+        Assert.Equal(HonuaFailureKind.InvalidResponse, error.FailureKind);
     }
 
     [Theory]
     [InlineData("""{"clientAttachmentId":"att-top","fieldId":"photo","repeatFieldId":"defects","repeatRowId":"row-1","status":"accepted","attachmentId":101}""")]
     [InlineData("""{"clientAttachmentId":"att-top","fieldId":"photo","repeatFieldId":"defects","status":"accepted","attachmentId":101}""")]
     [InlineData("""{"clientAttachmentId":"att-unknown","fieldId":"photo","repeatFieldId":"defects","repeatRowId":"row-1","status":"accepted","attachmentId":101}""")]
-    public async Task SubmitAsync_WhenTopLevelAttachmentEchoesRepeatIdentity_ThrowsJsonException(string outcomeJson)
+    public async Task SubmitAsync_WhenTopLevelAttachmentEchoesRepeatIdentity_ThrowsInvalidResponse(string outcomeJson)
     {
         var envelope = new PublishedFormSubmissionEnvelope
         {
@@ -185,7 +197,8 @@ public sealed class PublishedFormSubmissionRepeatEvidenceTests
             }
             """)));
 
-        await Assert.ThrowsAsync<JsonException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(submission));
+        var error = await Assert.ThrowsAsync<HonuaHttpException>(() => new PublishedFormSubmissionClient(http).SubmitAsync(submission));
+        Assert.Equal(HonuaFailureKind.InvalidResponse, error.FailureKind);
     }
 
     [Fact]

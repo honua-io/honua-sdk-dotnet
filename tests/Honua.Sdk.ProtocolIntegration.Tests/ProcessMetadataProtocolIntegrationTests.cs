@@ -30,6 +30,17 @@ public sealed class ProcessMetadataProtocolIntegrationTests(ProtocolIntegrationF
     }
 
     [ProtocolIntegrationFact]
+    public async Task ProcessCatalogPages_FollowEachOther()
+    {
+        using var timeout = _fixture.CreateTimeoutScope();
+        var both = await _fixture.ProcessesClient.ListProcessesAsync(2, 0, timeout.Token).ConfigureAwait(false);
+        var second = await _fixture.ProcessesClient.ListProcessesAsync(1, 1, timeout.Token).ConfigureAwait(false);
+
+        Assert.Equal(2, both.Processes.Count);
+        Assert.Equal(both.Processes[1].Id, Assert.Single(second.Processes).Id);
+    }
+
+    [ProtocolIntegrationFact]
     public async Task ProcessCatalog_DescribesCanonicalPlanInput()
     {
         using var timeout = _fixture.CreateTimeoutScope();

@@ -31,11 +31,6 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": ['Honua.Sdk.Processes.HonuaGeoprocessingFluentExtensions.BufferAsync'],
     },
     {
-        "key": 'discovery.capability-manifest',
-        "status": 'covered',
-        "entrypoints": ['Honua.Sdk.Studio.Capabilities.IHonuaCapabilityManifestClient.GetManifestAsync'],
-    },
-    {
         "key": 'editing.branch-versioning',
         "status": 'covered',
         "entrypoints": ['Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient', 'Honua.Sdk.GeoServices.VersionManagement.HonuaVersionManagementClient'],
@@ -93,7 +88,7 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
     {
         "key": 'identity.portal-token',
         "status": 'covered',
-        "entrypoints": ['Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.CreateEmbedTokenAsync', 'Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.RevokeEmbedTokenAsync', 'Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GenerateTokenAsync'],
+        "entrypoints": ['Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient.CreateEmbedTokenAsync', 'Honua.Sdk.GeoServices.Portal.IHonuaPortalClient.GenerateTokenAsync'],
     },
     {
         "key": 'operations.proposals',
@@ -136,6 +131,11 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
         "entrypoints": ['Honua.Sdk.Cog.Zarr.IHonuaZarrClient', 'Honua.Sdk.Cog.Zarr.HonuaZarrClient'],
     },
     {
+        "key": 'raster.terrain-rgb',
+        "status": 'covered',
+        "entrypoints": ['Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient.GetTerrainRgbMetadataAsync', 'Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient.GetTerrainRgbTileAsync', 'Honua.Sdk.Coverages.Terrain.HonuaTerrainClient'],
+    },
+    {
         "key": 'routing.solve',
         "status": 'covered',
         "entrypoints": ['Honua.Sdk.GeoServices.Routing.HonuaRoutingClient'],
@@ -144,6 +144,11 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
         "key": 'scene.catalog',
         "status": 'covered',
         "entrypoints": ['Honua.Sdk.Scenes.HonuaSceneClient.ListScenesAsync', 'Honua.Sdk.Scenes.HonuaSceneClient.ListSceneCatalogAsync', 'Honua.Sdk.Scenes.HonuaSceneClient.ResolveSceneCatalogAsync', 'Honua.Sdk.Grpc.IHonuaSceneGrpcClient'],
+    },
+    {
+        "key": 'serve.elevation',
+        "status": 'covered',
+        "entrypoints": ['Honua.Sdk.Abstractions.Data.IHonuaElevationDataClient', 'Honua.Sdk.Coverages.Elevation.IHonuaElevationClient', 'Honua.Sdk.Coverages.Elevation.HonuaElevationClient'],
     },
     {
         "key": 'serve.geoservices-featureserver',
@@ -214,6 +219,15 @@ COVERED_ENTRIES: list[dict[str, Any]] = [
         "key": 'serve.wcs',
         "status": 'covered',
         "entrypoints": ['Honua.Sdk.Coverages.Wcs.IHonuaWcsClient', 'Honua.Sdk.Coverages.Wcs.HonuaWcsClient'],
+    },
+    {
+        "key": 'serve.wfs',
+        "status": 'covered',
+        "entrypoints": [
+            'Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient.GetFeaturesAsync',
+            'Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.TransactionAsync',
+            'Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsTransactionClient.SendRawTransactionAsync',
+        ],
     },
     {
         "key": 'serve.wms',

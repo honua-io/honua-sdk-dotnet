@@ -1,7 +1,6 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Runtime.CompilerServices;
 using Apache.Arrow;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
@@ -17,14 +16,14 @@ public sealed record FeatureServerArrowQuery
     /// <summary>Layer identifier within the FeatureServer service.</summary>
     public required int LayerId { get; init; }
 
-    /// <summary>Optional FeatureServer query parameters; output format is forced to Arrow.</summary>
+    /// <summary>Optional query parameters; the format is Arrow, <c>ResultRecordCount</c> is the page size and <c>MaxPages</c> ends the read early.</summary>
     public FeatureServerQueryParams? Query { get; init; }
 }
 
 /// <summary>Apache Arrow columnar streaming extensions for <see cref="IHonuaFeatureServerClient"/>.</summary>
 public static class FeatureServerArrowExtensions
 {
-    /// <summary>Queries a FeatureServer layer as Apache Arrow record batches; callers own disposing each batch.</summary>
+    /// <summary>Reads every matching row of a FeatureServer layer as Apache Arrow record batches; callers own disposing each batch.</summary>
     public static IAsyncEnumerable<RecordBatch> QueryArrowBatchesAsync(
         this IHonuaFeatureServerClient client,
         string serviceId,
@@ -34,28 +33,24 @@ public static class FeatureServerArrowExtensions
             new FeatureServerArrowQuery { ServiceId = serviceId, LayerId = layerId },
             cancellationToken);
 
-    /// <summary>Queries a FeatureServer layer as Apache Arrow record batches; callers own disposing each batch.</summary>
-    public static async IAsyncEnumerable<RecordBatch> QueryArrowBatchesAsync(
+    /// <summary>Reads every matching row of a FeatureServer layer as Apache Arrow record batches; callers own disposing each batch.</summary>
+    public static IAsyncEnumerable<RecordBatch> QueryArrowBatchesAsync(
         this IHonuaFeatureServerClient client,
         FeatureServerArrowQuery request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.ServiceId);
 
-        var arrowQuery = (request.Query ?? new FeatureServerQueryParams()) with { Format = FeatureServerFormat.Arrow };
-        var stream = await client.QueryStreamAsync(
-            request.ServiceId,
-            request.LayerId,
-            arrowQuery,
-            cancellationToken).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
-        {
-            await foreach (var batch in HonuaArrowStreamReader.ReadArrowBatchesAsync(stream, cancellationToken).ConfigureAwait(false))
-            {
-                yield return batch;
-            }
-        }
+        var query = request.Query ?? new FeatureServerQueryParams();
+        var reader = new ArrowPageReader<FeatureServerQueryParams>(new(
+            (page, cancellation) => client.QueryStreamAsync(request.ServiceId, request.LayerId, page, cancellation),
+            static page => page.ResultOffset ?? 0,
+            static (page, offset) => page with { ResultOffset = offset },
+            // Equal pages of chosen fields can hold different rows, unless the query asks for distinct ones.
+            static page => page.OutFields is null or "*" || page.ReturnDistinctValues is true));
+        return reader.ReadBatchesAsync(
+            query with { Format = FeatureServerFormat.Arrow, ResultOffset = query.ResultOffset ?? 0 }, query.MaxPages, cancellationToken);
     }
 }

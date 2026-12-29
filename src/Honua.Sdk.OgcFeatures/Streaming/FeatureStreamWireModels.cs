@@ -55,7 +55,7 @@ internal sealed record WireFeatureChangeFrame
 
     public string? FeatureId { get; init; }
 
-    public long ObjectId { get; init; }
+    public long? ObjectId { get; init; }
 
     public string? Operation { get; init; }
 
@@ -124,7 +124,7 @@ internal sealed record WireSnapshotFeatureFrame
 
     public string? FeatureId { get; init; }
 
-    public long ObjectId { get; init; }
+    public long? ObjectId { get; init; }
 
     public JsonElement? Geometry { get; init; }
 

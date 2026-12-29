@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Spec.Models;
 
@@ -62,10 +64,14 @@ public sealed record SpecNodeRequest
 /// <summary>
 /// Resource kinds recognized by the public spec contract.
 /// </summary>
+[JsonConverter(typeof(HonuaStringEnumConverter<SpecResourceKind>))]
 public enum SpecResourceKind
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>Ephemeral compute node.</summary>
-    Compute,
+    Compute = 0,
 
     /// <summary>Report output.</summary>
     Report,
@@ -223,10 +229,14 @@ public sealed record SpecCostEstimate
 /// <summary>
 /// Diagnostic severity.
 /// </summary>
+[JsonConverter(typeof(HonuaStringEnumConverter<SpecDiagnosticSeverity>))]
 public enum SpecDiagnosticSeverity
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>Informational diagnostic.</summary>
-    Info,
+    Info = 0,
 
     /// <summary>Warning diagnostic.</summary>
     Warning,
@@ -259,10 +269,14 @@ public sealed record SpecWarning
 /// <summary>
 /// Per-node or apply-level event kind.
 /// </summary>
+[JsonConverter(typeof(HonuaStringEnumConverter<SpecApplyEventKind>))]
 public enum SpecApplyEventKind
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>Node has been queued.</summary>
-    Queued,
+    Queued = 0,
 
     /// <summary>Node is running.</summary>
     Running,

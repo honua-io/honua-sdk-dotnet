@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using Honua.Sdk.Field.Tasks;
 
@@ -34,7 +35,7 @@ public sealed class WorkTaskLiveTests
             Action = "start",
         };
 
-        var denied = await Assert.ThrowsAsync<WorkTaskApiException>(
+        var denied = await Assert.ThrowsAsync<HonuaHttpException>(
             () => new WorkTaskClient(other).TransitionAsync(taskId, command));
         Assert.Equal((int)HttpStatusCode.Forbidden, denied.HttpStatus);
 

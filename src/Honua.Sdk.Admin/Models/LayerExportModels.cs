@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Admin.Models;
 
@@ -94,9 +95,12 @@ public sealed record LayerExportRequest
 }
 
 /// <summary>Lifecycle status of an asynchronous layer export operation.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<LayerExportJobStatus>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<LayerExportJobStatus>))]
 public enum LayerExportJobStatus
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>Export operation is queued waiting for a worker.</summary>
     Queued = 0,
 
@@ -146,7 +150,7 @@ public sealed record LayerExportJobProgress
     public int ServiceLayerIndex { get; init; }
 
     /// <summary>Current operation lifecycle status.</summary>
-    public LayerExportJobStatus Status { get; init; }
+    public LayerExportJobStatus Status { get; init; } = LayerExportJobStatus.Unknown;
 
     /// <summary>Total number of features to export.</summary>
     public long TotalFeatures { get; init; }
@@ -209,7 +213,7 @@ public sealed class LayerExportResult : IDisposable, IAsyncDisposable
     /// <summary>Response media type of the downloaded export, when available.</summary>
     public string? ContentType { get; internal init; }
 
-    /// <summary>Suggested download file name from <c>Content-Disposition</c>, when provided.</summary>
+    /// <summary>File name from <c>Content-Disposition</c> without any path, or <see langword="null"/> when the server sent no usable name.</summary>
     public string? FileName { get; internal init; }
 
     /// <summary>Advertised content length in bytes, when reported by the server.</summary>

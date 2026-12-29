@@ -35,7 +35,6 @@ using Honua.Sdk.OgcFeatures.Wms;
 using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Spec;
-using Honua.Sdk.Studio;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk;
@@ -44,6 +43,7 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 {
     private readonly IServiceProvider _serviceProvider =
         serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+    private HonuaGeofenceClient? _geofencing;
 
     public IHonuaSourceFactory Sources => ResolveRequired<IHonuaSourceFactory>("AddHonua");
 
@@ -109,11 +109,10 @@ internal sealed class DiHonuaClient(IServiceProvider serviceProvider) : IHonuaCl
 
     public IHonuaSpecClient Spec => ResolveRequired<IHonuaSpecClient>("UseSpec / AddSpec");
 
-    public IHonuaStudioReportsClient Studio => ResolveRequired<IHonuaStudioReportsClient>("UseStudio / AddStudio");
-
     public IHonuaConsoleShareClient ConsoleShare => ResolveRequired<IHonuaConsoleShareClient>("UseConsoleShare / AddConsoleShare");
 
-    public HonuaGeofenceClient Geofencing => new(Admin);
+    public HonuaGeofenceClient Geofencing
+        => LazyInitializer.EnsureInitialized(ref _geofencing, () => new HonuaGeofenceClient(Admin));
 
     public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
         => Sources.Layer(serviceId, layerId, protocol);

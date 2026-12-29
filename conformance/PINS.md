@@ -2,9 +2,9 @@
 
 The conformance gate (`.github/workflows/conformance.yml`,
 `tests/Honua.Sdk.Conformance.Tests/`) runs the **shared `geospatial-grpc`
-conformance fixtures** against a **pinned `honua-server:nightly`** image and
-fails CI on contract drift. This file records the exact pins so the gate is
-deterministic; bumping a pin is a reviewable, single-file change.
+conformance fixtures** and every protocol integration test against one **pinned
+`honua-server`** image and fails CI on contract drift. This file describes the
+pins that make the gate deterministic.
 
 This implements the `honua-sdk-dotnet` child (#181) of the Compatibility Train
 epic (geospatial-grpc#18). Fixtures are consumed via the mechanism delivered in
@@ -35,23 +35,19 @@ below remains unchanged.
 
 ## Pinned server image
 
-The live tier boots this exact `honua-server` image via Testcontainers:
+Every live workflow starts the server through `.github/actions/start-honua-server`.
+The action reads its image and seed from
+[`certification/candidate-pins.json`](../certification/candidate-pins.json), the
+only place they are pinned:
 
 | Pin | Value |
 |-----|-------|
-| Tag | `ghcr.io/honua-io/honua-server:nightly-8cb074f` |
-| Digest | `sha256:2d7877c4d1cb3b30647fb225893d41b13728f0448997997cdf4bf40fe99be07d` |
-| Build | The honua-release manifest `components.honua-server` pin (2026-10-22 re-pin) |
-| Source | `8cb074f77d01c0a00617ebe426460aa24c7d890b` |
-| Attestation | [`38221839914`](https://github.com/honua-io/honua-server/actions/runs/38221839914) |
+| Image | `ghcr.io/honua-io/honua-server@sha256:834d2eda858b78b4130bb3a7ffef2dba056093ac35040ff69cf755106633c1db` |
+| Source and seed commit | `45d2e6e741a94d1091edd6ebb9bd62b872c00792` |
 
-The digest is what is actually pinned and recorded. CI pulls
-`ghcr.io/honua-io/honua-server@sha256:2d7877c4d1cb3b30647fb225893d41b13728f0448997997cdf4bf40fe99be07d`.
-It is the same candidate as `certification/candidate-pins.json`. The previous
-pin, rc-cert `e3ab87ce` / `sha256:d7a45c87` (2026-08-21), predates
-honua-server#5147, which writes GeoServices JSONB values as JSON text.
-Bump the digest here only when intentionally moving the conformance target, and
-record the immutable source SHA, attestation run, build, and date alongside it.
+To move the server, follow [Advancing a pin](../certification/README.md#advancing-a-pin) and
+update this table in the same pull request. The daily pin follow workflow does
+both.
 
 ## Known-expected-failing server gaps
 
@@ -71,11 +67,12 @@ See `HONUA_CONFORMANCE_KNOWN_GAPS` in
 
 ## Moving canary and promotion
 
-The weekly scheduled run of `.github/workflows/conformance.yml` leaves these
-deterministic pins untouched and tests the newest published fixture asset plus
-the current official `honua-server:nightly` image. Its evidence artifact records
-both the values in this file and the moving candidates. A drift verdict creates
-or updates a single drift issue with schema and live-protocol outcomes.
+`.github/workflows/nightly.yml` runs the suite twice: against these pins, and
+against the newest published fixture asset plus the current official
+`honua-server:nightly` image. The second run is the moving canary. The evidence
+artifact records both sets of values. A failure of either run creates or updates
+one issue. See [Merge and publication gates](../docs/release.md#merge-and-publication-gates)
+for what a failure against these pins blocks.
 
 ### Where the drift signal goes (#300)
 
@@ -87,20 +84,19 @@ exists — a true-positive early warning is the canary working correctly.
 A scheduled workflow run always has `trunk` HEAD as its head SHA, so GitHub
 attaches its job check-runs to that commit; that cannot be turned off. What the
 canary no longer does is let those check-runs carry a **failure** conclusion:
-every step of the scheduled `conformance` job is non-fatal, and the
+every step of the canary's `conformance` job is non-fatal, and the
 `Enforce conformance outcomes` step publishes a `verdict` output (`clean` /
-`drift`) and exits 0. Pull requests and trunk pushes are unchanged — there the
-same step still fails the job on any non-success surface, because those runs
-*are* the commit's build verdict.
+`drift`) and exits 0. Pull requests, trunk pushes and the nightly run against
+the pins are unchanged — there the same step still fails the job on any
+non-success surface, because those runs *are* a verdict on the commit.
 
 The drift signal therefore travels entirely through:
 
-- the **`Moving compatibility canary drift detected`** issue, created/updated by
-  the `Moving Canary Evidence and Alert` job — now keyed off the `verdict`
-  output rather than the conformance job's result, so making the job green does
-  not silence the alert;
-- the **`compatibility-canary-evidence`** artifact (90-day retention), which
-  records the verdict, the failing surfaces, and both pin tables;
+- the **`Nightly live suite is failing`** issue, created or updated by the
+  `Nightly Report` job from the `verdict` output rather than the conformance
+  job's result, so making the job green does not silence the alert;
+- the **`nightly-evidence`** artifact (90-day retention), which records the
+  verdict, the failing surfaces, and the pins of both runs;
 - the run's step summary.
 
 The alert job itself is still allowed to fail. That is deliberate: a broken
@@ -119,25 +115,18 @@ distribution-drift signal and does not treat the candidate as promotable.
 Promote only a successful candidate with a matching published package: review
 the evidence, update `conformance/FIXTURE_VERSION`, the `Geospatial.Grpc`
 `PackageVersion` in `Directory.Packages.props` (the two are equality-checked by
-`conformance/check-version.sh`), the server digest/ref in this file and
-`.github/workflows/conformance.yml`, and send those changes through the normal
-pull-request gate. Promotion is never automatic.
+`conformance/check-version.sh`), the server fields in
+`certification/candidate-pins.json` and the table in this file, and send those
+changes through the normal pull-request gate. Promotion is never automatic.
 
 ### Harness failures are not drift
 
-The canary runs harness surfaces (fixture download, conformance build, server
-seed fetch, server start, server seed apply) before the two contract surfaces
-(schema, live). PostGIS gets the postgis extensions only until `/healthz/ready`
-returns 200. `tests/seed/base-schema.sql` is applied after that for every image
-except the historical pin `sha256:d7a45c871bf318b4882ec8e1c32004803e6d0210246be30120751f05dee1a14d`
-(`e3ab87ce`). A dispatch tag for that same image is resolved to the repository
-digest before the exception is chosen. That seed still inserts
-`honua.services.max_record_count`, which those migrations do not create, so it
-is loaded before startup. A failure of that legacy seed step is its own harness
-surface. Loading any
-later seed first leaves migration-owned tables without a `schema_versions`
-journal, and those images stay unready.
-If a harness surface fails, schema and live never run and the canary has no
+The canary runs harness surfaces (fixture download, build, server start and
+seed) before the contract surfaces (schema, live, protocols). The start action
+creates the PostGIS extensions, starts the server, and loads
+`tests/seed/base-schema.sql` only after `/healthz/ready` returns 200, because
+the server owns its schema migrations.
+If a harness surface fails, the contract surfaces never run and the canary has no
 compatibility verdict — the drift alert says so explicitly and lists the harness
 outcomes, rather than presenting skipped contract surfaces as drift (#272). Fix
 the harness failure and re-run before reading the pin table as a signal.

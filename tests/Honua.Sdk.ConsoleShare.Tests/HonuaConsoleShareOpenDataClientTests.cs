@@ -1,11 +1,12 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Console.Share;
-using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -212,7 +213,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
             HttpStatusCode.Conflict));
         var client = new HonuaConsoleShareOpenDataClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => client.PublishStacAsync("layer-7"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.PublishStacAsync("layer-7"));
 
         Assert.Equal(HttpStatusCode.Conflict, ex.StatusCode);
         Assert.Equal("Open-data page has blocking errors.", ex.Message);
@@ -262,7 +263,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
             HttpStatusCode.NotFound));
         var client = new HonuaConsoleShareOpenDataClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaConsoleShareApiException>(() => client.GetPublicDatasetAsync("private-1"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetPublicDatasetAsync("private-1"));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
     }
@@ -392,7 +393,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
                   "collection": "col-1",
                   "bbox": [ -160.3, 18.9, -154.8, 22.3 ],
                   "geometry": { "type": "Polygon", "coordinates": [ [ [ -160.3, 18.9 ], [ -154.8, 18.9 ], [ -154.8, 22.3 ], [ -160.3, 22.3 ], [ -160.3, 18.9 ] ] ] },
-                  "properties": { "title": "Parcels" },
+                  "properties": { "title": "Parcels", "gsd": 0.5, "proj:shape": [ 10, 20 ], "datetime": null, "published": true },
                   "links": []
                 }
                 """);
@@ -405,7 +406,11 @@ public sealed class HonuaConsoleShareOpenDataClientTests
         Assert.Equal("Feature", item.Type);
         Assert.Equal("col-1", item.Collection);
         Assert.Equal("Polygon", item.Geometry?.Type);
-        Assert.Equal("Parcels", item.Properties["title"]);
+        Assert.Equal("Parcels", item.Properties["title"].GetString());
+        Assert.Equal(0.5, item.Properties["gsd"].GetDouble());
+        Assert.Equal(2, item.Properties["proj:shape"].GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, item.Properties["datetime"].ValueKind);
+        Assert.True(item.Properties["published"].GetBoolean());
     }
 
     [Fact]
@@ -414,7 +419,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
         using var http = CreateHttpClient(_ => JsonResponse("not-json", HttpStatusCode.OK));
         var client = new HonuaConsoleShareOpenDataClient(http);
 
-        await Assert.ThrowsAsync<HonuaConsoleShareContractException>(() => client.GetPageAsync("layer-7"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetPageAsync("layer-7"));
     }
 
     [Fact]
@@ -423,7 +428,7 @@ public sealed class HonuaConsoleShareOpenDataClientTests
         using var http = CreateHttpClient(_ => JsonResponse("""{ "success": true }"""));
         var client = new HonuaConsoleShareOpenDataClient(http);
 
-        await Assert.ThrowsAsync<HonuaConsoleShareContractException>(() => client.GetPageAsync("layer-7"));
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetPageAsync("layer-7"));
     }
 
     [Theory]
@@ -470,13 +475,39 @@ public sealed class HonuaConsoleShareOpenDataClientTests
         Assert.Equal(System.Threading.Timeout.InfiniteTimeSpan, GetHttpClient(client).Timeout);
     }
 
-    private static string MinimalPageEnvelope(string itemId)
+    [Theory]
+    [InlineData("map", HonuaConsoleContentKind.Map)]
+    [InlineData("app", HonuaConsoleContentKind.App)]
+    [InlineData("dataset", HonuaConsoleContentKind.Dataset)]
+    [InlineData("a-later-kind", HonuaConsoleContentKind.Unknown)]
+    public async Task GetPageAsync_ReadsEveryItemTypeTheServerSends(string itemType, HonuaConsoleContentKind expected)
+    {
+        using var http = CreateHttpClient(_ => JsonResponse(MinimalPageEnvelope("item-1", itemType)));
+
+        var page = await new HonuaConsoleShareOpenDataClient(http).GetPageAsync("item-1");
+
+        Assert.Equal(expected, page.Eligibility.ItemType);
+    }
+
+    [Fact]
+    public async Task PublishStacAsync_RefusedWithStatus200_Throws()
+    {
+        using var http = CreateHttpClient(_ => JsonResponse(
+            """{ "success": false, "message": "The page is not valid.", "data": { "itemId": "item-1", "status": "unpublished", "revision": 1 } }"""));
+
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
+            () => new HonuaConsoleShareOpenDataClient(http).PublishStacAsync("item-1"));
+
+        Assert.Contains("The page is not valid.", ex.Message, StringComparison.Ordinal);
+    }
+
+    private static string MinimalPageEnvelope(string itemId, string itemType = "layer")
         => $$"""
             {
               "success": true,
               "data": {
                 "page": { "itemId": "{{itemId}}", "tags": [], "distributions": [], "provenanceRefs": [] },
-                "eligibility": { "itemId": "{{itemId}}", "itemType": "layer", "eligible": true, "reasonCode": "eligible", "reason": "ok", "accessTier": "public-indexed", "hasPage": true },
+                "eligibility": { "itemId": "{{itemId}}", "itemType": "{{itemType}}", "eligible": true, "reasonCode": "eligible", "reason": "ok", "accessTier": "public-indexed", "hasPage": true },
                 "stacPublication": { "itemId": "{{itemId}}", "status": "unpublished", "revision": 0 },
                 "dcatValidation": { "isValid": true, "issues": [] }
               }

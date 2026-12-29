@@ -52,22 +52,24 @@ internal static class HonuaGrpcChannelFactory
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
-        Justification = "The GrpcWebHandler disposes its inner handler; the channel disposes SDK-created handlers (DisposeHttpClient).")]
-    private static HttpMessageHandler? CreateHttpHandler(HonuaGrpcClientOptions options, Uri address)
+        Justification = "Each wrapping handler disposes its inner handler; the channel disposes SDK-created handlers (DisposeHttpClient).")]
+    private static HttpMessageHandler CreateHttpHandler(HonuaGrpcClientOptions options, Uri address)
     {
-        var primaryHandler = options.PrimaryHttpMessageHandlerFactory?.Invoke();
-        if (ResolveTransport(options.Transport, address) is not HonuaGrpcTransport.GrpcWeb)
+        var handler = HonuaHttpHandlerDefaults.CreatePrimaryHandler(
+            () => options.PrimaryHttpMessageHandlerFactory?.Invoke() ?? CreateDefaultInnerHandler());
+        if (ResolveTransport(options.Transport, address) is HonuaGrpcTransport.GrpcWeb)
         {
-            return primaryHandler;
+            handler = new GrpcWebHandler(GrpcWebMode.GrpcWeb) { InnerHandler = handler };
         }
 
-        return new GrpcWebHandler(GrpcWebMode.GrpcWeb)
-        {
-            InnerHandler = primaryHandler ?? CreateDefaultGrpcWebInnerHandler(),
-        };
+        handler = new GrpcHttpErrorHandler { InnerHandler = handler };
+        var basePath = address.AbsolutePath.TrimEnd('/');
+        return basePath.Length == 0
+            ? handler
+            : new GrpcBasePathHandler(basePath) { InnerHandler = handler };
     }
 
-    private static HttpMessageHandler CreateDefaultGrpcWebInnerHandler()
+    private static HttpMessageHandler CreateDefaultInnerHandler()
     {
         var handler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
         if (handler is SocketsHttpHandler socketsHandler)

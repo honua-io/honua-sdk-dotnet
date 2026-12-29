@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
 
@@ -243,8 +244,9 @@ public sealed class GeoServicesSourcePreservationTests
         {
             requests.Add(request.RequestUri!.Query);
             var id = requests.Count;
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(
-                $$"""{ "objectIdFieldName": "OBJECTID", "features": [ { "attributes": { "OBJECTID": {{id}} } } ], "exceededTransferLimit": {{(id == 1 ? "true" : "false")}} }"""));
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(id > 2
+                ? TestHelpers.EmptyFeaturePage
+                : $$"""{ "objectIdFieldName": "OBJECTID", "features": [ { "attributes": { "OBJECTID": {{id}} } } ], "exceededTransferLimit": {{(id == 1 ? "true" : "false")}} }"""));
         });
 
         var pages = new List<FeatureServerQueryResponse>();
@@ -252,7 +254,7 @@ public sealed class GeoServicesSourcePreservationTests
             pages.Add(page);
 
         Assert.Equal(2, pages.Count);
-        Assert.Equal(2, requests.Count);
+        Assert.Equal(3, requests.Count);
         Assert.All(requests, query => Assert.Contains("returnTrueCurves=true", query, StringComparison.Ordinal));
         Assert.Contains("resultOffset=1", requests[1], StringComparison.Ordinal);
     }
@@ -269,7 +271,7 @@ public sealed class GeoServicesSourcePreservationTests
         });
 
         var yielded = new List<long>();
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(async () =>
         {
             await foreach (var page in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { ResultRecordCount = 2 }))
             {
@@ -294,7 +296,7 @@ public sealed class GeoServicesSourcePreservationTests
         });
 
         var pages = 0;
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaFeatureServerException>(async () =>
         {
             await foreach (var _ in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { ResultRecordCount = 2 }))
             {
@@ -306,39 +308,27 @@ public sealed class GeoServicesSourcePreservationTests
     }
 
     [Fact]
-    public async Task QueryPagesAsync_RepeatedPageWithoutObjectIdField_FailsBeforeYieldingDuplicates()
+    public async Task QueryPagesAsync_IdenticalPagesWithoutObjectIdField_AreBothKept()
     {
-        var calls = 0;
-        var client = TestHelpers.CreateFeatureServerClient(_ =>
-        {
-            calls++;
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(
-                """{ "features": [ { "attributes": { "NAME": "a" }, "geometry": { "x": 1, "y": 2 } } ], "exceededTransferLimit": true }"""));
-        });
+        var client = TestHelpers.CreatePagedFeatureServerClient(
+            """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": true }""",
+            """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": false }""");
 
-        var pages = 0;
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var names = new List<string>();
+        await foreach (var page in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { OutFields = "NAME", ResultRecordCount = 1 }))
         {
-            await foreach (var _ in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { OutFields = "NAME", ResultRecordCount = 1 }))
-            {
-                pages++;
-            }
-        });
+            names.AddRange(page.Features!.Select(feature => feature.Attributes!["NAME"].GetString()!));
+        }
 
-        Assert.Equal(1, pages);
-        Assert.Equal(2, calls);
+        Assert.Equal(["a", "a"], names);
     }
 
     [Fact]
     public async Task QueryPagesAsync_DistinctPagesWithoutObjectIdField_Complete()
     {
-        var client = TestHelpers.CreateFeatureServerClient(request =>
-        {
-            var json = request.RequestUri!.Query.Contains("resultOffset=1", StringComparison.Ordinal)
-                ? """{ "features": [ { "attributes": { "NAME": "b" } } ], "exceededTransferLimit": false }"""
-                : """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": true }""";
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(json));
-        });
+        var client = TestHelpers.CreatePagedFeatureServerClient(
+            """{ "features": [ { "attributes": { "NAME": "a" } } ], "exceededTransferLimit": true }""",
+            """{ "features": [ { "attributes": { "NAME": "b" } } ], "exceededTransferLimit": false }""");
 
         var names = new List<string>();
         await foreach (var page in client.QueryPagesAsync("Parcels", 0, new FeatureServerQueryParams { OutFields = "NAME", ResultRecordCount = 1 }))

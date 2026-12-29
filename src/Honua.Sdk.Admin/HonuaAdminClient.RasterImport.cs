@@ -22,13 +22,13 @@ public sealed partial class HonuaAdminClient
         ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
 
         using var form = BuildRasterImportForm(request);
-        using var response = await _http.PostAsync(
+        using var response = await _http.PostOrFailAsync(
             CreateRequestUri($"{ApiPrefix}/import/raster/"), form, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
 
-        return JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.RasterImportResult)
-            ?? throw new HonuaAdminOperationException("Server returned null raster import result.", "ImportRaster");
+        return AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.RasterImportResult, "Admin API response")
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned null raster import result.", "ImportRaster");
     }
 
     /// <summary>Gets the raster formats supported by the server for import.</summary>
@@ -50,8 +50,7 @@ public sealed partial class HonuaAdminClient
         var form = new MultipartFormDataContent();
 
         var rasterContent = new StreamContent(new Honua.Sdk.Abstractions.Http.NonDisposingStream(request.Content));
-        rasterContent.Headers.ContentType = new MediaTypeHeaderValue(
-            string.IsNullOrWhiteSpace(request.ContentType) ? "application/octet-stream" : request.ContentType);
+        rasterContent.Headers.ContentType = MultipartFileType.Parse(request.ContentType, nameof(request));
         form.Add(rasterContent, "file", request.FileName);
 
         form.Add(new StringContent(request.LayerId.ToString(CultureInfo.InvariantCulture)), "layerId");

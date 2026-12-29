@@ -17,7 +17,7 @@ public sealed class SceneCatalogProtocolIntegrationTests(ProtocolIntegrationFixt
 {
     private readonly ProtocolIntegrationFixture _fixture = fixture;
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Scene)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Scene)]
     public async Task SceneCatalog_ListGetResolveAndOptionalAccessSession_RoundTrip()
     {
         using var timeout = _fixture.CreateTimeoutScope();
@@ -50,7 +50,7 @@ public sealed class SceneCatalogProtocolIntegrationTests(ProtocolIntegrationFixt
         }
     }
 
-    [ProtocolIntegrationFact(false, ProtocolIntegrationRequiredFixture.Scene)]
+    [ProtocolIntegrationFact(ProtocolIntegrationRequiredFixture.Scene)]
     public async Task SceneGrpc_ListGetResolveAndOptionalTileDelivery_RoundTrip()
     {
         using var timeout = _fixture.CreateTimeoutScope();

@@ -152,7 +152,7 @@ public sealed class HonuaRasterBudgetPromotionTests
         using HttpClient http = new(handler) { BaseAddress = new Uri("https://honua.example.com") };
         HonuaOgcCoveragesClient client = new(http, Options.Create(new HonuaCoveragesClientOptions()));
 
-        HonuaCoveragesException ex = await Assert.ThrowsAsync<HonuaCoveragesException>(
+        HonuaHttpException ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetLandingPageAsync());
 
         Assert.Equal(HonuaFailureKind.Throttled, ex.FailureKind);

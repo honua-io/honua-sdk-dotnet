@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Honua.Sdk.Abstractions.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures;
 
@@ -16,7 +18,6 @@ public sealed partial class HonuaOgcFeaturesClient :
     IHonuaFeatureAttachmentClient
 {
     private const string BasePath = "ogc/features";
-    private const int MaxAutoPages = 100;
     private const string RollbackUnsupportedReason =
         "OGC API Features create, update, and delete endpoints do not support rollback-on-failure edit batches.";
     private const string UnsupportedAttachmentReason =
@@ -26,9 +27,14 @@ public sealed partial class HonuaOgcFeaturesClient :
     {
         SupportsAdds = true,
         SupportsUpdates = true,
-        SupportsPatches = true,
         SupportsDeletes = true,
-        NativeSurface = "OGC API Features create/update/patch/delete"
+        NativeSurface = "OGC API Features create/merge-patch/delete"
+    };
+
+    private static readonly FeatureEditCapabilities UndeclaredEditCapabilities = new()
+    {
+        NativeSurface = "OGC API Features create/merge-patch/delete",
+        UnsupportedReason = "The service does not declare the OGC API Features create, replace and delete conformance class.",
     };
 
     private static readonly FeatureAttachmentCapabilities OgcAttachmentCapabilities = new()
@@ -51,9 +57,22 @@ public sealed partial class HonuaOgcFeaturesClient :
 
     /// <summary>Initializes a new instance of the OGC API Features client with the given HTTP client.</summary>
     public HonuaOgcFeaturesClient(HttpClient httpClient)
+        : this(httpClient, Options.Create(new HonuaOgcFeaturesClientOptions()))
     {
-        _http = httpClient;
     }
+
+    /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
+    public HonuaOgcFeaturesClient(HttpClient httpClient, IOptions<HonuaOgcFeaturesClientOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        HonuaOgcFeaturesClientOptions.ValidateSizeLimits(options.Value);
+        _http = httpClient;
+        MaxResponseBytes = options.Value.MaxResponseBytes;
+    }
+
+    /// <summary>Largest answer to a read, such as a page of features, that the client keeps in memory, in bytes.</summary>
+    public long MaxResponseBytes { get; }
 
     /// <summary>Gets the provider identifier for this OGC API Features client.</summary>
     public string ProviderName => "ogc-features";

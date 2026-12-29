@@ -6,9 +6,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.ConsoleShare.Exceptions;
-using Honua.Sdk.ConsoleShare.Models;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.ConsoleShare.Models;
 
 namespace Honua.Sdk.ConsoleShare.Internal;
 
@@ -28,43 +27,24 @@ internal sealed class ConsoleShareHttpTransport(HttpClient http, string defaultE
         CancellationToken cancellationToken)
         where T : class
     {
-        request.Message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using HttpResponseMessage response = await http.SendAsync(request.Message, cancellationToken).ConfigureAwait(false);
-        string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw CreateApiException(response, body);
-        }
-
-        return DeserializeRequired(body, request);
+        string body = await SendForBodyAsync(request.Message, cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.AnswerTo(request.Message)
+            .Read(body, request.TypeInfo, $"{request.Operation} {request.PayloadLabel}");
     }
 
-    public async Task SendForNoContentAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    public async Task<T> SendForEnvelopeAsync<T>(
+        ConsoleShareJsonRequest<ApiResponseEnvelope<T>> request,
+        CancellationToken cancellationToken)
+        where T : class
     {
-        using HttpResponseMessage response = await http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            throw CreateApiException(response, body);
-        }
+        string body = await SendForBodyAsync(request.Message, cancellationToken).ConfigureAwait(false);
+        HonuaResponseReader json = HonuaResponseReader.Default.AnswerTo(request.Message);
+        string answer = $"{request.Operation} {request.PayloadLabel}";
+        return json.Read(body, request.TypeInfo, answer).Data ?? throw json.Invalid($"The {answer} has no data.", body);
     }
 
-    public HonuaConsoleShareApiException CreateApiException(HttpResponseMessage response, string body)
-    {
-        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
-        ConsoleShareProblem? problem = TryParseProblem(body);
-        if (problem is not null)
-        {
-            string message = problem.Detail ?? problem.Title ?? defaultErrorMessage;
-            return new HonuaConsoleShareApiException(response.StatusCode, message, body, problem.Title, problem.Detail)
-                .WithFailureReceipt(receipt);
-        }
-
-        return new HonuaConsoleShareApiException(response.StatusCode, defaultErrorMessage, body)
-            .WithFailureReceipt(receipt);
-    }
+    public Task SendForNoContentAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+        => SendForBodyAsync(message, cancellationToken);
 
     public static StringContent JsonContent<T>(T value, JsonTypeInfo<T> typeInfo)
     {
@@ -72,39 +52,19 @@ internal sealed class ConsoleShareHttpTransport(HttpClient http, string defaultE
         return new StringContent(json, Encoding.UTF8, "application/json");
     }
 
-    private static T DeserializeRequired<T>(string body, ConsoleShareJsonRequest<T> request)
-        where T : class
+    private async Task<string> SendForBodyAsync(HttpRequestMessage message, CancellationToken cancellationToken)
     {
-        T? value;
-        try
+        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+        using HttpResponseMessage response = await http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
+        string body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+
+        HttpProblemResponse.EnsureSuccess(response, body, defaultErrorMessage);
+        if (HttpProblemResponse.ReportsFailure(body))
         {
-            value = JsonSerializer.Deserialize(body, request.TypeInfo);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaConsoleShareContractException(
-                $"Failed to deserialize the {request.Operation} {request.PayloadLabel}.",
-                request.Operation,
-                body,
-                ex);
+            throw HttpProblemResponse.CreateException(response, body, defaultErrorMessage);
         }
 
-        return value
-            ?? throw new HonuaConsoleShareContractException(
-                $"Server returned an empty {request.Operation} {request.PayloadLabel}.",
-                request.Operation,
-                body);
-    }
-
-    private static ConsoleShareProblem? TryParseProblem(string body)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(body, ConsoleShareJsonContext.Default.ConsoleShareProblem);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return body;
     }
 }

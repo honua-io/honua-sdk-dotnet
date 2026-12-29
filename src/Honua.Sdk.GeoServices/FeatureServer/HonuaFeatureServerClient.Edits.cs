@@ -2,13 +2,14 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.GeoServices.FeatureServer.Conversion;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
 
 public sealed partial class HonuaFeatureServerClient
 {
-    /// <summary>Applies add, update, and delete edits to the specified FeatureServer layer.</summary>
+    /// <summary>Applies add, update, and delete edits to the specified FeatureServer layer, and sends them again after a transient failure only when the request has an idempotency key.</summary>
     public async Task<FeatureServerEditResponse> ApplyEditsAsync(
         string serviceId,
         int layerId,
@@ -21,7 +22,14 @@ public sealed partial class HonuaFeatureServerClient
 
         var parameters = BuildEditParams(request);
         var basePath = $"{ServicePath(serviceId)}/{layerId}/applyEdits";
-        var body = await PostFormAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
+        using var message = CreateFormPost(basePath, parameters);
+        if (request.IdempotencyKey is { } key)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key, nameof(request));
+            message.Headers.Add(GeoServicesRetryPolicy.IdempotencyKeyHeader, key);
+        }
+
+        var body = await SendForStringAsync(message, cancellationToken).ConfigureAwait(false);
         return DeserializeEditResponse(body);
     }
 
@@ -32,6 +40,8 @@ public sealed partial class HonuaFeatureServerClient
             ("f", "json"),
             ("rollbackOnFailure", request.RollbackOnFailure ? "true" : "false"),
         };
+
+        AddVersion(parameters, request.GdbVersion);
 
         if (request.ForceWrite)
         {
@@ -64,9 +74,15 @@ public sealed partial class HonuaFeatureServerClient
     private static string SerializeFeatures(IReadOnlyList<FeatureServerFeature> features)
     {
         return JsonSerializer.Serialize(
-            features.ToArray(),
+            features.Select(WithGeoServicesGeometry).ToArray(),
             FeatureServerJsonContext.Default.FeatureServerFeatureArray);
     }
+
+    private static FeatureServerFeature WithGeoServicesGeometry(FeatureServerFeature feature) => new()
+    {
+        Attributes = feature.Attributes,
+        Geometry = RequestConverters.ProjectGeometryForFeatureServer(feature.Geometry),
+    };
 
     private static void EnsureHasEdits(FeatureServerEditRequest request)
     {

@@ -26,11 +26,12 @@ public sealed class OfflineTransportPipelineTests
         });
 
         using var provider = services.BuildServiceProvider();
-        var queryClient = provider.GetRequiredService<IHonuaFeatureQueryClient>();
-        var editClient = provider.GetRequiredService<IHonuaFeatureEditClient>();
         var store = new InMemoryOfflineStore();
         var journal = new InMemoryChangeJournal([CreatePendingAddOperation()]);
-        var engine = new OfflineSyncEngine(queryClient, editClient, store, journal, store, stateStore: store);
+        var engine = new OfflineSyncEngine(
+            provider.GetServices<IHonuaFeatureQueryClient>(),
+            provider.GetServices<IHonuaFeatureEditClient>(),
+            new OfflineSyncStores(store, journal, store) { StateStore = store });
 
         var result = await engine.SyncAsync(CreateManifest());
 
@@ -39,13 +40,13 @@ public sealed class OfflineTransportPipelineTests
         Assert.Equal(0, result.Push.FatalFailures);
         var pushFailure = Assert.Single(result.Push.Failures);
         Assert.True(pushFailure.Retryable);
-        Assert.Contains(nameof(HonuaTransportException), pushFailure.Reason, StringComparison.Ordinal);
+        Assert.Contains("https://maps.example.test", pushFailure.Reason, StringComparison.Ordinal);
         Assert.Single(journal.RetryCheckpoints);
 
         var pullFailure = Assert.Single(result.Pull.Failures);
         Assert.Equal("parks", pullFailure.SourceId);
         Assert.True(pullFailure.Retryable);
-        Assert.Contains(nameof(HonuaTransportException), pullFailure.Reason, StringComparison.Ordinal);
+        Assert.Contains("https://maps.example.test", pullFailure.Reason, StringComparison.Ordinal);
     }
 
     private static OfflinePackageManifest CreateManifest()
@@ -91,13 +92,17 @@ public sealed class OfflineTransportPipelineTests
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
-            => throw new HttpRequestException("Simulated socket reset");
+            => throw new HttpRequestException(HttpRequestError.ConnectionError, "Simulated refused connection");
     }
 
     private sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncCheckpointStore, IOfflineSyncStateStore
     {
         public Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
+
+        public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+            string packageId, string sourceId, string refreshId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFeatureKey>>([]);
 
         public Task DeleteFeaturesAsync(
             string packageId,
@@ -140,6 +145,11 @@ public sealed class OfflineTransportPipelineTests
             => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
                 pending.Where(entry => entry.PackageId == packageId).Take(maxCount).ToArray());
 
+        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
+            string packageId,
+            CancellationToken cancellationToken = default)
+            => GetPendingAsync(packageId, int.MaxValue, cancellationToken);
+
         public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
@@ -152,7 +162,20 @@ public sealed class OfflineTransportPipelineTests
             return Task.CompletedTask;
         }
 
+        public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(
+            string packageId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFailedEdit>>([]);
+
+        public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
         public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)

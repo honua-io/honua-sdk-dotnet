@@ -21,19 +21,33 @@ internal sealed class CatalogFeatureServerServiceInfo
 
     [JsonPropertyName("layers")]
     public IReadOnlyList<CatalogFeatureServerLayerSummary>? Layers { get; set; }
+
+    [JsonPropertyName("tables")]
+    public IReadOnlyList<CatalogFeatureServerLayerSummary>? Tables { get; set; }
+
+    [JsonIgnore]
+    public IEnumerable<CatalogFeatureServerLayerSummary> LayersAndTables => (Layers ?? []).Concat(Tables ?? []);
+
+    [JsonIgnore]
+    public bool NamesEveryGeometryType => (Layers ?? []).All(layer => layer.GeometryType is not null);
 }
 
 internal sealed class CatalogFeatureServerLayerSummary
 {
+    [JsonRequired]
     [JsonPropertyName("id")]
     public int Id { get; set; }
 
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("geometryType")]
+    public string? GeometryType { get; set; }
 }
 
 internal sealed class CatalogFeatureServerLayerInfo
 {
+    [JsonRequired]
     [JsonPropertyName("id")]
     public int Id { get; set; }
 

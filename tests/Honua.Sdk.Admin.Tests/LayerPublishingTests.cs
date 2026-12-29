@@ -50,7 +50,9 @@ public sealed class LayerPublishingTests
         });
         await client.PublishLayerAsync(ConnectionId, new PublishLayerRequest
         {
-            Schema = "public", Table = "test_table", LayerName = "test_layer",
+            Schema = "public",
+            Table = "test_table",
+            LayerName = "test_layer",
             StorageMode = editable ? "managed" : null,
             Capabilities = editable ? ["Query", "Create", "Update", "Delete"] : null
         });

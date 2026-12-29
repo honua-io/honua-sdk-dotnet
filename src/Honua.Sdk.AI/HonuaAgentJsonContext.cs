@@ -15,6 +15,10 @@ internal sealed class QueryFeaturesPayload
 
     public bool ExceededTransferLimit { get; init; }
 
+    public long? TotalCount { get; init; }
+
+    public long? NextOffset { get; init; }
+
     public required IReadOnlyList<FeatureItemPayload> Features { get; init; }
 }
 
@@ -23,6 +27,19 @@ internal sealed class FeatureItemPayload
     public IReadOnlyDictionary<string, JsonElement>? Attributes { get; init; }
 
     public JsonElement? Geometry { get; init; }
+}
+
+internal sealed class OmittedResponsePayload
+{
+    public bool? IsError { get; init; }
+
+    public bool ResponseOmitted { get; init; }
+
+    public required string Message { get; init; }
+
+    public string? JobId { get; init; }
+
+    public string? Status { get; init; }
 }
 
 internal sealed class LayerInfoPayload
@@ -37,7 +54,9 @@ internal sealed class LayerInfoPayload
 
     public string? ObjectIdField { get; init; }
 
-    public int MaxRecordCount { get; init; }
+    public int? MaxRecordCount { get; init; }
+
+    public string? SpatialReference { get; init; }
 
     public string? Capabilities { get; init; }
 
@@ -132,6 +151,10 @@ internal sealed class PortalSearchEntryPayload
 
     public string? Snippet { get; init; }
 
+    public string? ServiceName { get; init; }
+
+    public int? LayerId { get; init; }
+
     public IReadOnlyList<string> Tags { get; init; } = [];
 }
 
@@ -215,6 +238,7 @@ internal sealed class AdminRecentErrorPayload
 [JsonSerializable(typeof(AnthropicToolWireModel))]
 [JsonSerializable(typeof(QueryFeaturesPayload))]
 [JsonSerializable(typeof(LayerInfoPayload))]
+[JsonSerializable(typeof(OmittedResponsePayload))]
 [JsonSerializable(typeof(SceneListPayload))]
 [JsonSerializable(typeof(SceneResolutionPayload))]
 [JsonSerializable(typeof(PortalSearchPayload))]

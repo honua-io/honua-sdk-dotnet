@@ -61,6 +61,8 @@ public sealed class HonuaFeatureStreamException : HonuaException
                 or "invalid-subscription-id" or "invalid-subscription-mode" or "unsupported-filter-language" => HonuaFailureKind.Validation,
             "subscription-not-found" => HonuaFailureKind.NotFound,
             "subscription-limit-reached" => HonuaFailureKind.Throttled,
+            "connect-timeout" => HonuaFailureKind.Timeout,
+            "connect-failed" => HonuaFailureKind.Transport,
             "unauthorized" => HonuaFailureKind.Authentication,
             _ => HonuaFailureKind.Unavailable,
         };
@@ -70,7 +72,7 @@ public sealed class HonuaFeatureStreamException : HonuaException
             Kind = kind,
             ProtocolCode = resolvedCode,
             Code = resolvedCode,
-            Retryable = kind == HonuaFailureKind.Unavailable,
+            Retryable = kind is HonuaFailureKind.Unavailable or HonuaFailureKind.Timeout or HonuaFailureKind.Transport,
         };
     }
 }

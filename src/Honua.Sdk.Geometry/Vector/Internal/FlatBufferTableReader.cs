@@ -136,8 +136,7 @@ internal readonly ref struct FlatBufferTableReader
             return [];
         }
 
-        var byteLength = checked(count * 4);
-        if (checked(dataPos + byteLength) > _buffer.Length)
+        if (count > _buffer.Length / 4 || dataPos > _buffer.Length - (count * 4))
         {
             throw new InvalidDataException("FlatBuffers uint32 vector extends past message bounds.");
         }
@@ -158,8 +157,7 @@ internal readonly ref struct FlatBufferTableReader
             return [];
         }
 
-        var byteLength = checked(count * 8);
-        if (checked(dataPos + byteLength) > _buffer.Length)
+        if (count > _buffer.Length / 8 || dataPos > _buffer.Length - (count * 8))
         {
             throw new InvalidDataException("FlatBuffers double vector extends past message bounds.");
         }
@@ -182,7 +180,7 @@ internal readonly ref struct FlatBufferTableReader
         }
 
         var offset = BinaryPrimitives.ReadUInt32LittleEndian(_buffer[pos..]);
-        var target = checked(pos + (int)offset);
+        var target = ResolveForwardOffset(pos, offset);
         nested = new FlatBufferTableReader(_buffer, target);
         return true;
     }
@@ -199,7 +197,7 @@ internal readonly ref struct FlatBufferTableReader
         }
 
         var relative = BinaryPrimitives.ReadUInt32LittleEndian(_buffer[elementOffsetPos..]);
-        var target = checked(elementOffsetPos + (int)relative);
+        var target = ResolveForwardOffset(elementOffsetPos, relative);
         return new FlatBufferTableReader(_buffer, target);
     }
 
@@ -213,8 +211,8 @@ internal readonly ref struct FlatBufferTableReader
         }
 
         var relative = BinaryPrimitives.ReadUInt32LittleEndian(_buffer[pos..]);
-        var vectorPos = checked(pos + (int)relative);
-        if (vectorPos < 0 || vectorPos + 4 > _buffer.Length)
+        var vectorPos = ResolveForwardOffset(pos, relative);
+        if (vectorPos + 4 > _buffer.Length)
         {
             throw new InvalidDataException("FlatBuffers vector header is out of bounds.");
         }
@@ -228,5 +226,15 @@ internal readonly ref struct FlatBufferTableReader
         dataPos = vectorPos + 4;
         count = (int)length;
         return true;
+    }
+
+    private int ResolveForwardOffset(int pos, uint relative)
+    {
+        if (relative > (uint)(_buffer.Length - pos))
+        {
+            throw new InvalidDataException("FlatBuffers offset is out of bounds.");
+        }
+
+        return pos + (int)relative;
     }
 }

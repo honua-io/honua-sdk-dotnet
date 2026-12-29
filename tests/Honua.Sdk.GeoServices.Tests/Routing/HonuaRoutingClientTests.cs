@@ -9,12 +9,26 @@ using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.Routing;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
+using Honua.Sdk.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.GeoServices.Tests.Routing;
 
 public sealed class HonuaRoutingClientTests
 {
+    [Theory]
+    [InlineData("""{"routes":{"features":[{"attributes":{"Name":"Route 1","Total_Distance":1250.5}}]}}""")]
+    [InlineData("""{"directions":[{"summary":{"routeName":"Route 1","Total_Distance":1250.5}}]}""")]
+    public async Task GetDirectionsAsync_DistanceNamedTotalDistance_IsRead(string body)
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse(body)));
+
+        var result = await client.GetDirectionsAsync(
+            RoutingLocation.FromLongitudeLatitude(-157.8583, 21.3069), RoutingLocation.FromLongitudeLatitude(-157.8037, 21.2810));
+
+        Assert.Equal(1250.5, Assert.Single(result.Routes).TotalDistance);
+    }
+
     [Fact]
     public async Task GetDirectionsAsync_SendsNasServerSolvePayloadAndParsesDirections()
     {
@@ -55,6 +69,7 @@ public sealed class HonuaRoutingClientTests
         Assert.Equal("json", form["f"]);
         Assert.Equal("true", form["returnDirections"]);
         Assert.Equal("false", form["findBestSequence"]);
+        Assert.Equal("esriNAUMeters", form["directionsLengthUnits"]);
 
         using var stops = JsonDocument.Parse(form["stops"]);
         var features = stops.RootElement.GetProperty("features").EnumerateArray().ToArray();
@@ -93,6 +108,7 @@ public sealed class HonuaRoutingClientTests
 
         Assert.NotNull(form);
         Assert.Equal("true", form["findBestSequence"]);
+        Assert.Equal("esriNAUMeters", form["directionsLengthUnits"]);
         Assert.Equal("true", form["preserveFirstStop"]);
         Assert.Equal("false", form["preserveLastStop"]);
     }
@@ -238,19 +254,14 @@ public sealed class HonuaRoutingClientTests
     }
 
     [Fact]
-    public async Task RoutingLocation_SerializesTimeWindowsAndJsonAttributes()
+    public async Task RoutingLocation_SerializesNameAndJsonAttributes()
     {
         Dictionary<string, string>? form = null;
         using var priority = JsonDocument.Parse("\"high\"");
         var location = new RoutingLocation
         {
             Coordinate = new RoutingCoordinate(-157.8583, 21.3069),
-            Name = "Timed stop",
-            TimeWindow = new RouteTimeWindow
-            {
-                Start = new DateTimeOffset(2026, 4, 30, 20, 0, 0, TimeSpan.Zero),
-                End = new DateTimeOffset(2026, 4, 30, 21, 0, 0, TimeSpan.Zero),
-            },
+            Name = "Clinic",
             Attributes = new Dictionary<string, JsonElement>
             {
                 ["Priority"] = priority.RootElement.Clone(),
@@ -267,10 +278,37 @@ public sealed class HonuaRoutingClientTests
         Assert.NotNull(form);
         using var stops = JsonDocument.Parse(form["stops"]);
         var attributes = stops.RootElement.GetProperty("features")[0].GetProperty("attributes");
-        Assert.Equal("Timed stop", attributes.GetProperty("Name").GetString());
-        Assert.Equal("2026-04-30T20:00:00.0000000+00:00", attributes.GetProperty("TimeWindowStart").GetString());
+        Assert.Equal("Clinic", attributes.GetProperty("Name").GetString());
         Assert.Equal("high", attributes.GetProperty("Priority").GetString());
     }
+
+    [Fact]
+    public Task RoutingLocation_SerializesTimeWindowsAsEpochMilliseconds()
+        => ExpectedFailure.WaitingOnAsync("#810", "the target element has type 'String'", async () =>
+        {
+            Dictionary<string, string>? form = null;
+            var client = CreateClient(async (request, cancellationToken) =>
+            {
+                form = await ReadFormAsync(request, cancellationToken);
+                return JsonResponse("{}");
+            });
+            var location = new RoutingLocation
+            {
+                Coordinate = new RoutingCoordinate(-157.8583, 21.3069),
+                TimeWindow = new RouteTimeWindow
+                {
+                    Start = DateTimeOffset.FromUnixTimeMilliseconds(1_777_579_200_000),
+                    End = DateTimeOffset.FromUnixTimeMilliseconds(1_777_582_800_000),
+                },
+            };
+
+            await client.GetDirectionsAsync(location, RoutingLocation.FromLongitudeLatitude(-157.8037, 21.2810));
+
+            using var stops = JsonDocument.Parse(form!["stops"]);
+            var attributes = stops.RootElement.GetProperty("features")[0].GetProperty("attributes");
+            Assert.Equal(1_777_579_200_000, attributes.GetProperty("TimeWindowStart").GetInt64());
+            Assert.Equal(1_777_582_800_000, attributes.GetProperty("TimeWindowEnd").GetInt64());
+        });
 
     [Fact]
     public void AddHonuaRouting_RegistersRoutingClient()

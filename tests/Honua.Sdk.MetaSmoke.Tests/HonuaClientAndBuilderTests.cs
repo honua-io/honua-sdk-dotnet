@@ -3,11 +3,13 @@
 
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Honua.Sdk;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Routing;
 using Honua.Sdk.Abstractions.Scenes;
 using Honua.Sdk.Admin.Geocoding;
+using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Cog;
 using Honua.Sdk.Cog.PmTiles;
 using Honua.Sdk.Cog.Zarr;
@@ -38,6 +40,47 @@ public sealed class HonuaClientAndBuilderTests
 {
     private static readonly Uri BaseUri = new("https://honua.example.com");
     private static readonly Uri GrpcUri = new("https://grpc.honua.example.com");
+
+    [Fact]
+    public void Layer_UsesTheServiceAddressFromPublication()
+    {
+        using var client = HonuaClient.Create(BaseUri, options => options.UseGeoServices = true);
+        var path = Path.Join(AppContext.BaseDirectory, "Fixtures", "sdk-contract", "behavior.v1.json");
+        using var fixture = JsonDocument.Parse(File.ReadAllText(path));
+        var identity = fixture.RootElement.GetProperty("identity");
+        var layers = identity.GetProperty("services").EnumerateArray()
+            .Select(name => new PublishedLayerSummary
+            {
+                ServiceName = name.GetString()!,
+                StorageLayerId = identity.GetProperty("storageId").GetInt32(),
+                ServiceLayerIndex = identity.GetProperty("serviceLayerIndex").GetInt32()
+            });
+
+        Assert.All(layers, layer =>
+        {
+            var source = client.Layer(layer);
+            Assert.Equal(layer.ServiceName, source.Descriptor.Locator.ServiceId);
+            Assert.Equal(layer.ServiceLayerIndex, source.Descriptor.Locator.LayerId);
+            Assert.NotEqual(layer.StorageLayerId, source.Descriptor.Locator.LayerId);
+            var rest = client.Sources.Layer(layer, FeatureProtocolIds.GeoServicesFeatureService);
+            Assert.Equal(FeatureProtocolIds.GeoServicesFeatureService, rest.Descriptor.Protocol);
+            Assert.Equal(source.Descriptor.Id, rest.Descriptor.Id);
+        });
+    }
+
+    [Theory]
+    [InlineData("parks", null)]
+    [InlineData("parks", -1)]
+    [InlineData("", 0)]
+    public void Layer_RequiresAResolvedServiceAddress(string serviceName, int? index)
+    {
+        using var client = HonuaClient.Create(BaseUri);
+        var layer = new PublishedLayerSummary { ServiceName = serviceName, StorageLayerId = 37, ServiceLayerIndex = index };
+
+        var error = Assert.Throws<ArgumentException>(() => client.Layer(layer));
+
+        Assert.Contains("ServiceLayerIndex", error.Message);
+    }
 
     [Fact]
     public async Task HonuaClient_Create_ExposesNativeClientsAndDisposesCleanly()
@@ -80,7 +123,6 @@ public sealed class HonuaClientAndBuilderTests
         Assert.NotNull(client.OgcRecords);
         Assert.NotNull(client.Scenes);
         Assert.NotNull(client.Spec);
-        Assert.NotNull(client.Studio);
         Assert.NotNull(client.ConsoleShare);
         var layer = client.Layer("parcels", 0);
         Assert.Equal(FeatureProtocolIds.Grpc, layer.Descriptor.Protocol);
@@ -444,7 +486,7 @@ public sealed class HonuaClientAndBuilderTests
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
                         Content = new StringContent(
-                            """{"schemaVersion":"honua.capability_manifest.v1","serverVersion":"2026.1.0","capabilities":[]}""",
+                            """{"success":true,"data":{"metadataApiVersions":["honua.io/v1alpha1"],"resourceKinds":["Layer"]}}""",
                             Encoding.UTF8,
                             "application/json"),
                     };
@@ -452,7 +494,7 @@ public sealed class HonuaClientAndBuilderTests
             });
 
         Assert.Equal(new Uri("https://honua.example.com/gis/"), client.BaseAddress);
-        Assert.Contains("/gis/api/v1/capabilities/manifest", requestedPaths);
+        Assert.Contains("/gis/api/v1/admin/capabilities", requestedPaths);
     }
 
     [Fact]
@@ -464,7 +506,6 @@ public sealed class HonuaClientAndBuilderTests
             o =>
             {
                 o.EnableRetry = false;
-                o.UseStudio = false;
                 o.UseAdmin = false;
                 o.PrimaryHttpMessageHandlerFactory = () => new PathDispatchHandler(req =>
                 {
@@ -500,6 +541,17 @@ public sealed class HonuaClientAndBuilderTests
 
         await Assert.ThrowsAsync<ObjectDisposedException>(() =>
             stream.ConnectAsync(new FeatureStreamConnectRequest()));
+    }
+
+    [Fact]
+    public void DiHonuaClient_Geofencing_CachesInstance()
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaClient(BaseUri);
+
+        using var provider = services.BuildServiceProvider();
+        var client = provider.GetRequiredService<IHonuaClient>();
+        Assert.Same(client.Geofencing, client.Geofencing);
     }
 
     private sealed class PathDispatchHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler

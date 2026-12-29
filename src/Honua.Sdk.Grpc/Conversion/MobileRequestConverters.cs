@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Buffers;
-using System.Collections;
 using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
@@ -22,10 +21,13 @@ namespace Honua.Sdk.Grpc.Conversion;
 /// </remarks>
 public static class MobileRequestConverters
 {
+    private static readonly string[] ObjectIdNames = ["OBJECTID", "FID"];
+
     /// <summary>Converts an abstractions feature query request to its gRPC counterpart.</summary>
     public static GrpcModels.QueryFeaturesRequest ToGrpcQueryRequest(QueryFeaturesRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        RefuseVersion(request.GdbVersion);
         return new GrpcModels.QueryFeaturesRequest
         {
             ServiceId = request.ServiceId,
@@ -48,16 +50,25 @@ public static class MobileRequestConverters
     public static GrpcModels.ApplyEditsRequest ToGrpcApplyEditsRequest(ApplyEditsRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        RefuseVersion(request.GdbVersion);
         return new GrpcModels.ApplyEditsRequest
         {
             ServiceId = request.ServiceId,
             LayerId = request.LayerId,
-            Adds = ToGrpcFeatures(request.Adds, request.AddsJson),
-            Updates = ToGrpcFeatures(request.Updates, request.UpdatesJson),
+            Adds = EditsOf(request.Adds, request.AddsJson)?.Select(WithIdFromAttributes).Select(HonuaGrpcClient.ToGrpcAddFeature).ToArray(),
+            Updates = EditsOf(request.Updates, request.UpdatesJson)?.Select(WithIdFromAttributes).Select(HonuaGrpcClient.ToGrpcUpdateFeature).ToArray(),
             Deletes = ToGrpcDeleteObjectIds(request.Deletes, request.DeletesCsv),
             RollbackOnFailure = request.RollbackOnFailure,
             ForceWrite = request.ForceWrite,
         };
+    }
+
+    private static void RefuseVersion(string? version)
+    {
+        if (!string.IsNullOrWhiteSpace(version))
+        {
+            throw new NotSupportedException("The gRPC feature service has no branch versions. Send the request with the FeatureServer client.");
+        }
     }
 
     /// <summary>Serializes a gRPC feature query response to a legacy <see cref="JsonDocument"/> payload.</summary>
@@ -112,13 +123,11 @@ public static class MobileRequestConverters
         return SerializePayload(payload);
     }
 
-    private static GrpcModels.Feature[]? ToGrpcFeatures(
-        IReadOnlyList<FeatureEditFeature>? features,
-        string? json)
+    private static IReadOnlyList<FeatureEditFeature>? EditsOf(IReadOnlyList<FeatureEditFeature>? features, string? json)
     {
         if (features is { Count: > 0 })
         {
-            return features.Select(ToGrpcFeature).ToArray();
+            return features;
         }
 
         if (string.IsNullOrWhiteSpace(json))
@@ -126,16 +135,48 @@ public static class MobileRequestConverters
             return null;
         }
 
-        using var document = JsonDocument.Parse(json);
-        if (document.RootElement.ValueKind == JsonValueKind.Array)
+        var root = JsonElement.Parse(json);
+        return root.ValueKind switch
         {
-            return document.RootElement.EnumerateArray().Select(ToGrpcFeature).ToArray();
+            JsonValueKind.Null => null,
+            JsonValueKind.Array => root.EnumerateArray().Select(ReadFeature).ToArray(),
+            _ => [ReadFeature(root)],
+        };
+    }
+
+    private static FeatureEditFeature ReadFeature(JsonElement feature)
+    {
+        if (feature.ValueKind != JsonValueKind.Object)
+        {
+            throw new ArgumentException("A feature edit must be a JSON object.");
         }
 
-        return document.RootElement.ValueKind == JsonValueKind.Object
-            ? [ToGrpcFeature(document.RootElement)]
-            : [];
+        return new FeatureEditFeature
+        {
+            Id = ReadId(feature, "id") ?? ReadId(feature, "objectId"),
+            Attributes = feature.TryGetProperty("attributes", out var attributes) && attributes.ValueKind == JsonValueKind.Object
+                ? attributes.EnumerateObject().ToDictionary(static property => property.Name, static property => property.Value)
+                : new Dictionary<string, JsonElement>(),
+            Geometry = feature.TryGetProperty("geometry", out var geometry) ? geometry : null,
+        };
     }
+
+    private static string? ReadId(JsonElement feature, string propertyName)
+        => feature.TryGetProperty(propertyName, out var id) ? TextOf(id) : null;
+
+    private static string? TextOf(JsonElement value)
+        => value.ValueKind is JsonValueKind.Null || value.ToString() is not { Length: > 0 } text ? null : text;
+
+    private static FeatureEditFeature WithIdFromAttributes(FeatureEditFeature feature)
+        => feature.ObjectId is null && string.IsNullOrWhiteSpace(feature.Id)
+            ? feature with
+            {
+                Id = ObjectIdNames
+                    .SelectMany(name => feature.Attributes.Where(attribute => name.Equals(attribute.Key, StringComparison.OrdinalIgnoreCase)))
+                    .Select(attribute => TextOf(attribute.Value))
+                    .FirstOrDefault(id => id is not null),
+            }
+            : feature;
 
     private static IReadOnlyList<long>? ToGrpcDeleteObjectIds(IReadOnlyList<long>? deletes, string? deletesCsv)
     {
@@ -144,151 +185,15 @@ public static class MobileRequestConverters
             return deletes;
         }
 
-        if (string.IsNullOrWhiteSpace(deletesCsv))
-        {
-            return null;
-        }
-
-        var objectIds = new List<long>();
-        foreach (var token in deletesCsv.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (long.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var objectId))
-            {
-                objectIds.Add(objectId);
-            }
-        }
-
-        return objectIds;
+        return string.IsNullOrWhiteSpace(deletesCsv)
+            ? null
+            : deletesCsv.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(ReadObjectId).ToList();
     }
 
-    private static GrpcModels.Feature ToGrpcFeature(FeatureEditFeature feature)
-    {
-        var attributes = feature.Attributes.ToDictionary(
-            kvp => kvp.Key,
-            kvp => (object?)ToObject(kvp.Value));
-
-        return new GrpcModels.Feature
-        {
-            Id = feature.ObjectId ??
-                (TryReadObjectId(feature.Attributes, out var objectId) ? objectId : 0L),
-            Attributes = attributes,
-            Geometry = feature.Geometry is { ValueKind: JsonValueKind.Object } geometry
-                ? ToObjectDictionary(geometry)
-                : null,
-        };
-    }
-
-    private static GrpcModels.Feature ToGrpcFeature(JsonElement feature)
-    {
-        var attributes = feature.TryGetProperty("attributes", out var attributesNode) &&
-            attributesNode.ValueKind == JsonValueKind.Object
-                ? ToObjectDictionary(attributesNode)
-                : new Dictionary<string, object?>();
-
-        return new GrpcModels.Feature
-        {
-            Id = TryReadObjectId(feature, attributes, out var objectId) ? objectId : 0,
-            Attributes = attributes,
-            Geometry = feature.TryGetProperty("geometry", out var geometryNode) &&
-                geometryNode.ValueKind == JsonValueKind.Object
-                    ? ToObjectDictionary(geometryNode)
-                    : null,
-        };
-    }
-
-    private static bool TryReadObjectId(
-        JsonElement feature,
-        Dictionary<string, object?> attributes,
-        out long objectId)
-    {
-        if (TryReadObjectId(feature, "id", out objectId) ||
-            TryReadObjectId(feature, "objectId", out objectId))
-        {
-            return true;
-        }
-
-        foreach (var key in new[] { "OBJECTID", "objectid", "ObjectID", "FID" })
-        {
-            if (attributes.TryGetValue(key, out var value) && TryConvertToInt64(value, out objectId))
-            {
-                return true;
-            }
-        }
-
-        objectId = 0;
-        return false;
-    }
-
-    private static bool TryReadObjectId(IReadOnlyDictionary<string, JsonElement> attributes, out long objectId)
-    {
-        foreach (var key in new[] { "OBJECTID", "objectid", "ObjectID", "FID" })
-        {
-            if (attributes.TryGetValue(key, out var value) && value.TryGetInt64(out objectId))
-            {
-                return true;
-            }
-        }
-
-        objectId = 0;
-        return false;
-    }
-
-    private static bool TryReadObjectId(JsonElement feature, string propertyName, out long objectId)
-    {
-        if (feature.TryGetProperty(propertyName, out var node))
-        {
-            if (node.TryGetInt64(out objectId))
-            {
-                return true;
-            }
-
-            if (node.ValueKind == JsonValueKind.String &&
-                long.TryParse(node.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out objectId))
-            {
-                return true;
-            }
-        }
-
-        objectId = 0;
-        return false;
-    }
-
-    private static Dictionary<string, object?> ToObjectDictionary(JsonElement value)
-        => value.EnumerateObject().ToDictionary(property => property.Name, property => ToObject(property.Value));
-
-    private static object? ToObject(JsonElement value)
-        => value.ValueKind switch
-        {
-            JsonValueKind.Null or JsonValueKind.Undefined => null,
-            JsonValueKind.String => value.GetString(),
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            JsonValueKind.Number when value.TryGetInt64(out var int64Value) => int64Value,
-            JsonValueKind.Number => value.GetDouble(),
-            JsonValueKind.Array => value.EnumerateArray().Select(ToObject).ToArray(),
-            JsonValueKind.Object => ToObjectDictionary(value),
-            _ => value.GetRawText(),
-        };
-
-    private static bool TryConvertToInt64(object? value, out long objectId)
-    {
-        switch (value)
-        {
-            case long longValue:
-                objectId = longValue;
-                return true;
-            case int intValue:
-                objectId = intValue;
-                return true;
-            case string stringValue when long.TryParse(stringValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out objectId):
-                return true;
-            case JsonElement element when element.TryGetInt64(out objectId):
-                return true;
-            default:
-                objectId = 0;
-                return false;
-        }
-    }
+    private static long ReadObjectId(string text)
+        => long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var objectId)
+            ? objectId
+            : throw new ArgumentException($"'{text}' is not a numeric object ID.");
 
     private static Dictionary<string, object?> ToFeature(GrpcModels.Feature source)
         => new()
@@ -384,52 +289,6 @@ public static class MobileRequestConverters
     }
 
     private static void WriteValue(Utf8JsonWriter writer, object? value)
-    {
-        switch (value)
-        {
-            case null:
-                writer.WriteNullValue();
-                break;
-            case string stringValue:
-                writer.WriteStringValue(stringValue);
-                break;
-            case bool boolValue:
-                writer.WriteBooleanValue(boolValue);
-                break;
-            case int intValue:
-                writer.WriteNumberValue(intValue);
-                break;
-            case long longValue:
-                writer.WriteNumberValue(longValue);
-                break;
-            case float floatValue:
-                writer.WriteNumberValue(floatValue);
-                break;
-            case double doubleValue:
-                writer.WriteNumberValue(doubleValue);
-                break;
-            case decimal decimalValue:
-                writer.WriteNumberValue(decimalValue);
-                break;
-            case JsonElement element:
-                element.WriteTo(writer);
-                break;
-            case IReadOnlyDictionary<string, object?> objectDictionary:
-                WriteObject(writer, objectDictionary);
-                break;
-            case IEnumerable enumerable:
-                writer.WriteStartArray();
-                foreach (var item in enumerable)
-                {
-                    WriteValue(writer, item);
-                }
-
-                writer.WriteEndArray();
-                break;
-            default:
-                writer.WriteStringValue(value.ToString());
-                break;
-        }
-    }
+        => GrpcJsonSerializer.WriteValue(writer, value);
 }
 

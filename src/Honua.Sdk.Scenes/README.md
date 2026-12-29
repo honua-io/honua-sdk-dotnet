@@ -1,5 +1,7 @@
 # Honua.Sdk.Scenes
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 REST client for Honua 3D scene discovery: list scenes, fetch scene metadata,
 and resolve render-ready endpoint URLs (3D Tiles, terrain, I3S, elevation
 profile) for renderers such as CesiumJS or the `<honua-scene>` web component.

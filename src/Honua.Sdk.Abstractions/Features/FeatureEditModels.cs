@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Honua.Sdk.Abstractions.Features;
 
@@ -15,9 +16,6 @@ public sealed record FeatureEditCapabilities
 
     /// <summary>Whether the provider supports updating features.</summary>
     public bool SupportsUpdates { get; init; }
-
-    /// <summary>Whether the provider supports partial feature patch operations.</summary>
-    public bool SupportsPatches { get; init; }
 
     /// <summary>Whether the provider supports deleting features.</summary>
     public bool SupportsDeletes { get; init; }
@@ -47,9 +45,7 @@ public sealed record FeatureEditCapabilities
     public string? UnsupportedReason { get; init; }
 }
 
-/// <summary>
-/// Provider-neutral edit request for add, update, patch, and delete operations.
-/// </summary>
+/// <summary>Provider-neutral edit request for add, update, and delete operations.</summary>
 public sealed record FeatureEditRequest
 {
     /// <summary>Provider-specific source identifiers.</summary>
@@ -58,11 +54,8 @@ public sealed record FeatureEditRequest
     /// <summary>Features to add.</summary>
     public IReadOnlyList<FeatureEditFeature> Adds { get; init; } = [];
 
-    /// <summary>Features to update. Providers that use object IDs require each update to include an ID.</summary>
+    /// <summary>Features to update, each with an ID. An update changes only the attributes it lists, and the geometry only when it has one.</summary>
     public IReadOnlyList<FeatureEditFeature> Updates { get; init; } = [];
-
-    /// <summary>Features to patch with provider-native partial update payloads.</summary>
-    public IReadOnlyList<FeatureEditPatch> Patches { get; init; } = [];
 
     /// <summary>String feature identifiers to delete.</summary>
     public IReadOnlyList<string> DeleteIds { get; init; } = [];
@@ -81,6 +74,22 @@ public sealed record FeatureEditRequest
 
     /// <summary>Whether the provider should validate the edit batch without committing it.</summary>
     public bool ValidateOnly { get; init; }
+
+    internal void ThrowIfSession(string operations)
+    {
+        if (Session is not null)
+        {
+            throw new NotSupportedException($"{operations} always go to the default version and do not support an edit session.");
+        }
+    }
+
+    internal void ThrowIfValidateOnly(string operations)
+    {
+        if (ValidateOnly)
+        {
+            throw new NotSupportedException($"{operations} do not support validate-only execution.");
+        }
+    }
 }
 
 /// <summary>
@@ -94,27 +103,68 @@ public sealed record FeatureEditFeature
     /// <summary>Provider object identifier, when available.</summary>
     public long? ObjectId { get; init; }
 
-    /// <summary>Feature attributes/properties as JSON values.</summary>
+    /// <summary>Feature attributes/properties as JSON values. In an update, a JSON null clears the attribute and an attribute left out keeps its value.</summary>
     public IReadOnlyDictionary<string, JsonElement> Attributes { get; init; } =
         new Dictionary<string, JsonElement>();
 
-    /// <summary>Feature geometry as a provider-native JSON object, when supplied.</summary>
+    /// <summary>Feature geometry as a provider-native JSON object. In an update, a missing value keeps the geometry, and a JSON null clears it or raises NotSupportedException.</summary>
     public JsonElement? Geometry { get; init; }
-}
 
-/// <summary>
-/// Provider-neutral partial feature edit payload.
-/// </summary>
-public sealed record FeatureEditPatch
-{
-    /// <summary>Provider feature identifier, when available.</summary>
-    public string? Id { get; init; }
+    /// <summary>Builds an edit feature payload from plain .NET attribute values without manual <see cref="JsonElement"/> wrapping.</summary>
+    public static FeatureEditFeature FromAttributes(
+        IReadOnlyDictionary<string, object?> attributes,
+        JsonElement? geometry = null,
+        string? id = null,
+        long? objectId = null)
+    {
+        ArgumentNullException.ThrowIfNull(attributes);
+        var jsonAttributes = new Dictionary<string, JsonElement>(attributes.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in attributes)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key, nameof(attributes));
+            jsonAttributes[key] = ToJsonElement(value, key);
+        }
 
-    /// <summary>Provider object identifier, when available.</summary>
-    public long? ObjectId { get; init; }
+        return new FeatureEditFeature
+        {
+            Id = id,
+            ObjectId = objectId,
+            Attributes = jsonAttributes,
+            Geometry = geometry,
+        };
+    }
 
-    /// <summary>Provider-native partial edit payload. OGC API Features uses RFC 7396 JSON Merge Patch.</summary>
-    public required JsonElement Patch { get; init; }
+    private static JsonElement ToJsonElement(object? value, string attributeName)
+    {
+        if (value is JsonElement element)
+        {
+            return element.Clone();
+        }
+
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            switch (value)
+            {
+                case null: writer.WriteNullValue(); break;
+                case bool b: writer.WriteBooleanValue(b); break;
+                case int i: writer.WriteNumberValue(i); break;
+                case long l: writer.WriteNumberValue(l); break;
+                case float f when float.IsFinite(f): writer.WriteNumberValue(f); break;
+                case double d when double.IsFinite(d): writer.WriteNumberValue(d); break;
+                case float or double: throw new ArgumentException($"Attribute '{attributeName}' must be a finite number.", nameof(value));
+                case decimal m: writer.WriteNumberValue(m); break;
+                case string s: writer.WriteStringValue(s); break;
+                case DateTimeOffset dto: writer.WriteStringValue(dto); break;
+                case DateOnly date: writer.WriteStringValue(date.ToString("O", System.Globalization.CultureInfo.InvariantCulture)); break;
+                case Guid guid: writer.WriteStringValue(guid); break;
+                default: throw new ArgumentException($"Unsupported plain attribute value type '{value.GetType().Name}' for '{attributeName}'.", nameof(value));
+            }
+        }
+
+        using var doc = JsonDocument.Parse(buffer.GetBuffer().AsMemory(0, (int)buffer.Length));
+        return doc.RootElement.Clone();
+    }
 }
 
 /// <summary>
@@ -131,9 +181,6 @@ public sealed record FeatureEditResponse
     /// <summary>Results for update operations.</summary>
     public IReadOnlyList<FeatureEditResult> UpdateResults { get; init; } = [];
 
-    /// <summary>Results for patch operations.</summary>
-    public IReadOnlyList<FeatureEditResult> PatchResults { get; init; } = [];
-
     /// <summary>Results for delete operations.</summary>
     public IReadOnlyList<FeatureEditResult> DeleteResults { get; init; } = [];
 
@@ -149,7 +196,6 @@ public sealed record FeatureEditResponse
         ValidationResults.All(result => !result.BlocksApply) &&
         AddResults.All(result => result.Succeeded) &&
         UpdateResults.All(result => result.Succeeded) &&
-        PatchResults.All(result => result.Succeeded) &&
         DeleteResults.All(result => result.Succeeded);
 }
 
@@ -167,8 +213,34 @@ public sealed record FeatureEditResult
     /// <summary>Whether the individual edit operation succeeded.</summary>
     public bool Succeeded { get; init; }
 
+    /// <summary>What is known about the edit: applied, rejected, sent without a readable answer, or never sent.</summary>
+    [JsonIgnore]
+    public FeatureEditOutcome Outcome => this switch
+    {
+        { Succeeded: true } => FeatureEditOutcome.Succeeded,
+        { Error.NotSent: true } => FeatureEditOutcome.NotSent,
+        { Error.CommitUnknown: true } => FeatureEditOutcome.Unknown,
+        _ => FeatureEditOutcome.Rejected,
+    };
+
     /// <summary>Error details when the individual edit operation failed.</summary>
     public FeatureEditError? Error { get; init; }
+}
+
+/// <summary>What is known about one edit after the call returns.</summary>
+public enum FeatureEditOutcome
+{
+    /// <summary>The edit was sent, but no answer shows whether the server applied it.</summary>
+    Unknown,
+
+    /// <summary>The server applied the edit.</summary>
+    Succeeded,
+
+    /// <summary>The server refused the edit.</summary>
+    Rejected,
+
+    /// <summary>The edit never reached the server, so it is safe to send again.</summary>
+    NotSent,
 }
 
 /// <summary>
@@ -176,6 +248,15 @@ public sealed record FeatureEditResult
 /// </summary>
 public sealed record FeatureEditError
 {
+    /// <summary>Whether the provider could not confirm if the edit committed.</summary>
+    public bool CommitUnknown { get; init; }
+
+    /// <summary>Whether no answer about the edit arrived, for example because the reply was lost; the offline engine then counts no attempt.</summary>
+    public bool Unanswered { get; init; }
+
+    /// <summary>Whether the edit never reached the server, so it is safe to send again.</summary>
+    public bool NotSent { get; init; }
+
     /// <summary>Provider-specific error code, when available.</summary>
     public int? Code { get; init; }
 

@@ -75,9 +75,7 @@ public sealed record ForwardGeocodeOptions
     /// </summary>
     public int? MaxResults { get; init; }
 
-    /// <summary>
-    /// Restrict results to specific country codes (ISO 3166-1 alpha-3).
-    /// </summary>
+    /// <summary>Restricts results to countries, by two-letter ISO 3166-1 code such as US.</summary>
     public IReadOnlyList<string>? CountryCodes { get; init; }
 
     /// <summary>
@@ -132,9 +130,7 @@ public sealed record SuggestOptions
     /// </summary>
     public int? MaxResults { get; init; }
 
-    /// <summary>
-    /// Restrict suggestions to specific country codes (ISO 3166-1 alpha-3).
-    /// </summary>
+    /// <summary>Restricts suggestions to countries, by two-letter ISO 3166-1 code such as US.</summary>
     public IReadOnlyList<string>? CountryCodes { get; init; }
 
     /// <summary>
@@ -163,9 +159,7 @@ public sealed record BatchGeocodeOptions
     /// </summary>
     public int? SpatialReferenceWkid { get; init; }
 
-    /// <summary>
-    /// Restrict results to specific country codes (ISO 3166-1 alpha-3).
-    /// </summary>
+    /// <summary>Restricts results to countries, by two-letter ISO 3166-1 code such as US.</summary>
     public IReadOnlyList<string>? CountryCodes { get; init; }
 
     /// <summary>

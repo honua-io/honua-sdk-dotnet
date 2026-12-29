@@ -34,7 +34,7 @@ public sealed class AdminExceptionTests
     [Fact]
     public void ApiException_Status_PopulatesProperties()
     {
-        var ex = new HonuaAdminApiException(HttpStatusCode.NotFound, "missing", "raw");
+        var ex = new HonuaAdminApiException("missing", new HonuaHttpFailure { StatusCode = HttpStatusCode.NotFound, ResponseBody = "raw" });
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
         Assert.Equal("raw", ex.ResponseBody);
         Assert.Equal("missing", ex.Message);
@@ -43,10 +43,7 @@ public sealed class AdminExceptionTests
     [Fact]
     public void ApiException_AdminEnvelope_UsesMessageInProblemDetails()
     {
-        var ex = new HonuaAdminApiException(
-            HttpStatusCode.NotFound,
-            "Service 'x' not found",
-            "{\"success\":false,\"message\":\"Service 'x' not found\"}");
+        var ex = new HonuaAdminApiException("Service 'x' not found", new HonuaHttpFailure { StatusCode = HttpStatusCode.NotFound, ResponseBody = "{\"success\":false,\"message\":\"Service 'x' not found\"}" });
 
         Assert.Equal("Service 'x' not found", ex.ProblemDetails!.Detail);
         Assert.Equal((int)HttpStatusCode.NotFound, ex.ProblemDetails.Status);
@@ -56,7 +53,7 @@ public sealed class AdminExceptionTests
     public void ApiException_Status_WithInner_PreservesInner()
     {
         var inner = new HttpRequestException();
-        var ex = new HonuaAdminApiException(HttpStatusCode.BadGateway, "upstream", "raw", inner);
+        var ex = new HonuaAdminApiException("upstream", new HonuaHttpFailure { StatusCode = HttpStatusCode.BadGateway, ResponseBody = "raw", InnerException = inner });
         Assert.Same(inner, ex.InnerException);
         Assert.Equal(HttpStatusCode.BadGateway, ex.StatusCode);
     }
@@ -106,7 +103,8 @@ public sealed class AdminExceptionTests
     public void TargetExistsException_Constructors_PopulateConflictMetadata()
     {
         var defaultEx = new DatasetImportTargetExistsException();
-        Assert.Equal(HttpStatusCode.Conflict, defaultEx.StatusCode);
+        Assert.Null(defaultEx.StatusCode);
+        Assert.Equal(HonuaFailureKind.Conflict, defaultEx.FailureKind);
         Assert.Equal(DatasetImportTargetExistsException.TargetExistsErrorCode, defaultEx.FailureReceipt!.Code);
 
         var msgEx = new DatasetImportTargetExistsException("exists");
@@ -117,7 +115,12 @@ public sealed class AdminExceptionTests
         var innerEx = new DatasetImportTargetExistsException("wrap", inner);
         Assert.Same(inner, innerEx.InnerException);
 
-        var tableEx = new DatasetImportTargetExistsException("Table exists", "parcels", """{"code":"import.target_exists"}""");
+        var tableEx = new DatasetImportTargetExistsException(
+            "Table exists",
+            new HonuaHttpFailure { StatusCode = HttpStatusCode.Conflict, ResponseBody = """{"code":"import.target_exists"}""" })
+        {
+            TableName = "parcels",
+        };
         Assert.Equal("parcels", tableEx.TableName);
         Assert.Equal("import.target_exists", tableEx.FailureReceipt!.Code);
     }

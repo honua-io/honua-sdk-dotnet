@@ -35,7 +35,7 @@ public sealed class AdminMigrationClientInterfaceTests
 
         IHonuaAdminClient client = proxy;
         var scanResult = await client.ScanMigrationSourceAsync(
-            new MigrationInventoryScanRequest { SourceKind = "geoservices" },
+            new MigrationInventoryScanRequest { SourceKind = "geoservices", SourceUrl = "https://source.example.test" },
             exportJson: true);
         var batchResult = await client.StartMigrationBatchAsync(new MigrationBatchStartRequest
         {

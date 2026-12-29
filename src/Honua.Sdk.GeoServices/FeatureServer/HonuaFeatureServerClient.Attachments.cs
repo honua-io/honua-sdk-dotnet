@@ -3,9 +3,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Net;
-using System.Net.Http.Headers;
-using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
@@ -24,8 +21,7 @@ public sealed partial class HonuaFeatureServerClient
         var (serviceId, layerId) = GetAttachmentSource(request.Source);
         var path = $"{ServicePath(serviceId)}/{layerId}/{request.ObjectId}/attachments?f=json";
         var body = await GetStringAsync(path, cancellationToken).ConfigureAwait(false);
-        var response = JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerAttachmentQueryResponse)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize attachment response.", body);
+        var response = GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerAttachmentQueryResponse, "attachment response");
 
         return response.AttachmentInfos
             .Select(info => ToFeatureAttachmentInfo(info, request.Source, request.ObjectId))
@@ -49,8 +45,7 @@ public sealed partial class HonuaFeatureServerClient
         var basePath = $"{ServicePath(serviceId)}/{layerId}/queryAttachments";
         var ids = string.Join(',', objectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
         var body = await ExecuteQueryAsync(basePath, AttachmentQueryParameters(ids, "false"), cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerAttachmentGroupsResponse)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize queryAttachments response.", body);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerAttachmentGroupsResponse, "queryAttachments response");
     }
 
     /// <summary>Queries one feature's attachment metadata and URLs, accepting grouped and flat layer query responses.</summary>
@@ -63,15 +58,9 @@ public sealed partial class HonuaFeatureServerClient
         var basePath = $"{ServicePath(serviceId)}/{layerId}/queryAttachments";
         var parameters = AttachmentQueryParameters(request.ObjectId.ToString(CultureInfo.InvariantCulture), "true");
         var body = await ExecuteQueryAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
-        try
-        {
-            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
-            return AttachmentQueryReader.Read(document.RootElement, request);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaFeatureServerException(HttpStatusCode.BadGateway, "Invalid JSON in queryAttachments response.", body, ex);
-        }
+        using var document = GeoServicesHttp.Json.ReadDocument(
+            string.IsNullOrWhiteSpace(body) ? "{}" : body, "queryAttachments response");
+        return AttachmentQueryReader.Read(document.RootElement, request);
     }
 
     private static List<(string Key, string? Value)> AttachmentQueryParameters(string objectIds, string returnUrl) =>
@@ -89,12 +78,20 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(request);
         var (serviceId, layerId) = GetAttachmentSource(request.Source);
         var path = $"{ServicePath(serviceId)}/{layerId}/{request.ObjectId}/attachments/{request.AttachmentId}";
-        var response = await _http.GetAsync(
-            CreateRequestUri(path), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        await EnsureAttachmentSuccessOrDisposeAsync(response, cancellationToken).ConfigureAwait(false);
-
-        var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        return BuildAttachmentContent(request, response, stream);
+        var response = await _http.GetOrFailAsync(CreateRequestUri(path), cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await GeoServicesBinaryResponse
+                .EnsureStoredFileAsync(response, new GeoServicesErrorPolicy { MaxErrorBytes = MaxResponseBytes }, cancellationToken)
+                .ConfigureAwait(false);
+            var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            return BuildAttachmentContent(request, response, stream);
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Uploads and attaches a new file to a feature in a FeatureServer layer.</summary>
@@ -116,7 +113,7 @@ public sealed partial class HonuaFeatureServerClient
         var response = await PostAttachmentAsync(spec, cancellationToken).ConfigureAwait(false);
 
         return ToFeatureAttachmentResult(response.AddAttachmentResult)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "FeatureServer did not return addAttachmentResult.");
+            ?? throw GeoServicesHttp.WriteJson.Invalid("FeatureServer did not return addAttachmentResult.");
     }
 
     /// <summary>Replaces an existing attachment on a feature in a FeatureServer layer.</summary>
@@ -139,7 +136,7 @@ public sealed partial class HonuaFeatureServerClient
         var response = await PostAttachmentAsync(spec, cancellationToken).ConfigureAwait(false);
 
         return ToFeatureAttachmentResult(response.UpdateAttachmentResult)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "FeatureServer did not return updateAttachmentResult.");
+            ?? throw GeoServicesHttp.WriteJson.Invalid("FeatureServer did not return updateAttachmentResult.");
     }
 
     /// <summary>Deletes an attachment from a feature in a FeatureServer layer.</summary>
@@ -157,30 +154,11 @@ public sealed partial class HonuaFeatureServerClient
                 ("attachmentIds", request.AttachmentId.ToString(CultureInfo.InvariantCulture))
             ],
             cancellationToken).ConfigureAwait(false);
-        var response = JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerAttachmentEditResponse)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize delete attachment response.", body);
+        var response = GeoServicesHttp.WriteJson.Read(body, FeatureServerJsonContext.Default.FeatureServerAttachmentEditResponse, "delete attachment response");
 
         var result = response.DeleteAttachmentResults is { Count: > 0 } results ? results[0] : null;
         return ToFeatureAttachmentResult(result)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "FeatureServer did not return deleteAttachmentResults.");
-    }
-
-    private async Task EnsureAttachmentSuccessOrDisposeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        if (response.IsSuccessStatusCode)
-        {
-            return;
-        }
-
-        try
-        {
-            var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
-            GeoServicesHttp.EnsureSuccess(response, body);
-        }
-        finally
-        {
-            response.Dispose();
-        }
+            ?? throw GeoServicesHttp.WriteJson.Invalid("FeatureServer did not return deleteAttachmentResults.");
     }
 
     [SuppressMessage(
@@ -192,8 +170,6 @@ public sealed partial class HonuaFeatureServerClient
         HttpResponseMessage response,
         Stream stream)
     {
-        var disposition = response.Content.Headers.ContentDisposition;
-        var fileName = disposition?.FileNameStar ?? disposition?.FileName;
         return new FeatureAttachmentContent
         {
             Info = new FeatureAttachmentInfo
@@ -201,7 +177,7 @@ public sealed partial class HonuaFeatureServerClient
                 Source = request.Source,
                 ParentObjectId = request.ObjectId,
                 AttachmentId = request.AttachmentId,
-                Name = TrimHeaderFileName(fileName),
+                Name = DownloadFileName.Read(response),
                 ContentType = response.Content.Headers.ContentType?.MediaType,
                 Size = response.Content.Headers.ContentLength,
             },
@@ -220,20 +196,19 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(spec.Content);
         ArgumentException.ThrowIfNullOrWhiteSpace(spec.Name);
         ArgumentException.ThrowIfNullOrWhiteSpace(spec.ContentType);
+        var contentType = MultipartFileType.Parse(spec.ContentType, nameof(spec.ContentType));
 
         using var form = BuildAttachmentMultipartForm(spec);
         using var uploadStream = new NonDisposingStream(spec.Content);
         using var attachment = new StreamContent(uploadStream);
-        attachment.Headers.ContentType = MediaTypeHeaderValue.Parse(spec.ContentType);
+        attachment.Headers.ContentType = contentType;
         form.Add(attachment, "attachment", spec.Name);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(spec.Path)) { Content = form };
-        using var response = await _http.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerAttachmentEditResponse)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize attachment edit response.", body);
+        return GeoServicesHttp.WriteJson.Read(body, FeatureServerJsonContext.Default.FeatureServerAttachmentEditResponse, "attachment edit response");
     }
 
     [SuppressMessage(
@@ -304,9 +279,6 @@ public sealed partial class HonuaFeatureServerClient
                 Error = result.Error is not null ? ToFeatureEditError(result.Error) : null,
             };
     }
-
-    private static string? TrimHeaderFileName(string? fileName)
-        => string.IsNullOrWhiteSpace(fileName) ? null : fileName.Trim('"');
 
     private readonly record struct AttachmentUploadSpec
     {

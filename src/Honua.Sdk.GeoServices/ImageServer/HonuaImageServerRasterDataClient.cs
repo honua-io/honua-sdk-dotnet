@@ -4,8 +4,11 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.FeatureServer;
+using Honua.Sdk.Geometry;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.GeoServices.ImageServer;
@@ -45,6 +48,16 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         SupportsWindowReads = true,
         NativeSurface = "GeoServices/ImageServer",
     };
+
+    private static readonly HashSet<SpatialDataStatisticType> ReturnedStatistics =
+    [
+        SpatialDataStatisticType.Unspecified,
+        SpatialDataStatisticType.Count,
+        SpatialDataStatisticType.Min,
+        SpatialDataStatisticType.Max,
+        SpatialDataStatisticType.Mean,
+        SpatialDataStatisticType.StandardDeviation,
+    ];
 
     private readonly HonuaImageServerClient _imageServer;
 
@@ -95,24 +108,16 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
     {
         ArgumentNullException.ThrowIfNull(request);
         var serviceId = RequireServiceId(request.Source);
+        RejectUnsupportedStatisticsOptions(request);
 
+        var bandIds = request.BandIndexes?.Select(ToBandId).ToArray();
         var form = new List<(string Key, string? Value)>
         {
             ("f", "json"),
             ("mosaicRule", SelectorToString(request.Selector)),
         };
 
-        if (request.Extent is { } extent)
-        {
-            form.Add(("geometryType", "esriGeometryEnvelope"));
-            form.Add(("geometry", BuildEnvelopeGeometry(extent)));
-        }
-
-        if (request.CellSize is { } cellSize)
-        {
-            var size = Num(cellSize);
-            form.Add(("pixelSize", $"{size},{size}"));
-        }
+        AddStatisticsArea(form, request);
 
         AddAdditional(form, request.AdditionalParameters);
 
@@ -120,14 +125,13 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
             .ComputeStatisticsHistogramsAsync(serviceId, form, cancellationToken)
             .ConfigureAwait(false);
         var root = document.RootElement;
-        var bands = ParseBandStatistics(root, request.BandIndexes);
+        var bands = ParseBandStatistics(root, bandIds);
 
         return new RasterCoverageStatisticsResponse
         {
             Source = request.Source,
             Bands = bands,
             Extent = request.Extent,
-            CellSize = request.CellSize,
             RawResponse = root.Clone(),
         };
     }
@@ -151,8 +155,8 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         {
             ServiceId = serviceId,
             BoundingBox = ToImageServerExtent(request.Extent),
-            BoundingBoxSpatialReference = ParseWkid(request.Extent.Crs),
-            ImageSpatialReference = ParseWkid(request.OutputSpatialReference),
+            BoundingBoxSpatialReference = CrsRequestText.ToWkid(request.Extent.Crs),
+            ImageSpatialReference = CrsRequestText.ToWkid(request.OutputSpatialReference),
             Width = request.Width,
             Height = request.Height,
             Format = MapFormat(request.Format),
@@ -182,7 +186,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         {
             additional = new Dictionary<string, string?>(StringComparer.Ordinal)
             {
-                ["bandIds"] = string.Join(',', bands.Select(static b => b.ToString(CultureInfo.InvariantCulture))),
+                ["bandIds"] = string.Join(',', bands.Select(static band => ToBandId(band).ToString(CultureInfo.InvariantCulture))),
             };
         }
 
@@ -198,8 +202,75 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         return additional;
     }
 
+    private static void RejectUnsupportedStatisticsOptions(RasterCoverageStatisticsRequest request)
+    {
+        var otherStatistic = request.StatisticTypes?.Where(type => !ReturnedStatistics.Contains(type)).Cast<SpatialDataStatisticType?>().FirstOrDefault();
+        var option = request switch
+        {
+            { Filter: { } filter } when !string.IsNullOrWhiteSpace(filter) => nameof(request.Filter),
+            { Percentiles.Count: > 0 } => nameof(request.Percentiles),
+            { CellSize: not null } => nameof(request.CellSize),
+            { ResamplingMethod: not RasterResamplingMethod.ProviderDefault } => nameof(request.ResamplingMethod),
+            _ => otherStatistic is { } type ? $"{nameof(request.StatisticTypes)} '{type}'" : null,
+        };
+        if (option is not null)
+        {
+            throw new NotSupportedException($"Image service statistics do not support {option}: the operation has no parameter for it.");
+        }
+    }
+
+    private static void AddStatisticsArea(List<(string Key, string? Value)> form, RasterCoverageStatisticsRequest request)
+    {
+        if (request is { Extent: not null, AreaOfInterest: not null })
+        {
+            throw new NotSupportedException(
+                $"Image service statistics take one area: set {nameof(request.Extent)} or {nameof(request.AreaOfInterest)}, not both.");
+        }
+
+        if (request.AreaOfInterest is { } area)
+        {
+            form.Add(("geometryType", ToStatisticsAreaType(area)));
+            form.Add(("geometry", BuildStatisticsArea(area)));
+        }
+        else if (request.Extent is { } extent)
+        {
+            form.Add(("geometryType", "esriGeometryEnvelope"));
+            form.Add(("geometry", BuildEnvelopeGeometry(extent)));
+        }
+    }
+
+    private static string ToStatisticsAreaType(FeatureSpatialFilter area)
+    {
+        if (area.Relationship is not (FeatureSpatialRelationship.Unspecified or FeatureSpatialRelationship.Intersects))
+        {
+            throw new NotSupportedException($"Image service statistics do not support the spatial relationship '{area.Relationship}'.");
+        }
+
+        var type = HonuaFeatureServerClient.ToFeatureServerGeometryType(area);
+        return type is "esriGeometryPolygon" or "esriGeometryEnvelope"
+            ? type
+            : throw new NotSupportedException($"Image service statistics take a polygon or an envelope as the area of interest, not '{type}'.");
+    }
+
+    // The CRS that the geometry states itself applies before the one beside it.
+    private static string BuildStatisticsArea(FeatureSpatialFilter area)
+    {
+        if (CrsRequestText.ToWkid(area.Crs) is not { } wkid || StatesSpatialReference(area.Geometry))
+        {
+            return area.Geometry.GetRawText();
+        }
+
+        var geometry = JsonObject.Create(area.Geometry)!;
+        geometry["spatialReference"] = new JsonObject { ["wkid"] = wkid };
+        return geometry.ToJsonString();
+    }
+
+    private static bool StatesSpatialReference(JsonElement geometry)
+        => geometry.TryGetProperty("spatialReference", out var reference) && reference.ValueKind == JsonValueKind.Object &&
+           reference.EnumerateObject().Any(static member => member.Value.ValueKind != JsonValueKind.Null);
+
     private static List<RasterBandStatistics> ParseBandStatistics(
-        JsonElement root, IReadOnlyList<int>? bandIndexes)
+        JsonElement root, int[]? bandIds)
     {
         if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("statistics", out var statistics) ||
@@ -208,28 +279,92 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
             return [];
         }
 
+        var histograms = ReadHistograms(root);
         var bands = new List<RasterBandStatistics>();
-        var index = 0;
         foreach (var band in statistics.EnumerateArray())
         {
-            var bandIndex = bandIndexes is { Count: > 0 } && index < bandIndexes.Count
-                ? bandIndexes[index]
-                : index;
-
             bands.Add(new RasterBandStatistics
             {
-                BandIndex = bandIndex,
+                BandIndex = bands.Count + 1,
                 Minimum = ReadDouble(band, "min"),
                 Maximum = ReadDouble(band, "max"),
                 Mean = ReadDouble(band, "mean"),
                 StandardDeviation = ReadDouble(band, "standardDeviation"),
                 Count = ReadLong(band, "count"),
+                Histogram = histograms.ElementAtOrDefault(bands.Count),
             });
-            index++;
         }
 
-        return bands;
+        return bandIds is { Length: > 0 } && bands.Count > 0 ? SelectBands(bands, bandIds) : bands;
     }
+
+    private static List<RasterHistogram?> ReadHistograms(JsonElement root)
+        => root.TryGetProperty("histograms", out var histograms) && histograms.ValueKind == JsonValueKind.Array
+            ? [.. histograms.EnumerateArray().Select(ReadHistogram)]
+            : [];
+
+    private static RasterHistogram? ReadHistogram(JsonElement histogram)
+    {
+        if (ReadDouble(histogram, "min") is not { } minimum ||
+            ReadDouble(histogram, "max") is not { } maximum ||
+            !histogram.TryGetProperty("counts", out var counts) || counts.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var parsedCounts = new List<long>();
+        foreach (var count in counts.EnumerateArray())
+        {
+            if (!TryReadHistogramCount(count, out var value))
+            {
+                return null;
+            }
+
+            parsedCounts.Add(value);
+        }
+
+        return new RasterHistogram
+        {
+            Minimum = minimum,
+            Maximum = maximum,
+            Counts = parsedCounts,
+        };
+    }
+
+    private static bool TryReadHistogramCount(JsonElement count, out long value)
+    {
+        value = 0;
+        if (count.ValueKind != JsonValueKind.Number)
+        {
+            return false;
+        }
+
+        if (count.TryGetInt64(out value))
+        {
+            return true;
+        }
+
+        var number = count.GetDouble();
+        if (!double.IsFinite(number) || number < long.MinValue || number >= (double)long.MaxValue)
+        {
+            return false;
+        }
+
+        value = (long)number;
+        return true;
+    }
+
+    // The operation has no band parameter, so the service returns the statistics of every band.
+    private static List<RasterBandStatistics> SelectBands(List<RasterBandStatistics> bands, int[] bandIds)
+        => [.. bandIds.Select(bandId => bandId < bands.Count
+            ? bands[bandId]
+            : throw new ArgumentOutOfRangeException(nameof(bandIds), bandId + 1, $"The raster has bands 1 to {bands.Count}."))];
+
+    // GeoServices REST counts bandIds from 0.
+    private static int ToBandId(int bandIndex)
+        => bandIndex >= 1
+            ? bandIndex - 1
+            : throw new ArgumentOutOfRangeException(nameof(bandIndex), bandIndex, "Band indexes count from 1.");
 
     private static List<RasterBandMetadata> BuildBands(ImageServerMetadata metadata)
     {
@@ -245,7 +380,7 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         {
             bands.Add(new RasterBandMetadata
             {
-                BandIndex = band,
+                BandIndex = band + 1,
                 PixelType = pixelType,
                 DataType = metadata.PixelType,
                 Minimum = ValueAt(metadata.MinValues, band),
@@ -294,12 +429,12 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
             YMin = extent.MinY,
             XMax = extent.MaxX,
             YMax = extent.MaxY,
-            SpatialReferenceWkid = ParseWkid(extent.Crs),
+            SpatialReferenceWkid = CrsRequestText.ToWkid(extent.Crs),
         };
 
     private static string BuildEnvelopeGeometry(FeatureBoundingBox extent)
     {
-        var wkid = ParseWkid(extent.Crs);
+        var wkid = CrsRequestText.ToWkid(extent.Crs);
         var sr = wkid is { } w
             ? $",\"spatialReference\":{{\"wkid\":{w.ToString(CultureInfo.InvariantCulture)}}}"
             : string.Empty;
@@ -320,7 +455,8 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         RasterResamplingMethod.Bilinear => "RSP_BilinearInterpolation",
         RasterResamplingMethod.Cubic => "RSP_CubicConvolution",
         RasterResamplingMethod.Majority => "RSP_Majority",
-        _ => null,
+        RasterResamplingMethod.ProviderDefault => null,
+        _ => throw new NotSupportedException($"Image service window reads do not support {nameof(RasterWindowReadRequest.ResamplingMethod)} '{method}'."),
     };
 
     private static RasterPixelType ParsePixelType(string? pixelType) => pixelType?.ToUpperInvariant() switch
@@ -337,20 +473,6 @@ public sealed class HonuaImageServerRasterDataClient : IHonuaRasterDataClient
         "C128" => RasterPixelType.ComplexDoublePrecision,
         _ => RasterPixelType.Unknown,
     };
-
-    private static int? ParseWkid(string? crs)
-    {
-        if (string.IsNullOrWhiteSpace(crs))
-        {
-            return null;
-        }
-
-        // Accept a bare wkid ("4326") or an EPSG-prefixed form ("EPSG:4326").
-        var token = crs.Contains(':', StringComparison.Ordinal)
-            ? crs[(crs.AsSpan().LastIndexOf(':') + 1)..]
-            : crs;
-        return int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var wkid) ? wkid : null;
-    }
 
     private static string? SelectorToString(JsonElement? selector)
         => selector is { } element && element.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined

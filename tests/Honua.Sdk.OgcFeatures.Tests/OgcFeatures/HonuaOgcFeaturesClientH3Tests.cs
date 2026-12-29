@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using Honua.Sdk.OgcFeatures;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -104,7 +104,7 @@ public sealed class HonuaOgcFeaturesClientH3Tests
         var client = TestHelpers.CreateOgcFeaturesClient(_ =>
             Task.FromResult(CreateResponse(statusCode, """{"title":"H3 unavailable","status":503}""", "application/problem+json")));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(() => client.QueryH3Async("parcels", 15));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.QueryH3Async("parcels", 15));
         Assert.Equal(statusCode, ex.StatusCode);
         Assert.NotNull(ex.FailureReceipt);
     }

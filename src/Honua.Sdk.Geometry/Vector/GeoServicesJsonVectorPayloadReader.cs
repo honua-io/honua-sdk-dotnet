@@ -3,6 +3,8 @@
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Honua.Sdk.Geometry.Vector.Internal;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
@@ -11,6 +13,8 @@ namespace Honua.Sdk.Geometry.Vector;
 /// <summary>Reads GeoServices JSON feature payloads into typed vector features.</summary>
 public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
 {
+    private static readonly string[] DimensionFlags = ["hasZ", "hasM"];
+
     private static readonly GeometryFactory DefaultGeometryFactory =
         NtsGeometryServices.Instance.CreateGeometryFactory();
 
@@ -40,10 +44,13 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             throw new JsonException("GeoServices JSON vector payload must be a JSON object.");
         }
 
+        ThrowIfError(root);
+
         var spatialReference = root.TryGetProperty("spatialReference", out var srElement)
-            ? ReadSpatialReferenceIdentifier(srElement)
+            ? GeoServicesSpatialReference.Read(srElement)
             : null;
-        var rootFactory = CreateGeometryFactory(spatialReference, options?.GeometryFactory);
+        var fallbackFactory = options?.GeometryFactory ?? DefaultGeometryFactory;
+        var rootFactory = spatialReference?.EpsgOrEsriCode is { } srid ? fallbackFactory.WithSRID(srid) : fallbackFactory;
         var objectIdFieldName = TryGetString(root, "objectIdFieldName");
         var features = ReadFeatures(root, objectIdFieldName, rootFactory).ToList();
 
@@ -56,9 +63,35 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             HasMoreResults = TryGetBoolean(root, "exceededTransferLimit"),
             ObjectIdFieldName = objectIdFieldName,
             ObjectIds = ReadObjectIds(root),
-            Extent = ReadExtent(root, rootFactory),
-            Crs = spatialReference
-        };
+            Extent = ReadExtent(root, spatialReference),
+            Crs = spatialReference?.CrsText
+        }.ApplyQuery(options?.Query);
+    }
+
+    private static void ThrowIfError(JsonElement root)
+    {
+        if (root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object && !root.TryGetProperty("features", out _))
+        {
+            throw new JsonException($"The GeoServices payload is an error, not features: {error.GetRawText()}");
+        }
+    }
+
+    // A feature set may state hasZ and hasM once for all its geometries.
+    private static JsonElement StateDimensions(JsonElement geometry, JsonElement root)
+    {
+        string[] stated = [.. DimensionFlags.Where(name => TryGetBoolean(root, name) && !geometry.TryGetProperty(name, out _))];
+        if (stated.Length == 0)
+        {
+            return geometry;
+        }
+
+        var complete = JsonObject.Create(geometry)!;
+        foreach (var name in stated)
+        {
+            complete[name] = true;
+        }
+
+        return JsonElement.Parse(complete.ToJsonString());
     }
 
     private static IEnumerable<VectorPayloadFeature> ReadFeatures(
@@ -88,7 +121,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
                     ? geometryElement.Clone()
                     : (JsonElement?)null;
             var geometry = geometryJson.HasValue
-                ? ReadGeometry(geometryJson.Value, rootFactory)
+                ? ReadGeometry(StateDimensions(geometryJson.Value, root), rootFactory)
                 : null;
 
             yield return new VectorPayloadFeature
@@ -97,9 +130,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
                 Attributes = attributes,
                 Geometry = geometry,
                 GeometryJson = geometryJson,
-                Crs = geometry?.SRID > 0
-                    ? FormatWkidAuthority(geometry.SRID)
-                    : null
+                Crs = HonuaSpatialReference.LabelFor(geometry?.SRID)
             };
         }
     }
@@ -162,16 +193,15 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         var objectIds = new List<long>();
         foreach (var objectIdElement in objectIdsElement.EnumerateArray())
         {
-            if (objectIdElement.TryGetInt64(out var objectId))
-            {
-                objectIds.Add(objectId);
-            }
+            objectIds.Add(objectIdElement.ValueKind == JsonValueKind.Number && objectIdElement.TryGetInt64(out var objectId)
+                ? objectId
+                : throw new JsonException($"The object id {objectIdElement.GetRawText()} is not an integer."));
         }
 
         return objectIds;
     }
 
-    private static Envelope? ReadExtent(JsonElement root, GeometryFactory rootFactory)
+    private static Envelope? ReadExtent(JsonElement root, HonuaSpatialReference? rootReference)
     {
         if (!root.TryGetProperty("extent", out var extentElement) ||
             extentElement.ValueKind != JsonValueKind.Object ||
@@ -183,80 +213,10 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
             return null;
         }
 
-        var envelope = new Envelope(minX, maxX, minY, maxY);
-        return rootFactory.SRID > 0
-            ? envelope.Copy()
-            : envelope;
-    }
-
-    private static GeometryFactory CreateGeometryFactory(string? spatialReference, GeometryFactory? fallback)
-    {
-        if (TryReadSrid(spatialReference, out var srid))
-        {
-            return (fallback ?? DefaultGeometryFactory).WithSRID(srid);
-        }
-
-        return fallback ?? DefaultGeometryFactory;
-    }
-
-    internal static string? ReadSpatialReferenceIdentifier(JsonElement spatialReference)
-    {
-        if (spatialReference.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        // latestWkid carries the EPSG code when wkid is a non-EPSG identifier.
-        var wkid = ReadPositiveWkid(spatialReference, "latestWkid") ?? ReadPositiveWkid(spatialReference, "wkid");
-        return wkid is int identifier ? FormatWkidAuthority(identifier) : TryGetString(spatialReference, "wkt");
-    }
-
-    private static int? ReadPositiveWkid(JsonElement reference, string name)
-    {
-        if (!reference.TryGetProperty(name, out var value))
-        {
-            return null;
-        }
-
-        return value.ValueKind switch
-        {
-            JsonValueKind.Number when value.TryGetInt32(out var number) && number > 0 => number,
-            JsonValueKind.String when int.TryParse(value.GetString(), NumberStyles.Integer,
-                CultureInfo.InvariantCulture, out var parsed) && parsed > 0 => parsed,
-            _ => null
-        };
-    }
-
-    // ESRI:<code> is the PROJ/GDAL/OGC authority name for these codes; keep it for interop.
-    internal static string FormatWkidAuthority(int wkid)
-    {
-        switch (wkid)
-        {
-            case 102100:
-            case 102113:
-                return "EPSG:3857";
-        }
-
-        return IsNonEpsgWkid(wkid)
-            ? string.Create(CultureInfo.InvariantCulture, $"ESRI:{wkid}")
-            : string.Create(CultureInfo.InvariantCulture, $"EPSG:{wkid}");
-    }
-
-    private static bool IsNonEpsgWkid(int wkid)
-        => wkid is (>= 53000 and <= 54999) or (>= 102000 and <= 103999);
-
-    internal static bool TryReadSrid(string? spatialReference, out int srid)
-    {
-        srid = 0;
-        if (string.IsNullOrWhiteSpace(spatialReference))
-        {
-            return false;
-        }
-
-        var trimmed = spatialReference.Trim();
-        var separator = trimmed.AsSpan().LastIndexOf(':');
-        var code = separator >= 0 ? trimmed[(separator + 1)..] : trimmed;
-        return int.TryParse(code, NumberStyles.Integer, CultureInfo.InvariantCulture, out srid) && srid > 0;
+        var reference = extentElement.TryGetProperty("spatialReference", out var ownReference)
+            ? GeoServicesSpatialReference.Read(ownReference) ?? rootReference
+            : rootReference ?? (root.TryGetProperty("spatialReference", out _) ? null : HonuaSpatialReference.FromWkid(4326));
+        return ExtentCorners.ToEnvelope(new Coordinate(minX, minY), new Coordinate(maxX, maxY), reference);
     }
 
     private static string? JsonElementToString(JsonElement element)
@@ -280,7 +240,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
         => element.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.True;
 
     private static long? TryGetInt64(JsonElement element, string name)
-        => element.TryGetProperty(name, out var property) && property.TryGetInt64(out var value)
+        => element.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.Number && property.TryGetInt64(out var value)
             ? value
             : null;
 
@@ -297,7 +257,7 @@ public sealed class GeoServicesJsonVectorPayloadReader : IVectorPayloadReader
 
     private static bool TryGetDouble(JsonElement element, string name, out double value)
     {
-        if (element.TryGetProperty(name, out var property) && property.TryGetDouble(out value))
+        if (element.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.Number && property.TryGetDouble(out value))
         {
             return true;
         }

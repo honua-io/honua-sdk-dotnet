@@ -35,7 +35,6 @@ using Honua.Sdk.OgcFeatures.Wms;
 using Honua.Sdk.OgcFeatures.Wmts;
 using Honua.Sdk.Processes;
 using Honua.Sdk.Spec;
-using Honua.Sdk.Studio;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk;
@@ -74,7 +73,7 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(baseAddress);
         if (!Uri.TryCreate(baseAddress, UriKind.Absolute, out var uri))
         {
-            throw new HonuaConfigurationException($"Honua base address '{baseAddress}' must be an absolute URI.");
+            throw new HonuaConfigurationException("The Honua base address must be an absolute URI.");
         }
 
         return Create(uri, configure);
@@ -124,7 +123,7 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(address);
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
         {
-            throw new HonuaConfigurationException($"Honua server address '{address}' must be an absolute URI.");
+            throw new HonuaConfigurationException("The Honua server address must be an absolute URI.");
         }
 
         return ConnectAsync(uri, configure, cancellationToken);
@@ -226,16 +225,13 @@ public sealed class HonuaClient : IHonuaClient, IDisposable, IAsyncDisposable
     /// <summary>Gets the Spec workspace validation, plan, and apply client.</summary>
     public IHonuaSpecClient Spec => GetInner().Spec;
 
-    /// <summary>Gets the Console Studio analysis reports client.</summary>
-    public IHonuaStudioReportsClient Studio => GetInner().Studio;
-
     /// <summary>Gets the Console Share access and embed-token client.</summary>
     public IHonuaConsoleShareClient ConsoleShare => GetInner().ConsoleShare;
 
     /// <summary>Gets the ergonomic server-backed geofencing and local monitor synchronization facade.</summary>
     public HonuaGeofenceClient Geofencing => GetInner().Geofencing;
 
-    /// <summary>Opens a feature layer using native gRPC by default or the specified protocol.</summary>
+    /// <summary>Opens a service layer using its zero-based service index as <paramref name="layerId"/>, preferring gRPC by default.</summary>
     public IHonuaSource Layer(string serviceId, int layerId, string? protocol = null)
         => GetInner().Layer(serviceId, layerId, protocol);
 

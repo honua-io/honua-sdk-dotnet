@@ -2,13 +2,17 @@ using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Honua.Sdk.Abstractions.Routing;
 using Honua.Sdk.Abstractions.Scenes;
+using Honua.Sdk.AI.Extensions;
+using Honua.Sdk.AI.Mcp;
 using Honua.Sdk.Admin;
 using Honua.Sdk.Admin.Catalog;
 using Honua.Sdk.Admin.Extensions;
 using Honua.Sdk.Admin.Geocoding;
 using Honua.Sdk.GeoServices.Extensions;
+using Honua.Sdk.GeoServices.VersionManagement;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.GeometryServer;
+using Honua.Sdk.GeoServices.ImageServer;
 using Honua.Sdk.Grpc;
 using Honua.Sdk.Grpc.Extensions;
 using Honua.Sdk.OgcFeatures;
@@ -42,6 +46,8 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
 
     public IHonuaAdminClient AdminClient => Services.GetRequiredService<IHonuaAdminClient>();
 
+    public IHonuaMcpClient McpClient => Services.GetRequiredService<IHonuaMcpClient>();
+
     public IHonuaCatalogClient CatalogClient => Services.GetRequiredService<IHonuaCatalogClient>();
 
     public IHonuaGeocodingClient GeocodingClient => Services.GetRequiredService<IHonuaGeocodingClient>();
@@ -56,7 +62,11 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
 
     public HonuaFeatureServerClient SourceMetadataClient => (HonuaFeatureServerClient)FeatureServerClient;
 
+    public IHonuaVersionManagementClient VersionManagementClient => Services.GetRequiredService<IHonuaVersionManagementClient>();
+
     public HonuaGeometryServerClient GeometryServerClient => Services.GetRequiredService<HonuaGeometryServerClient>();
+
+    public HonuaImageServerRasterDataClient ImageServerRasterDataClient => Services.GetRequiredService<HonuaImageServerRasterDataClient>();
 
     public IHonuaFeatureServerEditClient FeatureServerEditClient => Services.GetRequiredService<IHonuaFeatureServerEditClient>();
 
@@ -133,6 +143,11 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
             options.ApiKey = Options.ApiKey;
             options.BearerToken = Options.BearerToken;
         });
+        services.AddHonuaMcpClient(options =>
+        {
+            options.BaseAddress = baseUri;
+            options.ApiKey = Options.ApiKey;
+        });
         AddGeocoding(services, baseUri);
         services.AddHonuaSpec(options =>
         {
@@ -162,7 +177,19 @@ public sealed class ProtocolIntegrationFixture : IAsyncLifetime, IDisposable
             options.RoutingServiceAreaLayerName = Options.ServiceAreaLayerName ?? "ServiceArea";
             options.RoutingClosestFacilityLayerName = Options.ClosestFacilityLayerName ?? "ClosestFacility";
         });
+        services.AddHonuaVersionManagement(options =>
+        {
+            options.BaseAddress = baseUri;
+            options.ApiKey = Options.ApiKey;
+            options.BearerToken = Options.BearerToken;
+        });
         services.AddHonuaGeometryServer(options =>
+        {
+            options.BaseAddress = baseUri;
+            options.ApiKey = Options.ApiKey;
+            options.BearerToken = Options.BearerToken;
+        });
+        services.AddHonuaImageServer(options =>
         {
             options.BaseAddress = baseUri;
             options.ApiKey = Options.ApiKey;

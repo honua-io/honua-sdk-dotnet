@@ -54,24 +54,35 @@ public sealed partial class HonuaAdminClient
         return (await SendWithETagAsync(message, cancellationToken).ConfigureAwait(false)).ETag;
     }
 
-    private HttpRequestMessage CreateFolderMutationRequest(HttpMethod method, string path, FolderMutationOptions options, HttpContent? content = null)
+    private static HttpRequestMessage CreateFolderMutationRequest(HttpMethod method, string path, FolderMutationOptions options, HttpContent? content = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.IfMatch);
         var message = new HttpRequestMessage(method, FolderUri(path, options.Namespace)) { Content = content };
-        message.Headers.TryAddWithoutValidation("If-Match", options.IfMatch);
-        return message;
+        try
+        {
+            SetHeader(message, "If-Match", options.IfMatch);
+            return message;
+        }
+        catch
+        {
+            message.Dispose();
+            throw;
+        }
     }
 
-    private Uri FolderUri(string path, string? namespaceName)
+    private static Uri FolderUri(string path, string? namespaceName)
         => CreateRequestUri(namespaceName is null ? path : path + "?namespace=" + Uri.EscapeDataString(namespaceName));
 
     private async Task<(T Value, string? ETag)> ReadFolderResponseAsync<T>(
         HttpRequestMessage request, JsonTypeInfo<ApiResponse<T>> typeInfo, CancellationToken cancellationToken) where T : class
     {
         var (body, etag) = await SendWithETagAsync(request, cancellationToken).ConfigureAwait(false);
-        var value = JsonSerializer.Deserialize(body, typeInfo)?.Data
-            ?? throw new HonuaAdminOperationException("Server returned no Folder catalog value.", "FolderCatalog");
+        const string message = "Server returned no Folder catalog value.";
+        const string operation = "FolderCatalog";
+        var value = request.Method == HttpMethod.Get
+            ? AdminHttpHelper.Json.Read(body, typeInfo, "Admin API response")?.Data ?? throw new HonuaAdminOperationException(message, operation)
+            : AdminHttpHelper.WriteJson.ReadOrDefault(body, typeInfo, "Admin API response")?.Data ?? throw HonuaAdminOperationException.ForWrite(message, operation);
         return (value, etag);
     }
 }

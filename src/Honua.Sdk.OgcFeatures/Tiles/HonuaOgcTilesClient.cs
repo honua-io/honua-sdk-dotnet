@@ -1,11 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Tiles.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -21,14 +21,25 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
     private const string PngMediaType = "image/png";
 
     private readonly HttpClient _http;
+    private readonly long _maxTileBytes;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOgcTilesClient"/> class.
     /// </summary>
     public HonuaOgcTilesClient(HttpClient httpClient)
+        : this(httpClient, Options.Create(new HonuaOgcFeaturesClientOptions()))
+    {
+    }
+
+    /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
+    public HonuaOgcTilesClient(HttpClient httpClient, IOptions<HonuaOgcFeaturesClientOptions> options)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
+        ArgumentNullException.ThrowIfNull(options);
+        HonuaOgcFeaturesClientOptions.ValidateSizeLimits(options.Value);
         _http = httpClient;
+        _maxTileBytes = options.Value.MaxTileBytes;
     }
 
     /// <inheritdoc />
@@ -44,8 +55,7 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         request.Headers.Accept.ParseAdd("application/json");
 
         var (body, _) = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcTilesJsonContext.Default.OgcTileSetsList)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize tileset list.", body);
+        return HonuaResponseReader.Default.Read(body, OgcTilesJsonContext.Default.OgcTileSetsList, "tileset list");
     }
 
     /// <inheritdoc />
@@ -71,7 +81,7 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.Accept.ParseAdd(format == OgcTileFormat.Png ? PngMediaType : VectorMediaType);
 
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NoContent)
         {
             return new OgcTile
@@ -82,37 +92,31 @@ public sealed class HonuaOgcTilesClient : IHonuaOgcTilesClient
             };
         }
 
-        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+        if (!response.IsSuccessStatusCode || BinaryMediaType.IsMessage(mediaType))
         {
-            var body = Encoding.UTF8.GetString(bytes);
-            var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
-                body, response.ReasonPhrase ?? "OGC API Tiles request failed", out var problem);
-            throw new HonuaOgcFeaturesException(
-                response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+            throw response.IsSuccessStatusCode
+                ? HonuaResponseReader.Default.Invalid(BinaryMediaType.Explain(mediaType, body), body)
+                : HttpProblemResponse.CreateException(response, body, "OGC API Tiles request failed");
         }
 
         return new OgcTile
         {
             IsEmpty = false,
-            MediaType = response.Content.Headers.ContentType?.MediaType,
-            Content = bytes,
+            MediaType = mediaType,
+            Content = await BoundedHttpContentReader.ReadSuccessBytesAsync(response, _maxTileBytes, cancellationToken).ConfigureAwait(false),
         };
     }
 
     private async Task<(string Body, string? MediaType)> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            var message = Honua.Sdk.Abstractions.HonuaProblemDetailsParser.ResolveMessage(
-                body, response.ReasonPhrase ?? "OGC API Tiles request failed", out var problem);
-            throw new HonuaOgcFeaturesException(
-                response.StatusCode, message, body, problem?.Type, problem?.Title, problem?.Detail)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            throw HttpProblemResponse.CreateException(response, body, "OGC API Tiles request failed");
         }
 
         return (body, response.Content.Headers.ContentType?.MediaType);

@@ -18,6 +18,7 @@ namespace Honua.Sdk.GeoServices.ImageServer;
 /// </summary>
 public sealed class HonuaImageServerClient
 {
+    private static readonly GeoServicesErrorPolicy RasterErrorPolicy = new() { EnsureSuccess = EnsureImageServerSuccess };
     private readonly HttpClient _http;
 
     /// <summary>
@@ -49,7 +50,7 @@ public sealed class HonuaImageServerClient
         var body = await GetImageServerStringAsync($"{ServicePath(resolved)}?f=json", cancellationToken)
             .ConfigureAwait(false);
 
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "ImageServer response");
         var root = document.RootElement;
         return new ImageServerMetadata
         {
@@ -71,10 +72,7 @@ public sealed class HonuaImageServerClient
         };
     }
 
-    /// <summary>
-    /// Exports a raster image (<c>POST .../ImageServer/exportImage</c> with <c>f=image</c>).
-    /// The returned <see cref="ExportImageResult"/> owns the response stream; dispose it when done.
-    /// </summary>
+    /// <summary>Exports a raster image. The result owns the response stream, which arrives as it is read; dispose it when done.</summary>
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
@@ -87,17 +85,15 @@ public sealed class HonuaImageServerClient
         var path = $"{ServicePath(RequireServiceId(request.ServiceId))}/exportImage";
 
         using var content = CreateFormContent(form);
-        var response = await _http.PostAsync(
+        var response = await _http.PostReadAsync(
             GeoServicesHttp.CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
-
-        var contentType = response.Content.Headers.ContentType?.MediaType;
-        if (!response.IsSuccessStatusCode || IsJsonContent(contentType))
-        {
-            await ThrowForNonRasterExportAsync(response, cancellationToken).ConfigureAwait(false);
-        }
 
         try
         {
+            await GeoServicesBinaryResponse
+                .EnsureNotMessageAsync(response, RasterErrorPolicy, cancellationToken)
+                .ConfigureAwait(false);
+            var contentType = response.Content.Headers.ContentType?.MediaType;
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             var length = response.Content.Headers.ContentLength;
             return new ExportImageResult(new ResponseOwningStream(stream, response), contentType, length);
@@ -106,30 +102,6 @@ public sealed class HonuaImageServerClient
         {
             response.Dispose();
             throw;
-        }
-    }
-
-    private static async Task ThrowForNonRasterExportAsync(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken)
-    {
-        using (response)
-        {
-            // Either an HTTP error, or a GeoServices error envelope returned with 200 + JSON.
-            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            EnsureImageServerSuccess(response, body);
-
-            // No error envelope but JSON content: treat as a contract violation for f=image.
-            throw new FeatureServer.Exceptions.HonuaFeatureServerException(
-                response.StatusCode,
-                "ImageServer exportImage returned JSON instead of a raster image stream.",
-                body,
-                null,
-                null,
-                failureReceipt: Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body))
-            {
-                RetryAfter = GeoServicesHttp.TryGetRetryAfter(response),
-            };
         }
     }
 
@@ -145,7 +117,7 @@ public sealed class HonuaImageServerClient
         var path = $"{ServicePath(RequireServiceId(request.ServiceId))}/exportImage";
         var body = await PostImageServerFormAsync(path, form, cancellationToken).ConfigureAwait(false);
 
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "ImageServer response");
         var root = document.RootElement;
         return new ExportImageMetadata
         {
@@ -172,7 +144,7 @@ public sealed class HonuaImageServerClient
         var resolved = RequireServiceId(serviceId);
         var path = $"{ServicePath(resolved)}/computeStatisticsHistograms";
         var body = await PostImageServerFormAsync(path, parameters, cancellationToken).ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        return GeoServicesHttp.Json.ReadDocument(body, "ImageServer response");
     }
 
     /// <summary>
@@ -196,14 +168,14 @@ public sealed class HonuaImageServerClient
         var path = $"{ServicePath(RequireServiceId(request.ServiceId))}/identify";
         var body = await PostImageServerFormAsync(path, form, cancellationToken).ConfigureAwait(false);
 
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "ImageServer response");
         var root = document.RootElement;
         return new IdentifyImageResult
         {
             ObjectId = ReadLong(root, "objectId"),
             Name = ReadString(root, "name"),
-            Value = ReadString(root, "value"),
-            Location = ReadLocation(root),
+            Value = ReadText(root, "value"),
+            Location = ReadText(root, "location"),
             RawResponse = root.Clone(),
         };
     }
@@ -272,7 +244,7 @@ public sealed class HonuaImageServerClient
     }
 
     private static string ServicePath(string serviceId)
-        => $"/rest/services/{Honua.Sdk.Abstractions.HonuaPathSegment.Escape(serviceId, nameof(serviceId))}/ImageServer";
+        => $"/rest/services/{GeoServicesHttp.EscapeServicePath(serviceId)}/ImageServer";
 
     private static string RequireServiceId(string? serviceId)
         => string.IsNullOrWhiteSpace(serviceId)
@@ -281,7 +253,7 @@ public sealed class HonuaImageServerClient
 
     private async Task<string> GetImageServerStringAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(GeoServicesHttp.CreateRequestUri(url), cancellationToken)
+        using var response = await _http.GetOrFailAsync(GeoServicesHttp.CreateRequestUri(url), cancellationToken)
             .ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureImageServerSuccess(response, body);
@@ -294,7 +266,7 @@ public sealed class HonuaImageServerClient
         CancellationToken cancellationToken)
     {
         using var content = CreateFormContent(parameters);
-        using var response = await _http.PostAsync(GeoServicesHttp.CreateRequestUri(path), content, cancellationToken)
+        using var response = await _http.PostReadAsync(GeoServicesHttp.CreateRequestUri(path), content, cancellationToken)
             .ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureImageServerSuccess(response, body);
@@ -319,13 +291,10 @@ public sealed class HonuaImageServerClient
             return response.StatusCode;
         }
 
-        return !string.IsNullOrWhiteSpace(body) && GeoServicesHttp.TryParseErrorEnvelope(body, response) is { } envelope
-            ? envelope.StatusCode
+        return GeoServicesHttp.TryParseErrorEnvelope(body)?.ErrorCode is >= 100 and <= 599 and var code
+            ? (HttpStatusCode)code
             : response.StatusCode;
     }
-
-    private static bool IsJsonContent(string? contentType)
-        => contentType is not null && contentType.Contains("json", StringComparison.OrdinalIgnoreCase);
 
     private static string Num(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
@@ -336,15 +305,14 @@ public sealed class HonuaImageServerClient
             ? value.GetString()
             : null;
 
-    private static string? ReadLocation(JsonElement element)
-    {
-        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("location", out var value))
-        {
-            return null;
-        }
-
-        return value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText();
-    }
+    private static string? ReadText(JsonElement element, string name)
+        => element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out var value) ? null
+            : value.ValueKind switch
+            {
+                JsonValueKind.Null => null,
+                JsonValueKind.String => value.GetString(),
+                _ => value.GetRawText(),
+            };
 
     private static int? ReadInt(JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object &&
@@ -440,15 +408,9 @@ public sealed class HonuaImageServerClient
             return null;
         }
 
-        int? wkid = null;
-        if (extent.TryGetProperty("spatialReference", out var sr) &&
-            sr.ValueKind == JsonValueKind.Object &&
-            (sr.TryGetProperty("latestWkid", out var latest) && latest.TryGetInt32(out var latestWkid) ||
-             sr.TryGetProperty("wkid", out latest) && latest.TryGetInt32(out latestWkid)))
-        {
-            wkid = latestWkid;
-        }
-
+        var wkid = extent.TryGetProperty("spatialReference", out var reference)
+            ? ReadInt(reference, "latestWkid") ?? ReadInt(reference, "wkid")
+            : null;
         return new ImageServerExtent
         {
             XMin = ReadDouble(extent, "xmin") ?? 0,

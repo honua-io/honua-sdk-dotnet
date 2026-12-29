@@ -20,13 +20,11 @@ public interface IHonuaClientOptions
     /// </summary>
     Uri? BaseAddress { get; set; }
 
-    /// <summary>
-    /// Overall request budget per call, including retry attempts.
-    /// Must be in the range (10 ms, 24 h). When retry is enabled, each attempt
-    /// is limited to about 45% of this budget, and that limit covers response
-    /// headers and the response body, including streaming reads.
-    /// </summary>
+    /// <summary>Longest wait for the server to answer, including retries, and then for each next piece of the response (default: 100 seconds, more than 10 milliseconds and less than 24 hours).</summary>
     TimeSpan Timeout { get; set; }
+
+    /// <summary>Longest that a whole call may take, including retries and reading the complete response; at most 49 days; null, the default, sets no limit.</summary>
+    TimeSpan? TotalTimeout { get; set; }
 
     /// <summary>
     /// Enables the default transient-failure retry policy for the underlying
@@ -42,10 +40,6 @@ public interface IHonuaClientOptions
     /// </summary>
     int MaxRetryAttempts { get; set; }
 
-    /// <summary>
-    /// Optional primary HTTP message handler factory for certificate, mTLS,
-    /// proxy, or enterprise transport configuration. Returning a fresh
-    /// handler per call is the caller's responsibility.
-    /// </summary>
+    /// <summary>Optional factory for the primary HTTP handler, for certificates or a proxy. Return a new handler for each call, with <c>AllowAutoRedirect</c> set to <c>false</c>.</summary>
     Func<HttpMessageHandler>? PrimaryHttpMessageHandlerFactory { get; set; }
 }

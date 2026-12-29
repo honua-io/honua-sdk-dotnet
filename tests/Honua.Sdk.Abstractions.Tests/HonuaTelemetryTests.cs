@@ -103,11 +103,11 @@ public sealed class HonuaTelemetryTests
         Assert.Equal("ows-corr-1", owsReceipt.CorrelationId);
 
         HonuaConfigurationException configEx = new("invalid");
-        Assert.Equal(HonuaFailureKind.Validation, configEx.FailureKind);
+        Assert.Equal(HonuaFailureKind.Configuration, configEx.FailureKind);
         Assert.Equal("invalid_configuration", configEx.MachineCode);
 
-        HonuaTransportException transportEx = new("network down", new HttpRequestException("refused"));
-        Assert.Equal(HonuaFailureKind.Unavailable, transportEx.FailureKind);
+        HonuaHttpException transportEx = new("network down", new HttpRequestException("refused"));
+        Assert.Equal(HonuaFailureKind.Transport, transportEx.FailureKind);
         Assert.True(transportEx.Retryable);
         Assert.Equal("transport_failure", transportEx.MachineCode);
     }

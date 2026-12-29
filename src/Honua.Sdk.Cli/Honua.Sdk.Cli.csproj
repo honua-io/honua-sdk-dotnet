@@ -38,6 +38,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Honua.Sdk.Cli.Tests" />
+    <InternalsVisibleTo Include="Honua.Sdk.ProtocolIntegration.Tests" />
   </ItemGroup>
 
 </Project>

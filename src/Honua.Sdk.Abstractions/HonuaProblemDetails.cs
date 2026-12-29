@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Honua.Sdk.Abstractions.Serialization;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Abstractions;
 
@@ -97,6 +98,6 @@ public static class HonuaProblemDetailsParser
     public static string ResolveMessage(string? body, string fallback, out HonuaProblemDetails? problem)
     {
         _ = TryParse(body, out problem);
-        return problem?.Detail ?? problem?.Title ?? fallback;
+        return problem?.Detail ?? ServerExplanation.In(body) ?? fallback;
     }
 }

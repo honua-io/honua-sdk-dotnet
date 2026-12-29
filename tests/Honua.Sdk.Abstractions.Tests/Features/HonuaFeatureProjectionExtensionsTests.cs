@@ -34,6 +34,41 @@ public sealed class HonuaFeatureProjectionExtensionsTests
     }
 
     [Fact]
+    public void Deserialize_FillsANumericId()
+    {
+        var record = new FeatureRecord { Id = "42" };
+
+        Assert.Equal(42, record.Deserialize(ProjectionTestJsonContext.Default.NumberedRecord).Id);
+        Assert.Equal(42, record.Deserialize(ProjectionTestJsonContext.Default.OptionallyNumberedRecord).Id);
+        Assert.Throws<JsonException>(() => new FeatureRecord { Id = "parcel-42" }.Deserialize(ProjectionTestJsonContext.Default.NumberedRecord));
+    }
+
+    [Fact]
+    public void Project_KeepsEveryMemberOfThePage()
+    {
+        var page = new FeatureQueryResult
+        {
+            ProviderName = "features",
+            NumberMatched = 9,
+            NumberReturned = 2,
+            ObjectIds = [4, 7],
+            Extent = new FeatureBoundingBox { MinX = 1, MinY = 2, MaxX = 3, MaxY = 4 },
+            Crs = "EPSG:3857",
+            HasMoreResults = true,
+            ObjectIdFieldName = "id",
+        };
+
+        var projected = page.Project(ProjectionTestJsonContext.Default.ParcelRecord);
+
+        foreach (var member in typeof(FeatureQueryResult).GetProperties().Where(member => member.Name != nameof(page.Features)))
+        {
+            var copy = typeof(FeatureQueryResult<ParcelRecord>).GetProperty(member.Name);
+            Assert.True(copy is not null, $"The projected page has no {member.Name}.");
+            Assert.Equal(member.GetValue(page), copy.GetValue(projected));
+        }
+    }
+
+    [Fact]
     public void Deserialize_RespectsStrictUnmappedMembers_WhenTargetOmitsIdAndGeometry()
     {
         var record = new FeatureRecord
@@ -183,6 +218,10 @@ public sealed class HonuaFeatureProjectionExtensionsTests
         public TClient? Protocol<TClient>(string? protocolId = null) where TClient : class => null;
     }
 
+    internal sealed record NumberedRecord(long Id);
+
+    internal sealed record OptionallyNumberedRecord(int? Id);
+
     internal sealed record ParcelRecord
     {
         public string? Id { get; init; }
@@ -203,6 +242,8 @@ public sealed class HonuaFeatureProjectionExtensionsTests
 
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(HonuaFeatureProjectionExtensionsTests.ParcelRecord))]
+[JsonSerializable(typeof(HonuaFeatureProjectionExtensionsTests.NumberedRecord))]
+[JsonSerializable(typeof(HonuaFeatureProjectionExtensionsTests.OptionallyNumberedRecord))]
 [JsonSerializable(typeof(HonuaFeatureProjectionExtensionsTests.StrictAttributeRecord))]
 internal sealed partial class ProjectionTestJsonContext : JsonSerializerContext
 {

@@ -3,8 +3,6 @@
 
 using System.Runtime.CompilerServices;
 using Grpc.Core;
-using Grpc.Core.Interceptors;
-using Grpc.Net.Client;
 using Honua.Sdk.Grpc.Conversion;
 using Honua.Sdk.Grpc.Models;
 using Proto = Geospatial.V1;
@@ -16,25 +14,23 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
 {
     private const string ProviderName = "grpc-tiles";
 
+    private static readonly GrpcChannelSpec ChannelSpec = new(
+        ProviderName,
+        HonuaSharedGrpcChannel.TileServiceName,
+        HonuaSharedGrpcChannel.RetryableTileMethods);
+
     private readonly HonuaSceneGrpcTileDelivery _delivery;
     private readonly Proto.TileService.TileServiceClient _client;
-    private readonly GrpcChannel? _ownedChannel;
-    private readonly HonuaGrpcClientOptions _options;
-    private readonly Metadata? _metadataOverride;
+    private readonly HonuaGrpcClientRuntime _runtime;
 
     /// <summary>Opens a bound <c>TileService</c> delivery client targeting the resolved endpoint.</summary>
     public HonuaSceneTileGrpcClient(HonuaSceneGrpcTileDelivery delivery, HonuaGrpcClientOptions? options = null)
     {
         SceneGrpcDeliveryValidator.ValidateTileDelivery(delivery);
         _delivery = delivery;
-        _options = CreateDerivedOptions(delivery, options);
-        _ownedChannel = HonuaGrpcChannelFactory.Create(
-            _options,
-            HonuaGrpcClientSupport.BuildServiceConfig(
-                _options,
-                HonuaSharedGrpcChannel.TileServiceName,
-                HonuaSharedGrpcChannel.RetryableTileMethods));
-        _client = new Proto.TileService.TileServiceClient(_ownedChannel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
+        var derived = CreateDerivedOptions(delivery, options);
+        _runtime = HonuaGrpcClientRuntime.FromRawOptions(derived, ChannelSpec);
+        _client = new Proto.TileService.TileServiceClient(_runtime.Invoker);
     }
 
     internal HonuaSceneTileGrpcClient(
@@ -45,7 +41,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         SceneGrpcDeliveryValidator.ValidateTileDelivery(delivery);
         _delivery = delivery;
         _client = client;
-        _options = CreateDerivedOptions(delivery, options);
+        _runtime = HonuaGrpcClientRuntime.ForDerivedStub(ProviderName, CreateDerivedOptions(delivery, options));
     }
 
     internal HonuaSceneTileGrpcClient(
@@ -56,8 +52,10 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         SceneGrpcDeliveryValidator.ValidateTileDelivery(delivery);
         _delivery = delivery;
         _client = client;
-        _options = CreateDerivedOptions(delivery, source: null);
-        _metadataOverride = metadataOverride;
+        _runtime = HonuaGrpcClientRuntime.ForDerivedStub(
+            ProviderName,
+            CreateDerivedOptions(delivery, source: null),
+            metadataOverride);
     }
 
     /// <summary>Stable scene identifier bound from scene resolution.</summary>
@@ -70,40 +68,31 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
     public HonuaGrpcTransport TransportProfile => _delivery.TransportProfile;
 
     /// <summary>Fetches a single 3D tile payload for a node in the bound scene via <c>TileService.GetTile</c>.</summary>
-    public async Task<HonuaSceneTile> GetTileAsync(
+    public Task<HonuaSceneTile> GetTileAsync(
         string nodeId,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(nodeId);
-
-        AsyncUnaryCall<Proto.GetTileResponse>? call = null;
-        try
+        var protoRequest = new Proto.GetTileRequest
         {
-            var metadata = await BuildMetadataAsync("GetTile", cancellationToken).ConfigureAwait(false);
-            call = _client.GetTileAsync(
-                new Proto.GetTileRequest
+            SceneId = _delivery.SceneId,
+            NodeId = nodeId.Trim(),
+        };
+        return _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<Proto.GetTileResponse, HonuaSceneTile>(
+                "GetTile",
+                (metadata, deadline, token) => _client.GetTileAsync(protoRequest, metadata, deadline: deadline, cancellationToken: token),
+                response =>
                 {
-                    SceneId = _delivery.SceneId,
-                    NodeId = nodeId.Trim(),
-                },
-                metadata,
-                deadline: CreateDeadline(),
-                cancellationToken: cancellationToken);
-            var response = await call.ResponseAsync.ConfigureAwait(false);
-            if (response.Tile is null)
-            {
-                throw SceneGrpcDeliveryValidator.InvalidContract(
-                    $"TileService.GetTile returned no tile payload for node '{nodeId}' in scene '{_delivery.SceneId}'.");
-            }
+                    if (response.Tile is null)
+                    {
+                        throw SceneGrpcDeliveryValidator.InvalidContract(
+                            $"TileService.GetTile returned no tile payload for node '{nodeId}' in scene '{_delivery.SceneId}'.");
+                    }
 
-            return SceneGrpcProtoConverter.FromProtoTile(response.Tile);
-        }
-        catch (RpcException ex)
-        {
-            throw HonuaGrpcException.FromRpcException(
-                ex,
-                await HonuaGrpcException.TryGetInitialMetadataAsync(call?.ResponseHeadersAsync).ConfigureAwait(false));
-        }
+                    return SceneGrpcProtoConverter.FromProtoTile(response.Tile);
+                }),
+            cancellationToken);
     }
 
     /// <summary>Streams 3D tile payloads for the bound scene via <c>TileService.StreamTiles</c>.</summary>
@@ -111,47 +100,26 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         HonuaSceneTileStreamRequest? request = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var metadata = await BuildMetadataAsync("StreamTiles", cancellationToken).ConfigureAwait(false);
-        using var call = _client.StreamTiles(
-            SceneGrpcProtoConverter.ToProtoStreamTilesRequest(_delivery.SceneId, request),
-            metadata,
-            deadline: CreateDeadline(),
-            cancellationToken: cancellationToken);
+        var deadline = _runtime.CreateStreamDeadline();
+        var metadata = await _runtime.BuildMetadataAsync("StreamTiles", deadline, cancellationToken).ConfigureAwait(false);
+        var protoRequest = SceneGrpcProtoConverter.ToProtoStreamTilesRequest(_delivery.SceneId, request);
+        var context = _runtime.Call("StreamTiles");
+        using var call = await HonuaGrpcClientSupport.OpenStreamAsync(
+            () => _client.StreamTiles(protoRequest, metadata, deadline, cancellationToken),
+            context,
+            cancellationToken).ConfigureAwait(false);
 
-        while (await MoveNextTileAsync(call, cancellationToken).ConfigureAwait(false))
+        while (await HonuaGrpcStream.ReadNextAsync(call, context, cancellationToken).ConfigureAwait(false) is { } tile)
         {
-            yield return SceneGrpcProtoConverter.FromProtoTile(call.ResponseStream.Current);
+            yield return SceneGrpcProtoConverter.FromProtoTile(tile);
         }
     }
 
     /// <summary>Disposes the underlying gRPC channel opened for this delivery.</summary>
-    public void Dispose() => _ownedChannel?.Dispose();
+    public void Dispose() => _runtime.Dispose();
 
     /// <summary>Asynchronously shuts down and disposes the underlying gRPC channel opened for this delivery.</summary>
-    public async ValueTask DisposeAsync()
-    {
-        if (_ownedChannel is not null)
-        {
-            await _ownedChannel.ShutdownAsync().ConfigureAwait(false);
-            _ownedChannel.Dispose();
-        }
-    }
-
-    private static async Task<bool> MoveNextTileAsync(
-        AsyncServerStreamingCall<Proto.Tile> call,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await call.ResponseStream.MoveNext(cancellationToken).ConfigureAwait(false);
-        }
-        catch (RpcException ex)
-        {
-            throw HonuaGrpcException.FromRpcException(
-                ex,
-                await HonuaGrpcException.TryGetInitialMetadataAsync(call.ResponseHeadersAsync).ConfigureAwait(false));
-        }
-    }
+    public ValueTask DisposeAsync() => _runtime.DisposeAsync();
 
     private static HonuaGrpcClientOptions CreateDerivedOptions(
         HonuaSceneGrpcTileDelivery delivery,
@@ -167,6 +135,7 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
             return derived;
         }
 
+        source.RequireTileOrigin(delivery.TargetUri);
         derived.ApiKey = source.ApiKey;
         derived.ApiKeyProvider = source.ApiKeyProvider;
         derived.BearerToken = source.BearerToken;
@@ -179,15 +148,10 @@ public sealed class HonuaSceneTileGrpcClient : IHonuaSceneTileGrpcClient
         derived.EnableRetry = source.EnableRetry;
         derived.MaxRetryAttempts = source.MaxRetryAttempts;
         derived.Timeout = source.Timeout;
+        derived.TotalTimeout = source.TotalTimeout;
         derived.EnableCompressionNegotiation = source.EnableCompressionNegotiation;
         derived.AcceptedCompressionEncodings = source.AcceptedCompressionEncodings;
         derived.MaxReceiveMessageSize = source.MaxReceiveMessageSize;
         return derived;
     }
-
-    private Task<Metadata> BuildMetadataAsync(string methodName, CancellationToken cancellationToken)
-        => HonuaGrpcClientSupport.BuildMetadataAsync(_options, ProviderName, methodName, _metadataOverride, cancellationToken);
-
-    private DateTime CreateDeadline()
-        => HonuaGrpcClientSupport.CreateDeadline(_options);
 }

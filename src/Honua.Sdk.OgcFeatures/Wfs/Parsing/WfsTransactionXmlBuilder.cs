@@ -5,12 +5,15 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 
 namespace Honua.Sdk.OgcFeatures.Wfs.Parsing;
 
 internal static class WfsTransactionXmlBuilder
 {
+    internal const string DefaultNamespacePrefix = "honua";
+
     private const string WfsNs = "http://www.opengis.net/wfs/2.0";
     private const string FesNs = "http://www.opengis.net/fes/2.0";
     private const string XsiNs = "http://www.w3.org/2001/XMLSchema-instance";
@@ -26,13 +29,13 @@ internal static class WfsTransactionXmlBuilder
         }
 
         var context = new WfsNamespaceContext(
-            string.IsNullOrWhiteSpace(request.FeatureNamespacePrefix) ? "honua" : request.FeatureNamespacePrefix.Trim(),
+            string.IsNullOrWhiteSpace(request.FeatureNamespacePrefix) ? DefaultNamespacePrefix : request.FeatureNamespacePrefix.Trim(),
             string.IsNullOrWhiteSpace(request.FeatureNamespaceUri) ? "http://honua.io/wfs" : request.FeatureNamespaceUri.Trim(),
             request.SrsName);
 
         using var ms = new MemoryStream();
         var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        var settings = new XmlWriterSettings { OmitXmlDeclaration = false, Encoding = utf8NoBom, Indent = false };
+        var settings = new XmlWriterSettings { OmitXmlDeclaration = false, Encoding = utf8NoBom, Indent = false, NewLineHandling = NewLineHandling.Entitize };
         using (var writer = XmlWriter.Create(ms, settings))
         {
             WriteTransactionRoot(writer, request, context);
@@ -98,7 +101,7 @@ internal static class WfsTransactionXmlBuilder
         var localName = ResolveLocalNameForContext(op.TypeName, context);
         writer.WriteStartElement("wfs", "Insert", WfsNs);
         WriteOptionalAttribute(writer, "handle", op.Handle);
-        var srs = op.SrsName ?? context.DefaultSrs;
+        var srs = CrsRequestText.ToLongitudeFirstOgcUri(op.SrsName ?? context.DefaultSrs);
         WriteOptionalAttribute(writer, "srsName", srs);
 
         writer.WriteStartElement(context.Prefix, localName, context.Uri);
@@ -139,7 +142,7 @@ internal static class WfsTransactionXmlBuilder
         writer.WriteStartElement("wfs", "Update", WfsNs);
         writer.WriteAttributeString("typeName", qualifiedType);
         WriteOptionalAttribute(writer, "handle", op.Handle);
-        var srs = op.SrsName ?? context.DefaultSrs;
+        var srs = CrsRequestText.ToLongitudeFirstOgcUri(op.SrsName ?? context.DefaultSrs);
         WriteOptionalAttribute(writer, "srsName", srs);
 
         if (op.Geometry is not null)

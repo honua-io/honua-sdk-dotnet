@@ -4,8 +4,10 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Models;
 using Honua.Sdk.Admin.Tests.Fixtures;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Admin.Tests;
 
@@ -71,14 +73,14 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
     }
 
     [Fact]
-    public async Task StreamAlertRuleEventsAsync_FollowsCursorsAndStopsOnRepeatedCursor()
+    public async Task StreamAlertRuleEventsAsync_FollowsCursorsUntilNoneIsReturned()
     {
         var requests = new List<string>();
         IHonuaAdminAlertsClient client = TestHelpers.CreateClient(request =>
         {
             requests.Add(request.RequestUri!.PathAndQuery);
             var json = request.RequestUri.Query.Contains("before=cur-1", StringComparison.Ordinal)
-                ? """{"success":true,"data":{"ruleId":44,"items":[{"eventId":102,"triggerType":"enter","severity":"warning","occurredAt":"2026-11-01T00:05:00Z","incidentStatus":"active","lifecycleStatus":"open","resourceRef":"fleet/0/2"}],"nextCursor":"cur-1"}}"""
+                ? """{"success":true,"data":{"ruleId":44,"items":[{"eventId":102,"triggerType":"enter","severity":"warning","occurredAt":"2026-11-01T00:05:00Z","incidentStatus":"active","lifecycleStatus":"open","resourceRef":"fleet/0/2"}],"nextCursor":null}}"""
                 : """{"success":true,"data":{"ruleId":44,"items":[{"eventId":101,"triggerType":"enter","severity":"warning","occurredAt":"2026-11-01T00:00:00Z","incidentStatus":"active","lifecycleStatus":"open","resourceRef":"fleet/0/1"}],"nextCursor":"cur-1"}}""";
             return Task.FromResult(CreateJsonResponse(json));
         });
@@ -96,6 +98,16 @@ public sealed class GeofenceRuleBuilderAndStreamingTests
                 "/api/v1/admin/alerts/rules/44/events?limit=1&before=cur-1",
             ],
             requests);
+    }
+
+    [Fact]
+    public async Task StreamAlertRuleEventsAsync_CursorRepeats_Throws()
+    {
+        IHonuaAdminAlertsClient client = TestHelpers.CreateClient(_ => Task.FromResult(CreateJsonResponse(
+            """{"success":true,"data":{"ruleId":44,"items":[{"eventId":101,"triggerType":"enter","severity":"warning","occurredAt":"2026-11-01T00:00:00Z","incidentStatus":"active","lifecycleStatus":"open","resourceRef":"fleet/0/1"}],"nextCursor":"cur-1"}}""")));
+
+        await Assert.ThrowsAsync<HonuaHttpException>(async () =>
+            await client.StreamAlertRuleEventsAsync(new AlertRuleEventStreamRequest { RuleId = 44, PageSize = 1 }).Take(10).CountAsync());
     }
 
     [Fact]

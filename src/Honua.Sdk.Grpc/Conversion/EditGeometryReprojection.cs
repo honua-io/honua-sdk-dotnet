@@ -21,7 +21,7 @@ internal static class EditGeometryReprojection
     private static Models.Feature ToLayerSpatialReference(Models.Feature feature, LayerSpatialReference layer)
     {
         var declared = DeclaredSpatialReference(feature);
-        if (declared is null || AreSameCrs(declared, layer.SpatialReference))
+        if (declared is null || declared.IsEquivalentTo(layer.SpatialReference))
         {
             return feature;
         }
@@ -38,11 +38,11 @@ internal static class EditGeometryReprojection
     private static NetTopologySuite.Geometries.Geometry Reproject(
         NetTopologySuite.Geometries.Geometry geometry, HonuaSpatialReference declared, LayerSpatialReference layer)
     {
-        var target = ToCatalogCode(layer.SpatialReference);
+        var target = layer.SpatialReference;
         try
         {
-            var projected = Reprojector.Reproject(geometry, ToCatalogCode(declared), target);
-            projected.SRID = target.Wkid ?? 0;
+            var projected = Reprojector.Reproject(geometry, declared, target);
+            projected.SRID = target.EpsgOrEsriCode ?? 0;
             return projected;
         }
         catch (InvalidOperationException exception)
@@ -54,12 +54,6 @@ internal static class EditGeometryReprojection
         }
     }
 
-    // GeoServices spatial references often carry an alias WKID (102100) beside the EPSG code (3857) the projection catalog knows.
-    private static HonuaSpatialReference ToCatalogCode(HonuaSpatialReference spatialReference)
-        => string.IsNullOrWhiteSpace(spatialReference.Wkt) && spatialReference.LatestWkid is { } latestWkid && latestWkid != spatialReference.Wkid
-            ? HonuaSpatialReference.FromWkid(latestWkid)
-            : spatialReference;
-
     // An explicit GeoServices spatialReference (Feature.WithGeometry records the caller's) wins over the NTS SRID.
     private static HonuaSpatialReference? DeclaredSpatialReference(Models.Feature feature)
     {
@@ -68,14 +62,6 @@ internal static class EditGeometryReprojection
             : GrpcGeometryConverter.ReadSpatialReference(ProtoAdapter.TryGetSpatialReference(feature.Geometry));
         return explicitSpatialReference
             ?? (feature.NtsGeometry is { SRID: > 0 } ntsGeometry ? HonuaSpatialReference.FromWkid(ntsGeometry.SRID) : null);
-    }
-
-    private static bool AreSameCrs(HonuaSpatialReference declared, HonuaSpatialReference layer)
-    {
-        int?[] declaredCodes = [declared.Wkid, declared.LatestWkid];
-        int?[] layerCodes = [layer.Wkid, layer.LatestWkid];
-        return declaredCodes.Any(code => code is not null && layerCodes.Contains(code))
-            || HonuaFeatureReprojector.AreEquivalent(declared, layer);
     }
 }
 

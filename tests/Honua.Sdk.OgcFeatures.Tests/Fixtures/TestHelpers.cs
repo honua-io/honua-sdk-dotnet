@@ -5,6 +5,7 @@ using System.Net;
 using System.Text.Json;
 using Honua.Sdk.OgcFeatures.Styles;
 using Honua.Sdk.OgcFeatures.Tiles;
+using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -14,14 +15,15 @@ namespace Honua.Sdk.OgcFeatures.Tests.Fixtures;
 internal static class TestHelpers
 {
     public static HonuaOgcFeaturesClient CreateOgcFeaturesClient(
-        Func<HttpRequestMessage, Task<HttpResponseMessage>> handler)
+        Func<HttpRequestMessage, Task<HttpResponseMessage>> handler,
+        HonuaOgcFeaturesClientOptions? options = null)
     {
         var mockHandler = new MockHttpHandler(handler);
         var httpClient = new HttpClient(mockHandler)
         {
             BaseAddress = new Uri("http://localhost:5000")
         };
-        return new HonuaOgcFeaturesClient(httpClient);
+        return new HonuaOgcFeaturesClient(httpClient, Options.Create(options ?? new HonuaOgcFeaturesClientOptions()));
     }
 
     public static HonuaOgcStylesClient CreateOgcStylesClient(

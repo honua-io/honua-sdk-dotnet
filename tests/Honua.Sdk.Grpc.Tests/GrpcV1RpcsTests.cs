@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Google.Protobuf;
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Grpc.Conversion;
 using Honua.Sdk.Grpc.Models;
@@ -305,8 +306,9 @@ public class GrpcV1RpcsTests
         Assert.True(descriptor.Schema?.EditCapabilities?.SupportsCreateOrUpdate());
         Assert.False(descriptor.Schema?.EditCapabilities?.SupportsDeletes);
         Assert.True(descriptor.Schema?.AttachmentCapabilities?.SupportsList);
-        Assert.Contains(FeatureCapabilities.QueryRelated, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryRelated, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
     }
 
     [Fact]
@@ -519,6 +521,45 @@ public class GrpcV1RpcsTests
     }
 
     [Fact]
+    public async Task SharedAttachmentClient_HundredAndFiftyPages_ReturnsEveryAttachment()
+    {
+        var calls = 0;
+        var transport = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        transport.Setup(c => c.ListAttachmentsAsync(It.IsAny<Proto.ListAttachmentsRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                calls++;
+                return CreateUnary(new Proto.ListAttachmentsResponse
+                {
+                    Attachments = { new Proto.AttachmentDescriptor { AttachmentId = calls } },
+                    NextPageToken = calls < 150 ? $"{calls}" : string.Empty,
+                });
+            });
+        IHonuaFeatureAttachmentClient client = new HonuaGrpcClient(transport.Object);
+
+        var attachments = await client.ListAttachmentsAsync(
+            new FeatureAttachmentListRequest { Source = new FeatureSource { ServiceId = "parks", LayerId = 0 }, ObjectId = 10 });
+
+        Assert.Equal(150, attachments.Count);
+    }
+
+    [Fact]
+    public async Task SharedAttachmentClient_PageTokenRepeats_Throws()
+    {
+        const int mostCalls = 10;
+        var calls = 0;
+        var transport = new Mock<Proto.FeatureService.FeatureServiceClient>();
+        transport.Setup(c => c.ListAttachmentsAsync(It.IsAny<Proto.ListAttachmentsRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(() => CreateUnary(new Proto.ListAttachmentsResponse { NextPageToken = ++calls < mostCalls ? "again" : string.Empty }));
+        IHonuaFeatureAttachmentClient client = new HonuaGrpcClient(transport.Object);
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.ListAttachmentsAsync(
+            new FeatureAttachmentListRequest { Source = new FeatureSource { ServiceId = "parks", LayerId = 0 }, ObjectId = 10 }));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
+    }
+
+    [Fact]
     public async Task SharedAttachmentClient_ListAddUpdateDelete_DelegatesToNativeRpcs()
     {
         var listCalls = 0;
@@ -533,7 +574,7 @@ public class GrpcV1RpcsTests
                 return listCalls == 1
                     ? CreateUnary(new Proto.ListAttachmentsResponse
                     {
-                        Attachments = { new Proto.AttachmentDescriptor { AttachmentId = 1, Name = "a.jpg", ContentType = "image/jpeg", SizeBytes = 5, Keywords = { "k1", "k2" } } },
+                        Attachments = { new Proto.AttachmentDescriptor { AttachmentId = 1, Name = "../a.jpg", ContentType = "image/jpeg", SizeBytes = 5, Keywords = { "k1", "k2" } } },
                         NextPageToken = "p2",
                     })
                     : CreateUnary(new Proto.ListAttachmentsResponse
@@ -556,6 +597,7 @@ public class GrpcV1RpcsTests
 
         var listed = await client.ListAttachmentsAsync(new FeatureAttachmentListRequest { Source = source, ObjectId = 10 });
         Assert.Equal(2, listed.Count);
+        Assert.Equal("a.jpg", listed[0].Name);
         Assert.Equal("k1,k2", listed[0].Keywords);
 
         var contentBytes = Encoding.UTF8.GetBytes("file-body");

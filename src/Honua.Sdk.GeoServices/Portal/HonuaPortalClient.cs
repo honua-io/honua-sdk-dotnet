@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
@@ -19,8 +19,6 @@ namespace Honua.Sdk.GeoServices.Portal;
 /// <summary>HTTP client implementation for repointing workflows to a Honua <c>/sharing/rest</c> Portal facade.</summary>
 public sealed partial class HonuaPortalClient : IHonuaPortalClient
 {
-    private const int MaxAutoPages = 100;
-
     private readonly HonuaPortalClientOptions _options;
     private readonly PortalHttpTransport _transport;
     private readonly IHttpMessageHandlerFactory? _handlerFactory;
@@ -84,6 +82,7 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         {
             Content = new FormUrlEncodedContent(BuildTokenFormPairs(request)),
         };
+        httpRequest.MarkRead();
         httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
@@ -100,23 +99,23 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        return PortalHttpTransport.DeserializeOrThrow(
+        return PortalHttpTransport.Json.Read(
             body,
             PortalJsonContext.Default.PortalInfo,
-            "Failed to deserialize Portal info response.");
+            "Portal info response");
     }
 
     /// <summary>Fetches Portal identity and caller details from <c>GET /sharing/rest/portals/self</c>.</summary>
     public async Task<PortalSelf> GetPortalSelfAsync(string? token = null, CancellationToken cancellationToken = default)
     {
         var requestUri = new Uri(Address.SharingRestAddress, "portals/self?f=json");
-        using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, token, cancellationToken).ConfigureAwait(false);
+        using var httpRequest = CreateAuthenticatedGet(requestUri, token);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        return PortalHttpTransport.DeserializeOrThrow(
+        return PortalHttpTransport.Json.Read(
             body,
             PortalJsonContext.Default.PortalSelf,
-            "Failed to deserialize Portal self response.");
+            "Portal self response");
     }
 
     /// <summary>Fetches a single page of sharing entries from <c>GET /sharing/rest/search</c>.</summary>
@@ -128,48 +127,35 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
         ValidateSearchRequest(effective);
 
         var requestUri = new Uri(Address.SharingRestAddress, $"search?{BuildSearchQuery(effective)}");
-        using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, effective.Token, cancellationToken).ConfigureAwait(false);
+        using var httpRequest = CreateAuthenticatedGet(requestUri, effective.Token);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        return PortalHttpTransport.DeserializeOrThrow(
+        return PortalHttpTransport.Json.Read(
             body,
             PortalJsonContext.Default.PortalSearchResponse,
-            "Failed to deserialize Portal search response.");
+            "Portal search response");
     }
 
     /// <summary>Iterates paged <c>GET /sharing/rest/search</c> responses until the server signals <c>nextStart = -1</c>.</summary>
-    public async IAsyncEnumerable<PortalSearchResponse> SearchPagesAsync(
+    public IAsyncEnumerable<PortalSearchResponse> SearchPagesAsync(
         PortalSearchRequest? request = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
     {
-        var baseRequest = request ?? new PortalSearchRequest();
-        ValidateSearchRequest(baseRequest);
+        var firstPage = request ?? new PortalSearchRequest();
+        ValidateSearchRequest(firstPage);
+        return LinkPager.ReadPagesAsync<PortalSearchResponse, PortalSearchRequest>(
+            firstPage, ReadLinkedPageAsync, maxPages: null, cancellationToken);
 
-        var currentStart = baseRequest.Start;
-        var pageCount = 0;
-
-        while (pageCount < MaxAutoPages)
+        async Task<LinkedPage<PortalSearchResponse, PortalSearchRequest>> ReadLinkedPageAsync(PortalSearchRequest search, CancellationToken token)
         {
-            var page = await SearchAsync(baseRequest with { Start = currentStart }, cancellationToken).ConfigureAwait(false);
-            pageCount++;
-            yield return page;
-
-            if (!page.HasMore)
+            var page = await SearchAsync(search, token).ConfigureAwait(false);
+            // A server that points backwards asks for a page that was already read.
+            return new(page, page.Results.Count, page.HasMore ? () => search with { Start = Math.Max(search.Start, page.NextStart) } : null)
             {
-                yield break;
-            }
-
-            if (page.NextStart <= currentStart)
-            {
-                throw new InvalidOperationException(
-                    $"Portal search returned a non-advancing nextStart ({page.NextStart}) for start {currentStart}.");
-            }
-
-            currentStart = page.NextStart;
+                MayBeEmpty = true,
+                ExpectedRows = page.Total > 0 ? Math.Max(0, page.Total - firstPage.Start + 1) : null,
+            };
         }
-
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). Use manual paging with SearchAsync for larger result sets.");
     }
 
     /// <summary>Fetches a single sharing entry by identifier from <c>GET /sharing/rest/content/items/{id}</c>.</summary>
@@ -180,13 +166,13 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
     {
         var escapedId = EscapeItemId(itemId);
         var requestUri = new Uri(Address.SharingRestAddress, $"content/items/{escapedId}?f=json");
-        using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, token, cancellationToken).ConfigureAwait(false);
+        using var httpRequest = CreateAuthenticatedGet(requestUri, token);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        return PortalHttpTransport.DeserializeOrThrow(
+        return PortalHttpTransport.Json.Read(
             body,
             PortalJsonContext.Default.PortalSharingItem,
-            "Failed to deserialize Portal sharing entry.");
+            "Portal sharing entry");
     }
 
     /// <summary>Fetches the raw JSON data document from <c>GET /sharing/rest/content/items/{id}/data</c>; the caller owns and must dispose the returned document.</summary>
@@ -197,52 +183,29 @@ public sealed partial class HonuaPortalClient : IHonuaPortalClient
     {
         var escapedId = EscapeItemId(itemId);
         var requestUri = new Uri(Address.SharingRestAddress, $"content/items/{escapedId}/data?f=json");
-        using var httpRequest = await CreateAuthenticatedGetAsync(requestUri, token, cancellationToken).ConfigureAwait(false);
+        using var httpRequest = CreateAuthenticatedGet(requestUri, token);
 
         var body = await _transport.SendAndReadBodyAsync(httpRequest, cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return JsonDocument.Parse(body);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaPortalException(HttpStatusCode.OK, "Failed to parse Portal sharing data JSON.", ex);
-        }
+        return PortalHttpTransport.Json.ReadDocument(body, "Portal sharing data response");
     }
 
-    private async Task<HttpRequestMessage> CreateAuthenticatedGetAsync(
-        Uri requestUri,
-        string? tokenOverride,
-        CancellationToken cancellationToken)
+    private HttpRequestMessage CreateAuthenticatedGet(Uri requestUri, string? tokenOverride)
     {
-        var httpRequest = new HttpRequestMessage(HttpMethod.Get, requestUri);
-        try
+        var effectiveToken = !string.IsNullOrWhiteSpace(tokenOverride) ? tokenOverride : CurrentToken;
+        var hasToken = !string.IsNullOrWhiteSpace(effectiveToken);
+        if (hasToken || HonuaAuthenticationSupport.HasCredentialSource(_options))
         {
-            var effectiveToken = !string.IsNullOrWhiteSpace(tokenOverride) ? tokenOverride : CurrentToken;
-            if (!string.IsNullOrWhiteSpace(effectiveToken))
-            {
-                EnsureSecureTransport(requestUri);
-                httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", effectiveToken);
-                httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
-            }
-            else if (HonuaAuthenticationSupport.HasCredentialSource(_options))
-            {
-                EnsureSecureTransport(requestUri);
-                await HonuaAuthenticationSupport.ApplyHttpCredentialsAsync(
-                    httpRequest,
-                    _options,
-                    "portal",
-                    cancellationToken).ConfigureAwait(false);
-                httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
-            }
+            EnsureSecureTransport(requestUri);
+        }
 
-            return httpRequest;
-        }
-        catch
+        var httpRequest = new HttpRequestMessage(HttpMethod.Get, requestUri);
+        if (hasToken)
         {
-            httpRequest.Dispose();
-            throw;
+            httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", effectiveToken);
+            httpRequest.Options.Set(HonuaPortalAuthHandler.SkipDefaultAuthOption, true);
         }
+
+        return httpRequest;
     }
 
     private List<KeyValuePair<string, string>> BuildTokenFormPairs(PortalGenerateTokenRequest request)

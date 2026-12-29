@@ -3,8 +3,10 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Authentication;
 
 namespace Honua.Sdk.GeoServices.Portal.Models;
 
@@ -28,6 +30,14 @@ public sealed record PortalSearchRequest
 
     /// <summary>Optional per-request Portal token overriding the token currently held by the client.</summary>
     public string? Token { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("PortalSearchRequest { ");
+        (this with { Token = HonuaAuthenticationSupport.RedactSecret(Token) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>Sharing entry returned by <c>/sharing/rest/search</c> or <c>/sharing/rest/content/items/{id}</c>.</summary>

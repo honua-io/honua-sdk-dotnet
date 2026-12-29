@@ -29,6 +29,9 @@ protocol-specific method is needed.
   `GetDescriptorAsync()`, `ApplyEditsAsync()`, and `Protocol<TClient>()`.
 
 ```csharp
+using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.GeoServices.FeatureServer;
+
 var source = new HonuaSource(
     new SourceDescriptor
     {
@@ -48,6 +51,13 @@ var page = await source.QueryAsync(new SourceQuery
 });
 ```
 
+`IHonuaSourceFactory.FromDescriptor()` opens a source on the server the client is
+configured for. It throws `HonuaConfigurationException` when `Locator.Url` is an
+absolute URL outside the protocol's address on that server, such as
+`rest/services/` below the configured base address and its path. Configure a client
+with the base address of the other server instead. gRPC has no address of its own,
+so a gRPC source may be at any URL below the configured base address.
+
 `SourceQuery` also carries the shared high-value query facets: output fields,
 order by, offset/count, distinct, count-only, IDs-only, extent-only, bounding
 boxes, explicit geometry spatial filters, output CRS, time filters, statistics,
@@ -55,12 +65,36 @@ group-by fields, and having
 clauses. Adapters map only the facets their backing protocol supports. Unsupported
 facets fail with `NotSupportedException` instead of being ignored.
 
+Every result names its coordinates' reference system in `FeatureQueryResult.Crs`,
+as the server stated it, for example `EPSG:3857`. A shared OGC API Features query puts
+longitude or easting first, whatever order the server sent. The protocol's own item
+methods return the rows as sent, and `Crs` is the server's URI when latitude or northing
+comes first. GeoJSON that names no system is `EPSG:4326`, as its standard requires. `Crs`
+is null when the server did not say. The SDK never converts geometry to another system
+and never repeats the requested system as if it were the answer, so compare `Crs` with
+`OutputCrs` when the difference matters.
+
+The OData client is not a source, but `ODataEntityPage.Crs` states the same. OData
+cannot convert geometry, so a read with `ODataQueryOptions.OutputCrs` throws
+`HonuaODataException` when the server returns another system.
+
+A long `Ids` or `FeatureIds` list needs no special handling. GeoServices REST sends
+a long filter in the request body, where the server accepts up to 10,000 IDs. The gRPC, OGC API Features and WFS clients read
+a long list in several requests and return the rows as one result, with
+`NumberMatched` left null. Such a list cannot be combined with `OrderBy` or
+`ReturnDistinct`, which need one answer. OGC API Features and WFS have no
+request body for any other long filter: the server refuses it with HTTP 414, and the
+exception says so. The OData client sends a read with a long filter in the body of a
+`$batch` request, and does not retry when only the answer inside the batch asks for it. Put a long id list in `ODataQueryOptions.ObjectIds`: the server limits
+how many values one filter may list, and `QueryPagesAsync` and `GetCountAsync` read such
+a list in several requests.
+
 `GetDescriptorAsync()` asks a backing provider for source schema and capability
 metadata when the client implements descriptor discovery. GeoServices maps layer
 metadata directly; OGC API Features combines collection metadata with
 `queryables`; WFS combines `GetCapabilities` with `DescribeFeatureType`; gRPC
-uses feature query metadata plus an extent-only query because the current proto
-does not expose a dedicated schema RPC.
+reads the layer description, or feature query metadata plus an extent-only query
+from a server that has no layer description.
 
 ## Protocol IDs
 
@@ -102,9 +136,11 @@ shared capability IDs. `FeatureProtocolCapabilities` contains protocol defaults
 and helpers for union/intersection when a caller is building a multi-source view.
 
 `HonuaSource` intersects declared descriptor capabilities with runtime client
-capabilities. For example, the shared WFS default includes `applyEdits`, while
-the current .NET WFS descriptor discovery removes that capability until WFS-T is
-implemented.
+capabilities. A discovered descriptor lists edits, attachments and related records
+only when the server declares them: for the layer in GeoServices and gRPC, and for
+the whole service in OGC API Features (the create-replace-delete conformance class)
+and WFS (the `Transaction` operation). When a gRPC server has no layer description,
+the descriptor lists reads only.
 
 ## Native Escape Hatch
 

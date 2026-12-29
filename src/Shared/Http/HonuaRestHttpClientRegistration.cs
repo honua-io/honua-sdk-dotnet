@@ -6,11 +6,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Polly;
-using Polly.Timeout;
+using Polly.Retry;
 
 namespace Honua.Sdk.Internal.Http;
 
@@ -29,7 +30,7 @@ internal static class HonuaRestHttpClientRegistration
     public static IHttpClientBuilder ConfigureHonuaRestHttpClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
         this IHttpClientBuilder httpBuilder,
         TOptions snapshot,
-        Action<HttpRetryStrategyOptions>? configureRetry = null)
+        HonuaRetryRules? retryRules = null)
         where TOptions : class, IHonuaClientOptions
     {
         ArgumentNullException.ThrowIfNull(httpBuilder);
@@ -37,7 +38,7 @@ internal static class HonuaRestHttpClientRegistration
         return ConfigureRestTransport(
             httpBuilder,
             sp => (IHonuaClientOptions?)sp.GetService<IOptions<TOptions>>()?.Value ?? snapshot,
-            configureRetry);
+            retryRules);
     }
 
     public static IHttpClientBuilder ConfigureNamedHonuaRestHttpClient<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions>(
@@ -51,40 +52,35 @@ internal static class HonuaRestHttpClientRegistration
         return ConfigureRestTransport(
             httpBuilder,
             sp => (IHonuaClientOptions?)sp.GetService<IOptionsMonitor<TOptions>>()?.Get(optionsName) ?? registration.Snapshot,
-            registration.ConfigureRetry);
+            registration.RetryRules);
     }
 
-    internal static readonly HttpRequestOptionsKey<bool> BypassAttemptResponseTimeoutKey =
-        new("Honua.Sdk.BypassAttemptResponseTimeout");
-    /// <summary>
-    /// Configures the shared Honua REST transport on <paramref name="httpBuilder"/>:
-    /// the primary HTTP message handler (the caller-supplied
-    /// <see cref="IHonuaClientOptions.PrimaryHttpMessageHandlerFactory"/> when present,
-    /// otherwise the credential-safe no-redirect default) and, when
-    /// <see cref="IHonuaClientOptions.EnableRetry"/> is set, the standard resilience
-    /// pipeline with the shared timeout budget from <see cref="HonuaResilienceTimeouts"/>.
-    /// That per-attempt budget also covers the response body, including streaming reads.
-    /// </summary>
     public static IHttpClientBuilder ConfigureHonuaRestHttpClient(
         this IHttpClientBuilder httpBuilder,
         IHonuaClientOptions options,
-        Action<HttpRetryStrategyOptions>? configureRetry = null)
+        HonuaRetryRules? retryRules = null)
     {
         ArgumentNullException.ThrowIfNull(httpBuilder);
         ArgumentNullException.ThrowIfNull(options);
-        return ConfigureRestTransport(httpBuilder, _ => options, configureRetry);
+        return ConfigureRestTransport(httpBuilder, _ => options, retryRules);
     }
 
     private static IHttpClientBuilder ConfigureRestTransport(
         IHttpClientBuilder httpBuilder,
         Func<IServiceProvider, IHonuaClientOptions> resolveOptions,
-        Action<HttpRetryStrategyOptions>? configureRetry)
+        HonuaRetryRules? retryRules)
     {
+        httpBuilder.ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan);
         httpBuilder.ConfigurePrimaryHttpMessageHandler(sp =>
-            (resolveOptions(sp).PrimaryHttpMessageHandlerFactory
-                ?? HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler)());
-        httpBuilder.AddHttpMessageHandler(() => new HonuaTelemetryHandler());
-        httpBuilder.AddHttpMessageHandler(() => new HonuaTransportExceptionHandler());
+            HonuaHttpHandlerDefaults.CreatePrimaryHandler(resolveOptions(sp).PrimaryHttpMessageHandlerFactory));
+        httpBuilder.ConfigureAdditionalHttpMessageHandlers(static (handlers, _) => KeepFirstSignIn(handlers));
+        var pipeline = new RestPipeline(httpBuilder.Name);
+        if (httpBuilder.Services.Any(service => service.ServiceType == typeof(RestPipeline) && pipeline.Equals(service.ImplementationInstance)))
+        {
+            return httpBuilder;
+        }
+
+        httpBuilder.Services.AddSingleton(pipeline);
         httpBuilder.AddResilienceHandler("honua-standard", (builder, context) =>
         {
             var effective = resolveOptions(context.ServiceProvider);
@@ -93,30 +89,39 @@ internal static class HonuaRestHttpClientRegistration
                 return;
             }
 
-            ConfigureResilienceStrategies(builder, effective, configureRetry);
+            ConfigureResilienceStrategies(builder, effective, retryRules);
         });
-        httpBuilder.AddHttpMessageHandler(sp =>
+
+        // Outside the sign-in, so that its time counts too.
+        httpBuilder.ConfigureAdditionalHttpMessageHandlers((handlers, sp) =>
         {
-            var effective = resolveOptions(sp);
-            var timeout = effective.EnableRetry
-                ? HonuaResilienceTimeouts.AttemptTimeout(effective.Timeout)
-                : Timeout.InfiniteTimeSpan;
-            return new HonuaAttemptResponseTimeoutHandler(timeout);
+            handlers.Insert(0, new HonuaRequestGuardHandler(resolveOptions(sp), sp.GetService<RequestClock>()));
+            handlers.Insert(0, new HonuaTelemetryHandler());
         });
         return httpBuilder;
+    }
+
+    // A module that is registered again adds its sign-in again. The options of the last registration apply to the first.
+    private static void KeepFirstSignIn(IList<DelegatingHandler> handlers)
+    {
+        foreach (var repeated in handlers.Where(static handler => handler is IRequestSignInHandler).Skip(1).ToArray())
+        {
+            handlers.Remove(repeated);
+            repeated.Dispose();
+        }
     }
 
     private static void ConfigureResilienceStrategies(
         ResiliencePipelineBuilder<HttpResponseMessage> builder,
         IHonuaClientOptions options,
-        Action<HttpRetryStrategyOptions>? configureRetry)
+        HonuaRetryRules? retryRules)
     {
         var retry = new HttpRetryStrategyOptions
         {
             MaxRetryAttempts = options.MaxRetryAttempts - 1,
             UseJitter = true,
         };
-        if (configureRetry is null)
+        if (retryRules is not { } rules)
         {
             retry.ShouldHandle = args => ValueTask.FromResult(
                 !IsExplicitlyNonRetryable(args.Outcome.Result)
@@ -125,11 +130,14 @@ internal static class HonuaRestHttpClientRegistration
         }
         else
         {
-            configureRetry(retry);
+            rules.Configure(retry);
         }
 
+        ReturnAnswersThatAskForTooLongAWait(retry);
+        var attemptTimeout = HonuaResilienceTimeouts.AttemptTimeout(options.Timeout);
+        var mayRepeat = retryRules?.MayRepeat ?? IsSafe;
+        retry.OnRetry = RememberAttemptThatMayHaveCommitted;
         builder
-            .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = HonuaResilienceTimeouts.TotalRequestTimeout(options.Timeout) })
             .AddRetry(retry)
             .AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
             {
@@ -138,7 +146,44 @@ internal static class HonuaRestHttpClientRegistration
                     !IsExplicitlyNonRetryable(args.Outcome.Result)
                     && HttpClientResiliencePredicates.IsTransient(args.Outcome)),
             })
-            .AddTimeout(new HttpTimeoutStrategyOptions { Timeout = HonuaResilienceTimeouts.AttemptTimeout(options.Timeout) });
+            .AddTimeout(new HttpTimeoutStrategyOptions
+            {
+                TimeoutGenerator = args => ValueTask.FromResult(
+                    mayRepeat(args.Context.GetRequestMessage()) ? attemptTimeout : Timeout.InfiniteTimeSpan),
+            });
+    }
+
+    private static bool IsSafe(HttpRequestMessage? request)
+        => request is null || request.Method == HttpMethod.Get || request.Method == HttpMethod.Head
+            || request.Method == HttpMethod.Options || request.Method == HttpMethod.Trace;
+
+    private static ValueTask RememberAttemptThatMayHaveCommitted(OnRetryArguments<HttpResponseMessage> attempt)
+    {
+        var mayHaveCommitted = attempt.Outcome.Result is { } answer
+            ? answer.StatusCode == HttpStatusCode.Conflict || HttpWriteOutcome.LeavesOutcomeUnknown((int)answer.StatusCode)
+            : attempt.Outcome.Exception is { } failure && !HonuaHttpFailure.NeverReachedServer(failure);
+        if (mayHaveCommitted)
+        {
+            attempt.Context.GetRequestMessage()?.MarkReplyLost();
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    private static void ReturnAnswersThatAskForTooLongAWait(HttpRetryStrategyOptions retry)
+    {
+        var (shouldRetry, delayOf) = (retry.ShouldHandle, retry.DelayGenerator);
+        retry.ShouldHandle = async args =>
+        {
+            if (!await shouldRetry(args).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            var delay = delayOf is null ? null : await delayOf(new(args.Context, args.Outcome, args.AttemptNumber)).ConfigureAwait(false);
+            return delay is null || (delay <= HonuaClientOptionsValidation.LongestTimer
+                && delay < HonuaRequestGuardHandler.TimeLeft(args.Context.GetRequestMessage()));
+        };
     }
 
     internal static bool IsExplicitlyNonRetryable(HttpResponseMessage? response)
@@ -238,308 +283,12 @@ internal static class HonuaRestHttpClientRegistration
             }
         }
     }
-
-    private sealed class HonuaTransportExceptionHandler : DelegatingHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            try
-            {
-                return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            }
-            catch (HonuaException)
-            {
-                throw;
-            }
-            catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
-            {
-                var status = ex is HttpRequestException { StatusCode: { } code } ? (int?)code : null;
-                throw new HonuaTransportException(
-                    $"REST request failed before receiving a response: {ex.Message}", ex, status);
-            }
-        }
-
-        private static bool IsTransportFailure(Exception exception, CancellationToken cancellationToken)
-            => exception is HttpRequestException
-                || exception is TimeoutRejectedException
-                || exception is TaskCanceledException && !cancellationToken.IsCancellationRequested;
-    }
-
-    /// <summary>
-    /// Keeps <see cref="HonuaResilienceTimeouts.AttemptTimeout"/> in force for the
-    /// response body. The standard resilience attempt timeout completes when the
-    /// inner handler returns headers, and <see cref="HttpClient.Timeout"/> is
-    /// infinite while retry is enabled, so neither of those budgets covers
-    /// <c>LoadIntoBufferAsync</c> or a later streaming read.
-    /// </summary>
-    private sealed class HonuaAttemptResponseTimeoutHandler : DelegatingHandler
-    {
-        private readonly TimeSpan _attemptTimeout;
-
-        public HonuaAttemptResponseTimeoutHandler(TimeSpan attemptTimeout)
-            => _attemptTimeout = attemptTimeout;
-
-        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            if (!ShouldEnforce(_attemptTimeout))
-            {
-                return base.Send(request, cancellationToken);
-            }
-
-            // Not a using: AttemptDeadlineContent keeps this source until the body
-            // is finished. A using, or a finally that always disposes, would end
-            // the attempt budget when Send returns.
-            var deadline = new CancellationTokenSource(_attemptTimeout);
-            try
-            {
-                return WithBodyDeadline(request, base.Send(request, cancellationToken), deadline);
-            }
-            catch
-            {
-                deadline.Dispose();
-                throw;
-            }
-        }
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            if (!ShouldEnforce(_attemptTimeout))
-            {
-                return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            }
-
-            // Not a using: AttemptDeadlineContent keeps this source until the body
-            // is finished. A using, or a finally that always disposes, would end
-            // the attempt budget when SendAsync returns.
-            var deadline = new CancellationTokenSource(_attemptTimeout);
-            try
-            {
-                var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-                return WithBodyDeadline(request, response, deadline);
-            }
-            catch
-            {
-                deadline.Dispose();
-                throw;
-            }
-        }
-
-        private static HttpResponseMessage WithBodyDeadline(
-            HttpRequestMessage request,
-            HttpResponseMessage response,
-            CancellationTokenSource deadline)
-        {
-            if (response.Content is null || IsBypassedStreamingResponse(request, response))
-            {
-                deadline.Dispose();
-                return response;
-            }
-
-            try
-            {
-                response.Content = new AttemptDeadlineContent(response.Content, deadline);
-                return response;
-            }
-            catch
-            {
-                response.Dispose();
-                throw;
-            }
-        }
-
-        private static bool IsBypassedStreamingResponse(HttpRequestMessage request, HttpResponseMessage response)
-            => response.IsSuccessStatusCode
-                && (IsEventStreamResponse(response) || ShouldBypassForRequest(request));
-
-        private static bool ShouldBypassForRequest(HttpRequestMessage request)
-            => request.Options.TryGetValue(BypassAttemptResponseTimeoutKey, out var bypass) && bypass;
-
-        private static bool IsEventStreamResponse(HttpResponseMessage response)
-            => string.Equals(
-                response.Content?.Headers.ContentType?.MediaType,
-                "text/event-stream",
-                StringComparison.OrdinalIgnoreCase);
-
-        private static bool ShouldEnforce(TimeSpan attemptTimeout)
-            => attemptTimeout > TimeSpan.Zero && attemptTimeout != Timeout.InfiniteTimeSpan;
-    }
-
-    /// <summary>
-    /// Response content whose reads observe the attempt deadline that started
-    /// when the attempt's send began, including reads that happen after the
-    /// resilience handler has already returned.
-    /// </summary>
-    private sealed class AttemptDeadlineContent : HttpContent
-    {
-        private readonly HttpContent _inner;
-        private readonly CancellationTokenSource _deadline;
-        private bool _disposed;
-
-        public AttemptDeadlineContent(HttpContent inner, CancellationTokenSource deadline)
-        {
-            _inner = inner;
-            _deadline = deadline;
-            foreach (var header in inner.Headers)
-            {
-                Headers.TryAddWithoutValidation(header.Key, header.Value);
-            }
-        }
-
-        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
-            => SerializeToStreamAsync(stream, context, CancellationToken.None);
-
-        protected override async Task SerializeToStreamAsync(
-            Stream stream,
-            TransportContext? context,
-            CancellationToken cancellationToken)
-        {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _deadline.Token);
-            await _inner.CopyToAsync(stream, context, linked.Token).ConfigureAwait(false);
-        }
-
-        protected override void SerializeToStream(Stream stream, TransportContext? context, CancellationToken cancellationToken)
-        {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _deadline.Token);
-            _inner.CopyTo(stream, context, linked.Token);
-        }
-
-        protected override bool TryComputeLength(out long length)
-        {
-            if (_inner.Headers.ContentLength is long contentLength)
-            {
-                length = contentLength;
-                return true;
-            }
-
-            length = 0;
-            return false;
-        }
-
-        protected override Stream CreateContentReadStream(CancellationToken cancellationToken)
-        {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _deadline.Token);
-            return new AttemptDeadlineStream(_inner.ReadAsStream(linked.Token), _deadline.Token);
-        }
-
-        protected override async Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
-        {
-            // Custom content reached through PrimaryHttpMessageHandlerFactory can block
-            // inside this call. The deadline is linked the same way as CopyToAsync;
-            // later reads of the returned stream link it again.
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _deadline.Token);
-            var innerStream = await _inner.ReadAsStreamAsync(linked.Token).ConfigureAwait(false);
-            return new AttemptDeadlineStream(innerStream, _deadline.Token);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing && !_disposed)
-            {
-                _disposed = true;
-                base.Dispose(disposing);
-                _inner.Dispose();
-                _deadline.Dispose();
-            }
-        }
-    }
-
-    /// <summary>
-    /// Stream wrapper that cancels reads when the attempt deadline elapses,
-    /// even if the caller passes <see cref="CancellationToken.None"/>.
-    /// </summary>
-    private sealed class AttemptDeadlineStream : Stream
-    {
-        private readonly Stream _inner;
-        private readonly CancellationToken _deadline;
-        private bool _disposed;
-
-        public AttemptDeadlineStream(Stream inner, CancellationToken deadline)
-        {
-            _inner = inner;
-            _deadline = deadline;
-        }
-
-        public override bool CanRead => _inner.CanRead;
-
-        public override bool CanSeek => _inner.CanSeek;
-
-        public override bool CanWrite => false;
-
-        public override long Length => _inner.Length;
-
-        public override long Position
-        {
-            get => _inner.Position;
-            set => _inner.Position = value;
-        }
-
-        public override void Flush() => _inner.Flush();
-
-        public override int Read(byte[] buffer, int offset, int count)
-        {
-            ValidateBufferArguments(buffer, offset, count);
-            return Read(buffer.AsSpan(offset, count));
-        }
-
-        public override int Read(Span<byte> buffer)
-        {
-            _deadline.ThrowIfCancellationRequested();
-            using var registration = _deadline.Register(static state => ((Stream)state!).Dispose(), _inner);
-            try
-            {
-                var read = _inner.Read(buffer);
-                _deadline.ThrowIfCancellationRequested();
-                return read;
-            }
-            catch (Exception) when (_deadline.IsCancellationRequested)
-            {
-                throw new OperationCanceledException(_deadline);
-            }
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-            => await ReadAsync(buffer.AsMemory(offset, count), cancellationToken).ConfigureAwait(false);
-
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-        {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _deadline);
-            return await _inner.ReadAsync(buffer, linked.Token).ConfigureAwait(false);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing && !_disposed)
-            {
-                _disposed = true;
-                _inner.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
-
-        public override async ValueTask DisposeAsync()
-        {
-            if (!_disposed)
-            {
-                _disposed = true;
-                await _inner.DisposeAsync().ConfigureAwait(false);
-            }
-
-            await base.DisposeAsync().ConfigureAwait(false);
-        }
-    }
 }
+
+internal sealed record RestPipeline(string ClientName);
+
+internal readonly record struct HonuaRetryRules(Action<HttpRetryStrategyOptions> Configure, Func<HttpRequestMessage?, bool> MayRepeat);
 
 internal readonly record struct HonuaNamedHttpOptions<TOptions>(
     TOptions Snapshot,
-    Action<HttpRetryStrategyOptions>? ConfigureRetry = null);
+    HonuaRetryRules? RetryRules = null);

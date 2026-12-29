@@ -27,7 +27,6 @@ public static class McpServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptions<HonuaMcpClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaMcpClientOptions>(
             sp.GetRequiredService<IOptions<HonuaMcpClientOptions>>().Value,

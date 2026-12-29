@@ -2,9 +2,9 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using Grpc.Core;
-using Grpc.Core.Interceptors;
 using Grpc.Net.Client;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Geometry;
 using Microsoft.Extensions.Options;
 using Proto = Geospatial.V1;
 
@@ -21,6 +21,7 @@ public sealed partial class HonuaGrpcClient :
     IDisposable,
     IAsyncDisposable
 {
+    private const string GrpcProviderName = "grpc";
     private const string UnsupportedQueryFacetReason =
         "gRPC FeatureService does not support time filters, statistics, group-by or having clauses; " +
         "query the GeoServices FeatureServer (enable UseGeoServices) or route through IHonuaFeatureGateway, " +
@@ -53,63 +54,47 @@ public sealed partial class HonuaGrpcClient :
         UnsupportedReason = UnsupportedQueryFacetReason,
     };
 
+    private static readonly GrpcChannelSpec ChannelSpec = new(
+        GrpcProviderName,
+        HonuaSharedGrpcChannel.FeatureServiceName,
+        HonuaSharedGrpcChannel.RetryableFeatureMethods);
+
     private readonly Proto.FeatureService.FeatureServiceClient _client;
-    private readonly GrpcChannel? _ownedChannel;
-    private readonly HonuaGrpcClientOptions _options;
-    private readonly Metadata? _metadataOverride;
+    private readonly HonuaGrpcClientRuntime _runtime;
+    private HonuaGrpcClientOptions _options => _runtime.Options;
+
+    internal GrpcChannel? OwnedChannel => _runtime.OwnedChannel;
 
     /// <summary>Creates a new gRPC client using the provided options.</summary>
     public HonuaGrpcClient(IOptions<HonuaGrpcClientOptions> options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-
-        var opts = options.Value;
-        _ownedChannel = HonuaGrpcChannelFactory.Create(
-            opts,
-            HonuaGrpcClientSupport.BuildServiceConfig(
-                opts,
-                HonuaSharedGrpcChannel.FeatureServiceName,
-                HonuaSharedGrpcChannel.RetryableFeatureMethods));
-        _client = new Proto.FeatureService.FeatureServiceClient(_ownedChannel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
-        _options = opts;
+        _runtime = HonuaGrpcClientRuntime.FromOptions(options, ChannelSpec);
+        _client = new Proto.FeatureService.FeatureServiceClient(_runtime.Invoker);
     }
 
     /// <summary>Creates a new gRPC client using a pre-configured channel.</summary>
     public HonuaGrpcClient(GrpcChannel channel, HonuaGrpcClientOptions? options = null)
     {
-        ArgumentNullException.ThrowIfNull(channel);
-
-        var opts = options ?? new HonuaGrpcClientOptions();
-        HonuaGrpcClientOptions.ValidateTimeout(opts.Timeout);
-        if (HonuaGrpcClientSupport.HasCredentials(opts))
-        {
-            HonuaGrpcClientSupport.ValidateAuthenticationTransport(opts, HonuaGrpcClientSupport.ResolveChannelAddress(channel));
-        }
-
-        _client = new Proto.FeatureService.FeatureServiceClient(channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
-        _options = opts;
+        _runtime = HonuaGrpcClientRuntime.FromChannel(channel, options, GrpcProviderName);
+        _client = new Proto.FeatureService.FeatureServiceClient(_runtime.Invoker);
     }
 
     internal HonuaGrpcClient(HonuaSharedGrpcChannel sharedChannel)
     {
-        ArgumentNullException.ThrowIfNull(sharedChannel);
-        _client = new Proto.FeatureService.FeatureServiceClient(
-            sharedChannel.Channel.Intercept(HonuaGrpcTelemetryInterceptor.Instance));
-        _options = sharedChannel.Options;
+        _runtime = HonuaGrpcClientRuntime.FromShared(sharedChannel, GrpcProviderName);
+        _client = new Proto.FeatureService.FeatureServiceClient(_runtime.Invoker);
     }
 
     internal HonuaGrpcClient(Proto.FeatureService.FeatureServiceClient client, Metadata? metadata = null)
     {
         _client = client;
-        _options = new HonuaGrpcClientOptions();
-        _metadataOverride = metadata ?? new Metadata();
+        _runtime = HonuaGrpcClientRuntime.ForMetadataStub(GrpcProviderName, metadata);
     }
 
     internal HonuaGrpcClient(Proto.FeatureService.FeatureServiceClient client, HonuaGrpcClientOptions options)
     {
         _client = client;
-        HonuaGrpcClientOptions.ValidateTimeout(options.Timeout);
-        _options = options;
+        _runtime = HonuaGrpcClientRuntime.ForOptionsStub(GrpcProviderName, options);
     }
 
     /// <inheritdoc />
@@ -125,61 +110,38 @@ public sealed partial class HonuaGrpcClient :
     public FeatureQueryCapabilities QueryCapabilities => GrpcQueryCapabilities;
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        _ownedChannel?.Dispose();
-    }
+    public void Dispose() => _runtime.Dispose();
 
     /// <summary>Asynchronously shuts down and disposes the owned gRPC channel, if any.</summary>
-    public async ValueTask DisposeAsync()
-    {
-        if (_ownedChannel is not null)
-        {
-            await _ownedChannel.ShutdownAsync().ConfigureAwait(false);
-            _ownedChannel.Dispose();
-        }
-    }
+    public ValueTask DisposeAsync() => _runtime.DisposeAsync();
 
     private sealed record UnaryRpcSpec<TProtoResponse, TResult>(
         string MethodName,
         Func<Metadata, DateTime, CancellationToken, AsyncUnaryCall<TProtoResponse>> Invoke,
         Func<TProtoResponse, TResult> Convert);
 
-    private async Task<TResult> ExecuteUnaryAsync<TProtoResponse, TResult>(
+    private Task<TResult> ExecuteUnaryAsync<TProtoResponse, TResult>(
         UnaryRpcSpec<TProtoResponse, TResult> spec,
         CancellationToken cancellationToken)
-    {
-        AsyncUnaryCall<TProtoResponse>? call = null;
-        try
-        {
-            var metadata = await BuildMetadataAsync(spec.MethodName, cancellationToken).ConfigureAwait(false);
-            call = spec.Invoke(metadata, CreateDeadline(), cancellationToken);
-            var protoResponse = await call.ResponseAsync.ConfigureAwait(false);
-            return spec.Convert(protoResponse);
-        }
-        catch (RpcException ex)
-        {
-            throw HonuaGrpcException.FromRpcException(
-                ex,
-                await HonuaGrpcException.TryGetInitialMetadataAsync(call?.ResponseHeadersAsync).ConfigureAwait(false));
-        }
-    }
+        => _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<TProtoResponse, TResult>(spec.MethodName, spec.Invoke, spec.Convert),
+            cancellationToken);
 
-    private async Task<Metadata> BuildMetadataAsync(string methodName, CancellationToken cancellationToken)
-        => await HonuaGrpcClientSupport.BuildMetadataAsync(
-            _options,
-            "grpc",
-            methodName,
-            _metadataOverride,
-            cancellationToken).ConfigureAwait(false);
+    private Task<TResult> ExecuteUnaryAsync<TProtoResponse, TResult>(
+        UnaryRpcSpec<TProtoResponse, TResult> spec,
+        DateTime deadline,
+        CancellationToken cancellationToken)
+        => _runtime.ExecuteUnaryAsync(
+            new GrpcUnaryRpcSpec<TProtoResponse, TResult>(spec.MethodName, spec.Invoke, spec.Convert),
+            deadline,
+            cancellationToken);
 
-    private DateTime CreateDeadline()
-        => HonuaGrpcClientSupport.CreateDeadline(_options);
+    private Task<Metadata> BuildMetadataAsync(string methodName, DateTime? deadline, CancellationToken cancellationToken)
+        => _runtime.BuildMetadataAsync(methodName, deadline, cancellationToken);
 
-    private static List<string> BuildDiscoveredCapabilities()
-        => FeatureCapabilities.All
-            .Where(FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.Grpc).Contains)
-            .ToList();
+    private HonuaGrpcCall Call(string methodName) => _runtime.Call(methodName);
+
+    private DateTime CreateDeadline() => _runtime.CreateDeadline();
 
     private static SourceSchema BuildSourceSchema(Models.QueryFeaturesResponse response, Models.Extent? extent)
     {
@@ -194,8 +156,8 @@ public sealed partial class HonuaGrpcClient :
             GeometryType = ToSourceGeometryType(response.GeometryType),
             Extent = extent is not null ? ToFeatureBoundingBox(extent) : null,
             SpatialReference = FormatSpatialReference(response.SpatialReference),
-            EditCapabilities = GrpcEditCapabilities,
-            AttachmentCapabilities = GrpcAttachmentCapabilities,
+            EditCapabilities = UndeclaredEditCapabilities,
+            AttachmentCapabilities = UndeclaredAttachmentCapabilities,
         };
     }
 
@@ -227,15 +189,11 @@ public sealed partial class HonuaGrpcClient :
             return null;
         }
 
-        if (spatialReference.Wkid > 0)
+        if (HonuaSpatialReference.LabelFor(spatialReference.Wkid, spatialReference.LatestWkid) is { } label)
         {
             return spatialReference.VcsWkid > 0
-                ? string.Create(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"EPSG:{spatialReference.Wkid}+{spatialReference.VcsWkid}")
-                : string.Create(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"EPSG:{spatialReference.Wkid}");
+                ? HonuaSpatialReference.Parse(label).WithVerticalWkid(spatialReference.VcsWkid).Identifier
+                : label;
         }
 
         return string.IsNullOrWhiteSpace(spatialReference.Wkt) ? null : spatialReference.Wkt;

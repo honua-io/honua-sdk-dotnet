@@ -168,11 +168,11 @@ class VocabularyTests(unittest.TestCase):
     def test_a_new_retired_symbol_is_reported(self) -> None:
         symbols = {
             "Honua.Sdk.Admin.Models.HostedLayerInfo.Name": "src/Honua.Sdk.Admin/Models/HostedLayerInfo.cs",
-            "Honua.Sdk.Studio.Content.IHonuaStudioContentClient.GetMapPackageAsync": "src/Honua.Sdk.Studio/Content/IHonuaStudioContentClient.cs",
+            "Honua.Sdk.Admin.IHonuaAdminClient.GetMapPackageAsync": "src/Honua.Sdk.Admin/IHonuaAdminClient.cs",
         }
         findings = public_api_findings(self.policy, symbols)
         self.assertEqual(
-            ["Honua.Sdk.Admin.Models.HostedLayerInfo", "Honua.Sdk.Studio.Content.IHonuaStudioContentClient.GetMapPackageAsync"],
+            ["Honua.Sdk.Admin.IHonuaAdminClient.GetMapPackageAsync", "Honua.Sdk.Admin.Models.HostedLayerInfo"],
             sorted(finding.name for finding in findings))
 
     def test_constructors_of_allowlisted_types_are_not_reported(self) -> None:

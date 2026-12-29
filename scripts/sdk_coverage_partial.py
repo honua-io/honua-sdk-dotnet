@@ -8,8 +8,8 @@ PARTIAL_ENTRIES: list[dict[str, Any]] = [
     {
         "key": 'format.geoparquet',
         "status": 'partial',
-        "entrypoints": ['Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync'],
-        "note": 'Stream-only raw GeoParquet download via OGC API Features (OgcFeaturesFormat.Parquet); this SDK does not include a GeoParquet decoder or write/import client.',
+        "entrypoints": ['Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient.GetItemsStreamAsync', 'Honua.Sdk.Geometry.Vector.GeoParquetVectorPayloadReader'],
+        "note": 'Raw GeoParquet download via OGC API Features (OgcFeaturesFormat.Parquet) and a decoder for features and metadata (GeoParquetVectorPayloadReader); this SDK does not write or import GeoParquet.',
     },
     {
         "key": 'serve.ogc-api-tiles',
@@ -36,28 +36,10 @@ PARTIAL_ENTRIES: list[dict[str, Any]] = [
         "note": 'Alert-zone CRUD (ListAlertZonesAsync/CreateAlertZoneAsync/etc.) plus generic rule CRUD supports configuring enter/exit zones, but TriggerType remains an opaque string -- the SDK has no typed enter-exit request shape or client-side geofence evaluation for alerting.',
     },
     {
-        "key": 'analytics.reporting',
-        "status": 'partial',
-        "entrypoints": ['Honua.Sdk.Studio.IHonuaStudioReportsClient.GetReportAsync', 'Honua.Sdk.Studio.IHonuaStudioReportsClient.RenderReportAsync'],
-        "note": 'Read/render only: retrieves and renders (Markdown/HTML) a structured analysis report for an already-completed job. The SDK does not submit or configure the analytics/report-generating job itself -- that goes through the generic IHonuaProcessesClient/IHonuaProcessGrpcClient job submission, not a typed analytics wrapper.',
-    },
-    {
         "key": 'enrichment.datasets',
         "status": 'partial',
         "entrypoints": ['Honua.Sdk.Abstractions.Data.IHonuaEnrichmentDataClient'],
         "note": 'Honua.Sdk.Abstractions ships IHonuaEnrichmentDataClient as a provider-neutral contract (GetEnrichmentMetadataAsync/EnrichAsync), but this SDK contains no concrete HTTP-backed implementation of it -- no HonuaEnrichmentDataClient class exists in src/ yet.',
-    },
-    {
-        "key": 'serve.elevation',
-        "status": 'partial',
-        "entrypoints": ['Honua.Sdk.Abstractions.Data.IHonuaElevationDataClient'],
-        "note": 'Same contract-only situation as enrichment.datasets: IHonuaElevationDataClient (SampleElevationAsync) is a shipped abstraction with no concrete implementing class in this SDK yet.',
-    },
-    {
-        "key": 'serve.wfs',
-        "status": 'partial',
-        "entrypoints": ['Honua.Sdk.OgcFeatures.Wfs.IHonuaWfsClient'],
-        "note": 'WFS 2.0 read/query only (GetCapabilitiesAsync, DescribeFeatureTypeAsync, GetFeaturesAsync, hits-only count, auto-paging). No WFS-T Transaction (insert/update/delete) support ships in this SDK.',
     },
     {
         "key": 'serve.3d-tiles-scene',

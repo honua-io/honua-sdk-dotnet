@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using NetTopologySuite.Geometries;
 using NtsGeometry = NetTopologySuite.Geometries.Geometry;
 
@@ -9,6 +10,7 @@ namespace Honua.Sdk.Geometry.Vector.Internal;
 internal static class FlatGeobufBinaryDecoder
 {
     private const int PackedRTreeNodeSizeBytes = 40;
+    private const int PartOffsetSizeBytes = 4;
     private static ReadOnlySpan<byte> MagicPrefix => [0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62];
 
     internal static void ValidateMagic(ReadOnlySpan<byte> magic)
@@ -52,17 +54,21 @@ internal static class FlatGeobufBinaryDecoder
             return 0;
         }
 
-        ulong nodeSize = Math.Max(indexNodeSize, (ushort)2);
-        var levelSize = featuresCount;
+        UInt128 nodeSize = Math.Max(indexNodeSize, (ushort)2);
+        UInt128 levelSize = featuresCount;
         var totalNodes = levelSize;
         do
         {
             levelSize = (levelSize + nodeSize - 1) / nodeSize;
-            totalNodes = checked(totalNodes + levelSize);
+            totalNodes += levelSize;
+            if (totalNodes > ulong.MaxValue / PackedRTreeNodeSizeBytes)
+            {
+                throw new InvalidDataException("FlatGeobuf spatial index size overflows supported bounds.");
+            }
         }
         while (levelSize > 1);
 
-        return checked(totalNodes * PackedRTreeNodeSizeBytes);
+        return (ulong)(totalNodes * PackedRTreeNodeSizeBytes);
     }
 
     internal static VectorPayloadFeature DecodeFeature(
@@ -78,7 +84,7 @@ internal static class FlatGeobufBinaryDecoder
         NtsGeometry? geometry = null;
         if (table.TryReadTable(0, out var geomTable))
         {
-            geometry = DecodeGeometry(geomTable, header.GeometryType, factory);
+            geometry = DecodeGeometry(geomTable, header.GeometryType, new PartContext(factory, new PartBudget(buffer.Length / PartOffsetSizeBytes)));
         }
 
         var propertiesBytes = table.ReadByteVector(1);
@@ -128,18 +134,12 @@ internal static class FlatGeobufBinaryDecoder
 
         if (code > 0)
         {
-            var authority = string.IsNullOrWhiteSpace(org) ? "EPSG" : org;
-            var srid = string.Equals(authority, "EPSG", StringComparison.OrdinalIgnoreCase) ? code : (int?)null;
-            return ($"{authority}:{code}", srid);
+            return AuthorityCrs.Resolve(org, code.ToString(CultureInfo.InvariantCulture));
         }
 
         if (!string.IsNullOrWhiteSpace(org) && !string.IsNullOrWhiteSpace(codeString))
         {
-            var srid = string.Equals(org, "OGC", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(codeString, "CRS84", StringComparison.OrdinalIgnoreCase)
-                    ? 4326
-                    : (int?)null;
-            return ($"{org}:{codeString}", srid);
+            return AuthorityCrs.Resolve(org, codeString);
         }
 
         return (crsTable.ReadString(2), null);
@@ -148,8 +148,9 @@ internal static class FlatGeobufBinaryDecoder
     private static NtsGeometry? DecodeGeometry(
         FlatBufferTableReader geomTable,
         FlatGeobufGeometryType headerType,
-        GeometryFactory factory)
+        PartContext context)
     {
+        var factory = context.Factory;
         var type = (FlatGeobufGeometryType)geomTable.ReadByte(6);
         if (type == FlatGeobufGeometryType.Unknown)
         {
@@ -163,12 +164,21 @@ internal static class FlatGeobufBinaryDecoder
         {
             FlatGeobufGeometryType.Point => coords.Length > 0 ? factory.CreatePoint(coords[0]) : factory.CreatePoint(),
             FlatGeobufGeometryType.LineString => factory.CreateLineString(coords),
-            FlatGeobufGeometryType.Polygon => BuildPolygon(coords, ends, factory),
+            FlatGeobufGeometryType.Polygon or FlatGeobufGeometryType.Triangle => BuildPolygon(coords, ends, factory),
             FlatGeobufGeometryType.MultiPoint => factory.CreateMultiPointFromCoords(coords),
             FlatGeobufGeometryType.MultiLineString => BuildMultiLineString(coords, ends, factory),
-            FlatGeobufGeometryType.MultiPolygon => BuildMultiPolygon(geomTable, factory),
-            FlatGeobufGeometryType.GeometryCollection => BuildGeometryCollection(geomTable, factory),
-            _ => coords.Length == 1 ? factory.CreatePoint(coords[0]) : null,
+            FlatGeobufGeometryType.MultiPolygon or FlatGeobufGeometryType.PolyhedralSurface => BuildMultiPolygon(geomTable, context),
+            FlatGeobufGeometryType.GeometryCollection => factory.CreateGeometryCollection([.. DecodeParts<NtsGeometry>(geomTable, context)]),
+            FlatGeobufGeometryType.CircularString => factory.CreateLineString(CurvePositions.FromArcs(coords)),
+            FlatGeobufGeometryType.CompoundCurve => factory.CreateLineString(
+                CurvePositions.Join(DecodeParts<LineString>(geomTable, context).Select(static part => part.Coordinates))),
+            FlatGeobufGeometryType.CurvePolygon => BuildCurvePolygon(geomTable, context),
+            FlatGeobufGeometryType.MultiCurve => factory.CreateMultiLineString([.. DecodeParts<LineString>(geomTable, context)]),
+            FlatGeobufGeometryType.MultiSurface => factory.CreateMultiPolygon([.. DecodeParts<Polygon>(geomTable, context)]),
+            FlatGeobufGeometryType.Tin => factory.CreateMultiPolygon(
+                [.. RingsOf(coords, ends).Select(triangle => factory.CreatePolygon(EnsureClosedRing(triangle)))]),
+            FlatGeobufGeometryType.Unknown when coords.Length <= 1 && !geomTable.TryGetTableVector(7, out _, out _) => coords.Length == 1 ? factory.CreatePoint(coords[0]) : null,
+            _ => throw new NotSupportedException($"The FlatGeobuf geometry type '{type}' is not supported."),
         };
     }
 
@@ -248,42 +258,64 @@ internal static class FlatGeobufBinaryDecoder
         return factory.CreateMultiLineString(lines);
     }
 
-    private static MultiPolygon BuildMultiPolygon(FlatBufferTableReader geomTable, GeometryFactory factory)
+    private static MultiPolygon BuildMultiPolygon(FlatBufferTableReader geomTable, PartContext context)
     {
-        if (!geomTable.TryGetTableVector(7, out var dataPos, out var count))
+        if (!TryGetParts(geomTable, out var dataPos, out var count))
         {
-            return factory.CreateMultiPolygon();
+            return context.Factory.CreateMultiPolygon();
         }
 
+        context.Budget.Take(count);
         var polygons = new Polygon[count];
         for (var i = 0; i < count; i++)
         {
             var partTable = geomTable.ReadTableVectorElement(dataPos, i);
-            polygons[i] = BuildPolygon(BuildCoordinates(partTable), partTable.ReadUInt32Vector(0), factory);
+            polygons[i] = BuildPolygon(BuildCoordinates(partTable), partTable.ReadUInt32Vector(0), context.Factory);
         }
 
-        return factory.CreateMultiPolygon(polygons);
+        return context.Factory.CreateMultiPolygon(polygons);
     }
 
-    private static GeometryCollection BuildGeometryCollection(FlatBufferTableReader geomTable, GeometryFactory factory)
+    private static Polygon BuildCurvePolygon(FlatBufferTableReader geomTable, PartContext context)
     {
-        if (!geomTable.TryGetTableVector(7, out var dataPos, out var count))
+        LinearRing[] rings = [.. DecodeParts<LineString>(geomTable, context).Select(ring => context.Factory.CreateLinearRing(ring.Coordinates))];
+        return context.Factory.CreatePolygon(rings.FirstOrDefault(), [.. rings.Skip(1)]);
+    }
+
+    private static bool TryGetParts(FlatBufferTableReader geomTable, out int dataPos, out int count)
+    {
+        var hasParts = geomTable.TryGetTableVector(7, out dataPos, out count);
+        return hasParts || geomTable.ReadDoubleVector(1).Length == 0
+            ? hasParts
+            : throw new InvalidDataException("A FlatGeobuf geometry of several parts holds positions but no parts.");
+    }
+
+    private static List<T> DecodeParts<T>(FlatBufferTableReader geomTable, PartContext context)
+        where T : NtsGeometry
+    {
+        var parts = new List<T>();
+        if (!TryGetParts(geomTable, out var dataPos, out var count))
         {
-            return factory.CreateGeometryCollection();
+            return parts;
         }
 
-        var parts = new List<NtsGeometry>(count);
+        var inner = context.Nest();
+        context.Budget.Take(count);
         for (var i = 0; i < count; i++)
         {
-            var partTable = geomTable.ReadTableVectorElement(dataPos, i);
-            if (DecodeGeometry(partTable, FlatGeobufGeometryType.Unknown, factory) is { } parsed)
+            var part = DecodeGeometry(geomTable.ReadTableVectorElement(dataPos, i), FlatGeobufGeometryType.Unknown, inner);
+            if (part is not null)
             {
-                parts.Add(parsed);
+                parts.Add(part as T ?? throw new InvalidDataException($"A FlatGeobuf geometry holds a {part.GeometryType} where a {typeof(T).Name} belongs."));
             }
         }
 
-        return factory.CreateGeometryCollection([.. parts]);
+        return parts;
     }
+
+    // Writers leave out the ends of a single ring.
+    private static List<Coordinate[]> RingsOf(Coordinate[] coords, uint[] ends)
+        => ends.Length == 0 && coords.Length > 0 ? [coords] : SliceRanges(coords, ends);
 
     private static List<Coordinate[]> SliceRanges(Coordinate[] coords, uint[] ends)
     {
@@ -291,11 +323,12 @@ internal static class FlatGeobufBinaryDecoder
         var start = 0;
         for (var i = 0; i < ends.Length; i++)
         {
-            var end = checked((int)ends[i]);
-            if (end < start || end > coords.Length)
+            if (ends[i] > (uint)coords.Length || (int)ends[i] < start)
             {
                 throw new InvalidDataException("FlatGeobuf geometry ring/part end index is out of bounds.");
             }
+
+            var end = (int)ends[i];
 
             result.Add(coords[start..end]);
             start = end;
@@ -320,5 +353,30 @@ internal static class FlatGeobufBinaryDecoder
         Array.Copy(ring, closed, ring.Length);
         closed[^1] = ring[0].Copy();
         return closed;
+    }
+
+    // The parts are decoded recursively, and a stack overflow cannot be caught.
+    private readonly record struct PartContext(GeometryFactory Factory, PartBudget Budget, int Depth = 0)
+    {
+        private const int DeepestNesting = 64;
+
+        public PartContext Nest() => Depth < DeepestNesting
+            ? this with { Depth = Depth + 1 }
+            : throw new NotSupportedException($"The FlatGeobuf geometry nests parts deeper than {DeepestNesting} levels.");
+    }
+
+    // Each part takes an offset in the message. A message that yields more parts reads the same ones again.
+    private sealed class PartBudget(int partsLeft)
+    {
+        private int _partsLeft = partsLeft;
+
+        public void Take(int count)
+        {
+            _partsLeft -= count;
+            if (_partsLeft < 0)
+            {
+                throw new InvalidDataException("The FlatGeobuf geometry refers to the same parts more than once.");
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
 using System.Text;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Cog.Extensions;
@@ -69,7 +70,7 @@ public sealed class PmTilesAndZarrClientTests
     [Fact]
     public async Task ZarrV3_ReadsMetadataAttributesAndDecompressedChunk()
     {
-        var rawChunk = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var rawChunk = MemoryMarshal.AsBytes(Enumerable.Range(0, 50 * 50).Select(value => (float)value).ToArray().AsSpan()).ToArray();
         using var handler = CreateZarrV3Handler(GzipCompress(rawChunk));
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
         var client = new HonuaZarrClient(http);
@@ -94,7 +95,7 @@ public sealed class PmTilesAndZarrClientTests
     [Fact]
     public async Task ZarrV2_FallsBackToDotZarrayAndDotZattrsAndReadsChunk()
     {
-        var chunkBytes = new byte[] { 10, 20, 30, 40 };
+        var chunkBytes = MemoryMarshal.AsBytes(Enumerable.Range(0, 32 * 32).Select(value => (float)value).ToArray().AsSpan()).ToArray();
         using var handler = CreateZarrV2Handler(chunkBytes);
         using var http = new HttpClient(handler);
         var client = new HonuaZarrClient(http);

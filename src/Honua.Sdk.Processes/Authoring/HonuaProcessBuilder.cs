@@ -213,16 +213,21 @@ public sealed class HonuaProcessParameterBuilder
         return this;
     }
 
-    internal HonuaProcessParameter Build() => new()
+    internal HonuaProcessParameter Build()
     {
-        Name = _name,
-        ValueType = _valueType,
-        DisplayName = _displayName,
-        Description = _description,
-        Required = _required,
-        DefaultValue = _defaultValue,
-        AllowedValues = _allowedValues is null ? null : [.. _allowedValues]
-    };
+        var parameter = new HonuaProcessParameter
+        {
+            Name = _name,
+            ValueType = _valueType,
+            DisplayName = _displayName,
+            Description = _description,
+            Required = _required,
+            DefaultValue = _defaultValue,
+            AllowedValues = _allowedValues is null ? null : [.. _allowedValues]
+        };
+        _ = parameter.ToSchema();
+        return parameter;
+    }
 }
 
 /// <summary>

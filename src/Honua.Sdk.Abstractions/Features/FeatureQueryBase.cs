@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
+
 namespace Honua.Sdk.Abstractions.Features;
 
 /// <summary>Shared query criteria for provider-neutral feature queries.</summary>
@@ -9,10 +11,10 @@ public abstract record FeatureQueryBase
     /// <summary>Filter language. Provider default uses the wrapped client's native default.</summary>
     public FeatureFilterLanguage FilterLanguage { get; init; } = FeatureFilterLanguage.ProviderDefault;
 
-    /// <summary>Feature identifiers for providers with string IDs.</summary>
+    /// <summary>Feature identifiers for providers with string IDs. An empty list selects no rows.</summary>
     public IReadOnlyList<string>? FeatureIds { get; init; }
 
-    /// <summary>Numeric feature identifiers to filter by.</summary>
+    /// <summary>Numeric feature identifiers to filter by. An empty list selects no rows.</summary>
     public IReadOnlyList<long>? Ids { get; init; }
 
     /// <summary>Fields/properties to include in the response.</summary>
@@ -24,8 +26,22 @@ public abstract record FeatureQueryBase
     /// <summary>Zero-based offset of the first returned record.</summary>
     public int? Offset { get; init; }
 
-    /// <summary>Maximum number of records to return.</summary>
+    /// <summary>Maximum number of records to return in total, across all pages.</summary>
     public int? Limit { get; init; }
+
+    /// <summary>Maximum number of records to request in one page.</summary>
+    public int? PageSize
+    {
+        get;
+        init => field = PagingArguments.RequirePositive(value, nameof(PageSize));
+    }
+
+    /// <summary>Number of pages to read at most. When more remain, the last page reports <see cref="FeatureQueryResult.HasMoreResults"/>.</summary>
+    public int? MaxPages
+    {
+        get;
+        init => field = PagingArguments.RequirePositive(value, nameof(MaxPages));
+    }
 
     /// <summary>Provider-native order-by expression.</summary>
     public string? OrderBy { get; init; }
@@ -60,6 +76,18 @@ public abstract record FeatureQueryBase
     /// <summary>Optional explicit geometry spatial filter.</summary>
     public FeatureSpatialFilter? SpatialFilter { get; init; }
 
-    /// <summary>Optional output coordinate reference system identifier.</summary>
+    /// <summary>Optional output coordinate reference system identifier. <see cref="FeatureQueryResult.Crs"/> states what the server returned.</summary>
     public string? OutputCrs { get; init; }
+
+    /// <summary>Name of the version to read, or null for the default version. A provider without versions refuses a name.</summary>
+    public string? VersionName { get; init; }
+
+    internal void ThrowIfVersion(string queries)
+    {
+        if (VersionName is not null)
+        {
+            throw new NotSupportedException(
+                $"{queries} always read the default version. Query the GeoServices FeatureServer to read version '{VersionName}'.");
+        }
+    }
 }

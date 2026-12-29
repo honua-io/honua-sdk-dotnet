@@ -21,7 +21,7 @@ namespace Honua.Sdk.AI;
 /// <summary>Honua SDK client dependencies supplied to <see cref="HonuaAgentToolkit"/>.</summary>
 public sealed record HonuaAgentClients
 {
-    /// <summary>Optional target server origin validated against <see cref="HonuaAgentSafetyPolicy"/> SSRF and allowlist rules.</summary>
+    /// <summary>Origin that hand-built clients connect to; clients registered with an <c>AddHonua*</c> method use their own origin instead.</summary>
     public Uri? TargetOrigin { get; init; }
 
     /// <summary>Optional protocol-neutral source factory powering gRPC-first <c>honua_query_features</c> and <c>honua_describe_layer</c>.</summary>
@@ -53,6 +53,8 @@ public sealed record HonuaAgentClients
 
     /// <summary>Optional read-only Admin Observability client powering <c>honua_admin_diagnostics</c>.</summary>
     public IHonuaAdminObservabilityClient? AdminObservabilityClient { get; init; }
+
+    internal HonuaAgentClientOrigins Origins { get; init; } = new();
 }
 
 /// <summary>Configuration options for <see cref="HonuaAgentToolkit"/>.</summary>
@@ -64,7 +66,7 @@ public sealed class HonuaAgentToolkitOptions
     /// <summary>Optional custom tool registry; defaults to <see cref="HonuaAgentToolRegistry.CreateDefault"/>.</summary>
     public HonuaAgentToolRegistry? Registry { get; set; }
 
-    /// <summary>Optional target Honua origin validated before each tool call.</summary>
+    /// <summary>Origin that clients without a registered origin connect to; it never replaces the origin of a registered client.</summary>
     public Uri? TargetOrigin { get; set; }
 }
 
@@ -76,11 +78,16 @@ public sealed class HonuaAgentToolkit
     /// <summary>Initializes a new <see cref="HonuaAgentToolkit"/> with Honua clients and optional safety/registry options.</summary>
     public HonuaAgentToolkit(HonuaAgentClients clients, HonuaAgentToolkitOptions? options = null)
     {
-        _clients = clients ?? throw new ArgumentNullException(nameof(clients));
+        ArgumentNullException.ThrowIfNull(clients);
         var cfg = options ?? new HonuaAgentToolkitOptions();
+        _clients = clients with
+        {
+            TargetOrigin = clients.TargetOrigin ?? cfg.TargetOrigin,
+            FeatureQueryClient = HonuaToolClients.CanAddressLayers(clients.FeatureQueryClient?.ProviderName) ? clients.FeatureQueryClient : null,
+            FeatureDescriptorClient = HonuaToolClients.CanAddressLayers(clients.FeatureDescriptorClient?.ProviderName) ? clients.FeatureDescriptorClient : null,
+        };
         Policy = cfg.Policy ?? new HonuaAgentSafetyPolicy();
         Registry = cfg.Registry ?? HonuaAgentToolRegistry.CreateDefault();
-        TargetOrigin = clients.TargetOrigin ?? cfg.TargetOrigin;
     }
 
     /// <summary>Active safety policy enforced on every tool call.</summary>
@@ -89,24 +96,48 @@ public sealed class HonuaAgentToolkit
     /// <summary>Active tool specification registry.</summary>
     public HonuaAgentToolRegistry Registry { get; }
 
-    /// <summary>Optional target Honua origin validated before tool execution.</summary>
-    public Uri? TargetOrigin { get; }
+    /// <summary>Declared origin of the clients that have no registered origin of their own.</summary>
+    public Uri? TargetOrigin => _clients.TargetOrigin;
 
-    /// <summary>Returns all registered tools permitted by <see cref="Policy"/>.</summary>
-    public IReadOnlyList<HonuaToolSpec> ListTools() => Registry.ListTools(Policy);
+    /// <summary>Returns the registered tools that <see cref="Policy"/> permits and a configured client can serve, and says why each other tool is left out.</summary>
+    public HonuaToolCollection ListTools()
+    {
+        var available = new List<HonuaToolSpec>();
+        var omitted = new List<HonuaOmittedTool>();
+        foreach (var spec in Registry.ListTools())
+        {
+            if (FindOmissionReason(spec) is { } reason)
+            {
+                omitted.Add(new HonuaOmittedTool { Name = spec.Name, Reason = reason });
+            }
+            else
+            {
+                available.Add(spec);
+            }
+        }
 
-    /// <summary>Returns AOT-safe <see cref="AIFunction"/> instances for every tool permitted by <see cref="Policy"/>.</summary>
+        return new HonuaToolCollection(available, omitted, available.Count == 0 ? DescribeEmptyList(omitted) : null);
+    }
+
+    /// <summary>Returns AOT-safe <see cref="AIFunction"/> instances for every tool in <see cref="ListTools"/>.</summary>
     public IReadOnlyList<AIFunction> GetAIFunctions()
         => ListTools().Select(spec => (AIFunction)new HonuaAgentAIFunction(this, spec)).ToArray();
 
-    /// <summary>Exports policy-permitted tools in Model Context Protocol (MCP) JSON format.</summary>
-    public IReadOnlyList<JsonElement> ToMcpTools() => Registry.ToMcpTools(Policy);
+    /// <summary>Returns the toolkit's functions followed by each bridged function whose name is not taken yet, so every name occurs once.</summary>
+    public IReadOnlyList<AIFunction> GetAIFunctions(IEnumerable<AIFunction> bridgedFunctions)
+    {
+        ArgumentNullException.ThrowIfNull(bridgedFunctions);
+        return GetAIFunctions().Concat(bridgedFunctions).DistinctBy(static function => function.Name, StringComparer.Ordinal).ToArray();
+    }
 
-    /// <summary>Exports policy-permitted tools in OpenAI function-calling JSON format.</summary>
-    public IReadOnlyList<JsonElement> ToOpenAiTools() => Registry.ToOpenAiTools(Policy);
+    /// <summary>Exports the tools in <see cref="ListTools"/> in Model Context Protocol (MCP) JSON format.</summary>
+    public IReadOnlyList<JsonElement> ToMcpTools() => ListTools().Select(static spec => spec.ToMcpTool()).ToArray();
 
-    /// <summary>Exports policy-permitted tools in Anthropic tool-use JSON format.</summary>
-    public IReadOnlyList<JsonElement> ToAnthropicTools() => Registry.ToAnthropicTools(Policy);
+    /// <summary>Exports the tools in <see cref="ListTools"/> in OpenAI function-calling JSON format.</summary>
+    public IReadOnlyList<JsonElement> ToOpenAiTools() => ListTools().Select(static spec => spec.ToOpenAiTool()).ToArray();
+
+    /// <summary>Exports the tools in <see cref="ListTools"/> in Anthropic tool-use JSON format.</summary>
+    public IReadOnlyList<JsonElement> ToAnthropicTools() => ListTools().Select(static spec => spec.ToAnthropicTool()).ToArray();
 
     /// <summary>Executes a registered Honua tool under <see cref="Policy"/> and returns a deterministic <see cref="HonuaToolResult"/> envelope.</summary>
     public async Task<HonuaToolResult> InvokeAsync(
@@ -123,7 +154,7 @@ public sealed class HonuaAgentToolkit
             throw;
         }
         catch (Exception ex) when (ex is HonuaException or TimeoutException or KeyNotFoundException
-            or ArgumentException or InvalidOperationException or NotSupportedException or HttpRequestException)
+            or ArgumentException or ArithmeticException or InvalidOperationException or NotSupportedException or HttpRequestException)
         {
             return new HonuaToolResult
             {
@@ -134,43 +165,60 @@ public sealed class HonuaAgentToolkit
         }
     }
 
+    private string? FindOmissionReason(HonuaToolSpec spec)
+    {
+        if (!Policy.IsToolPermitted(spec))
+        {
+            return "HonuaAgentSafetyPolicy does not permit this tool.";
+        }
+
+        try
+        {
+            Policy.ValidateOrigin(HonuaToolClients.RequireOrigin(_clients, spec.Name), spec.Name);
+            return null;
+        }
+        catch (Exception ex) when (ex is HonuaAgentSafetyViolation or InvalidOperationException or NotSupportedException)
+        {
+            return HonuaToolErrorSerializer.Serialize(ex).Message;
+        }
+    }
+
+    private string DescribeEmptyList(List<HonuaOmittedTool> omitted)
+        => HonuaToolClients.AnyConfigured(_clients)
+            ? string.Join(' ', omitted.Select(static tool => tool.Reason).Distinct(StringComparer.Ordinal).DefaultIfEmpty("No tool is registered."))
+            : "No Honua client is configured, so no tool can run. Register one with an AddHonua* method, or set one on HonuaAgentClients.";
+
     private async Task<HonuaToolResult> ExecuteAuthorizedAsync(
         string toolName,
         IReadOnlyDictionary<string, JsonElement>? arguments,
         CancellationToken cancellationToken)
     {
         var spec = Registry.Get(toolName);
-        var targetOrigin = RequireTargetOrigin(toolName);
-        await Policy.ValidateOriginAsync(targetOrigin, toolName, cancellationToken).ConfigureAwait(false);
+        var origin = HonuaToolClients.RequireOrigin(_clients, toolName);
+        await Policy.ValidateOriginAsync(origin, toolName, cancellationToken).ConfigureAwait(false);
 
-        var boundedArgs = await Policy
-            .AuthorizeAsync(spec, arguments ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal), cancellationToken)
-            .ConfigureAwait(false);
+        var requested = arguments ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        Policy.RequirePermitted(spec);
+        HonuaToolArgumentValidator.Require(toolName, spec.InputSchema, requested);
+        var boundedArgs = await Policy.AuthorizeAsync(spec, requested, cancellationToken).ConfigureAwait(false);
         var outcome = await HonuaToolDispatch
             .DispatchAsync(new DispatchContext(_clients, Policy.MaxFeatures), (toolName, boundedArgs), cancellationToken)
             .ConfigureAwait(false);
 
-        var sanitized = HonuaAgentSafetyPolicy.SanitizeJsonElement(outcome.Data);
-        var responseBytes = Policy.EnforceResponseBudget(toolName, sanitized);
+        var isTruncated = outcome.Truncated || Policy.FindLoweredLimit(spec, requested) is not null;
+        var data = Policy.ReplaceOversizedAnswer(spec, outcome.Data) ?? outcome.Data;
         return new HonuaToolResult
         {
             Tool = toolName,
             Ok = true,
-            Data = sanitized,
+            Data = data,
             Metadata = new HonuaToolResultMetadata
             {
-                ResponseBytes = responseBytes,
-                Truncated = outcome.Truncated ? true : null,
+                ResponseBytes = HonuaJsonSanitizer.MeasureJsonBytes(data),
+                Truncated = isTruncated ? true : null,
+                AppliedLimit = isTruncated ? outcome.AppliedLimit : null,
+                AppliedLimits = outcome.AppliedLimits,
             },
         };
     }
-
-    private Uri RequireTargetOrigin(string toolName)
-        => TargetOrigin ?? throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-        {
-            ViolationCode = HonuaSafetyViolationCode.OriginNotAllowed,
-            ToolName = toolName,
-            Message = "TargetOrigin is required by HonuaAgentSafetyPolicy before invoking tools.",
-            Guidance = "Set TargetOrigin on HonuaAgentClients or HonuaAgentToolkitOptions (or register a single-origin Honua client in DI) and ensure AllowAutoRedirect = false.",
-        });
 }

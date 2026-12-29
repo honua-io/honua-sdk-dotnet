@@ -22,11 +22,8 @@ public sealed class GeoJsonFeatureCollectionHandler : IWfsOutputFormatHandler<Wf
             WfsJsonContext.Default.WfsGeoJsonFeatureCollection,
             cancellationToken).ConfigureAwait(false);
 
-        if (wire is null)
-        {
-            return new WfsFeatureCollection();
-        }
-
-        return wire.ToPublicModel();
+        return wire?.Features is null
+            ? throw new JsonException("The document has no features member.")
+            : wire.ToPublicModel();
     }
 }

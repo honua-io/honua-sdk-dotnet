@@ -1,5 +1,7 @@
 # Honua.Sdk.Offline
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 Provider-neutral offline sync engine. Pulls feature pages from any
 `IHonuaFeatureQueryClient`, applies queued edits through `IHonuaFeatureEditClient`,
 and tracks conflicts, checkpoints, retries, and state through the storage
@@ -25,21 +27,18 @@ using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline;
 using Honua.Sdk.Offline.Abstractions;
 
-// Bring your own provider-neutral query/edit clients (FeatureServer, gRPC, OGC, ...)
+// Bring the feature clients of every protocol in the package (gRPC, WFS, OGC API Features, ...)
 // plus the storage adapters from your host (SQLite, IndexedDB, in-memory, ...).
-IHonuaFeatureQueryClient queryClient = /* from your provider package */;
-IHonuaFeatureEditClient editClient = /* from your provider package */;
+IHonuaFeatureQueryClient[] queryClients = [/* from your provider packages */];
+IHonuaFeatureEditClient[] editClients = [/* from your provider packages */];
 IOfflineFeatureStore featureStore = /* host-provided */;
 IOfflineChangeJournal changeJournal = /* host-provided */;
 IOfflineSyncCheckpointStore checkpoints = /* host-provided */;
 
 var engine = new OfflineSyncEngine(
-    queryClient,
-    editClient,
-    featureStore,
-    changeJournal,
-    checkpoints,
-    new OfflineSyncEngineOptions());
+    queryClients,
+    editClients,
+    new OfflineSyncStores(featureStore, changeJournal, checkpoints));
 
 var manifest = new OfflinePackageManifest
 {

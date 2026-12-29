@@ -60,8 +60,10 @@ public sealed class FeatureReadProtocolIntegrationTests(ProtocolIntegrationFixtu
             _fixture.Options.ServiceName, _fixture.Options.LayerId,
             new FeatureServerQueryParams
             {
-                Where = "1=1", Format = FeatureServerFormat.Json,
-                ResultRecordCount = 2, ReturnGeometry = false
+                Where = "1=1",
+                Format = FeatureServerFormat.Json,
+                ResultRecordCount = 2,
+                ReturnGeometry = false
             }, timeout.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
@@ -86,7 +88,9 @@ public sealed class FeatureReadProtocolIntegrationTests(ProtocolIntegrationFixtu
             _fixture.Options.ServiceName, _fixture.Options.LayerId,
             new FeatureServerQueryParams
             {
-                Where = "1=1", ResultRecordCount = 1, ReturnGeometry = false,
+                Where = "1=1",
+                ResultRecordCount = 1,
+                ReturnGeometry = false,
                 OrderByFields = layer.ObjectIdField
             }, timeout.Token).ConfigureAwait(false))
         {

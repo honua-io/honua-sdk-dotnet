@@ -4,10 +4,12 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http.Headers;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Internal;
 using Honua.Sdk.Cog.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Cog;
 
@@ -175,37 +177,73 @@ public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Reads a bounded spatial window via minimal tile HTTP Range requests.</summary>
-    public async Task<CogWindowData> ReadWindowAsync(
+    public Task<CogWindowData> ReadWindowAsync(
         CogWindowRequest request,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        return ReadWindowAsync(request, CogWindowSampling.Default, cancellationToken);
+    }
+
+    internal async Task<CogWindowData> ReadWindowAsync(
+        CogWindowRequest request,
+        CogWindowSampling sampling,
+        CancellationToken cancellationToken)
+    {
         CogWindowReader.ValidateWindowRequest(request, _tracker.Limits);
         var metadata = await InspectAsync(cancellationToken).ConfigureAwait(false);
-        var plan = CogWindowReader.PlanWindowRead(metadata, request);
+        var plan = CogWindowReader.PlanWindowRead(metadata, request, sampling);
         CogWindowReader.ValidateDecodedBudget(plan, metadata, _tracker.Limits);
 
-        var decodedTiles = new Dictionary<(int Col, int Row), byte[]>(plan.Tiles.Count);
-        foreach (var target in plan.Tiles)
-        {
-            var compressed = await ReadRangeAsync(new RangeRead("window", target.Offset, target.Length), cancellationToken)
-                .ConfigureAwait(false);
-            decodedTiles[(target.TileCol, target.TileRow)] = CogWindowReader.DecodeTileBytes(
-                compressed,
-                new CogTileDecodeSpec(metadata, plan.Overview, _tracker.Limits.MaxDecodedBytes));
-        }
-
-        var rawSamples = CogWindowReader.AssembleWindow(plan, decodedTiles, metadata);
+        var decodedTiles = await ReadTilesAsync(plan, metadata, cancellationToken).ConfigureAwait(false);
+        var window = new CogWindowAssembler(plan, metadata, decodedTiles).Assemble();
         return new CogWindowData
         {
             Width = request.Width,
             Height = request.Height,
-            BandCount = metadata.BandCount,
+            BandCount = sampling.OutputBandCount(metadata.BandCount),
             PixelType = metadata.PixelType,
             Bounds = request.Bounds,
-            Crs = metadata.Srid is { } srid ? $"EPSG:{srid}" : null,
-            RawSamples = rawSamples,
+            Crs = HonuaSpatialReference.LabelFor(metadata.Srid),
+            RawSamples = window.Samples,
+            ValidityMask = window.Validity,
             Transfer = _tracker.Snapshot(),
         };
+    }
+
+    private async Task<CogDecodedTiles> ReadTilesAsync(
+        CogWindowPlan plan,
+        CogMetadata metadata,
+        CancellationToken cancellationToken)
+    {
+        var decodeSpec = new CogTileDecodeSpec(metadata, plan.Overview, _tracker.Limits.MaxDecodedBytes);
+        return new CogDecodedTiles
+        {
+            Samples = await ReadTilesAsync(
+                plan.Tiles,
+                compressed => CogTileCodec.DecodeTileBytes(compressed, decodeSpec),
+                cancellationToken).ConfigureAwait(false),
+            Mask = await ReadTilesAsync(
+                plan.MaskTiles,
+                compressed => CogTileCodec.DecodeMaskTileBytes(compressed, plan.Overview.Mask!),
+                cancellationToken).ConfigureAwait(false),
+        };
+    }
+
+    private async Task<Dictionary<(int Column, int Row), byte[]>> ReadTilesAsync(
+        IReadOnlyList<CogTileSliceTarget> targets,
+        Func<byte[], byte[]> decode,
+        CancellationToken cancellationToken)
+    {
+        var tiles = new Dictionary<(int Column, int Row), byte[]>(targets.Count);
+        foreach (var target in targets)
+        {
+            var compressed = await ReadRangeAsync(new RangeRead("window", target.Offset, target.Length), cancellationToken)
+                .ConfigureAwait(false);
+            tiles[(target.TileCol, target.TileRow)] = decode(compressed);
+        }
+
+        return tiles;
     }
 
     /// <summary>Fetches a managed server-rendered tile for a cloud-raster-bound session.</summary>
@@ -252,38 +290,16 @@ public sealed class HonuaCogSession : IDisposable, IAsyncDisposable
 
         var meta = _tracker.PrepareRange(range.Purpose, range.Offset, range.Length);
         using var request = BuildRangeRequest(_cogUri, meta, _headers);
-        using var timeoutCts = CreateRequestTimeoutSource(cancellationToken);
-        var effectiveToken = timeoutCts?.Token ?? cancellationToken;
-        try
-        {
-            using var response = await _httpClient
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, effectiveToken)
-                .ConfigureAwait(false);
-            await _tracker.ValidateResponseHeadAsync(meta, response, effectiveToken).ConfigureAwait(false);
-            var bytes = await ReadBoundedStreamAsync(meta, response, effectiveToken).ConfigureAwait(false);
-            return _tracker.RecordResponseBody(meta, response, bytes);
-        }
-        catch (OperationCanceledException ex) when (timeoutCts is not null && !cancellationToken.IsCancellationRequested)
-        {
-            throw new HonuaTransportException("COG Range request timed out.", ex);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new HonuaTransportException("COG Range request failed.", ex, (int?)ex.StatusCode);
-        }
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+        await _tracker.ValidateResponseHeadAsync(meta, response, cancellationToken).ConfigureAwait(false);
+        var bytes = await ReadBoundedStreamAsync(meta, response, cancellationToken).ConfigureAwait(false);
+        return _tracker.RecordResponseBody(meta, response, bytes);
     }
 
-    private CancellationTokenSource? CreateRequestTimeoutSource(CancellationToken cancellationToken)
-    {
-        if (_timeout == Timeout.InfiniteTimeSpan || _timeout <= TimeSpan.Zero)
-        {
-            return null;
-        }
-
-        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        linked.CancelAfter(_timeout);
-        return linked;
-    }
+    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        _timeout == Timeout.InfiniteTimeSpan
+            ? _httpClient!.SendOrFailAsync(request, cancellationToken)
+            : _httpClient!.SendWithinAsync(request, new RequestLimits(request, new RequestTimeouts(_timeout)), cancellationToken);
 
     private async Task<byte[]> ReadBoundedStreamAsync(
         CogRangeRequestMeta meta,

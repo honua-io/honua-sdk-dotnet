@@ -24,12 +24,11 @@ public sealed partial class HonuaFeatureServerClient :
     IHonuaFeatureServerClient,
     IHonuaFeatureServerEditClient,
     IHonuaFeatureQueryClient,
-    IHonuaFeatureEditClient,
+    IHonuaIdempotentFeatureEditClient,
     IHonuaFeatureDescriptorClient,
     IHonuaFeatureAttachmentClient
 {
     private const int PostFallbackThreshold = 2000;
-    private const int MaxAutoPages = 100;
 
     private static readonly FeatureEditCapabilities ProviderEditCapabilities = new()
     {
@@ -37,6 +36,7 @@ public sealed partial class HonuaFeatureServerClient :
         SupportsUpdates = true,
         SupportsDeletes = true,
         SupportsRollbackOnFailure = true,
+        SupportsVersionedEditSessions = true,
         NativeSurface = "GeoServices FeatureServer applyEdits"
     };
 
@@ -56,6 +56,7 @@ public sealed partial class HonuaFeatureServerClient :
         SupportsStatistics = true,
         SupportsGroupBy = true,
         SupportsHaving = true,
+        SupportsVersions = true,
         NativeSurface = "GeoServices FeatureServer query"
     };
 
@@ -63,7 +64,6 @@ public sealed partial class HonuaFeatureServerClient :
     private readonly Uri? _rootAddress;
     private readonly string _servicesPath;
     private readonly string _serviceTypeSegment;
-    private readonly long _maxResponseBytes;
     private readonly ConcurrentDictionary<(string ServiceId, int LayerId), string> _objectIdFieldCache = new();
 
     /// <summary>Initializes a new instance addressing the default FeatureServer service root and response size ceiling.</summary>
@@ -91,8 +91,11 @@ public sealed partial class HonuaFeatureServerClient :
         _rootAddress = options.RootAddress;
         _servicesPath = (options.ServicesPath ?? string.Empty).Trim('/');
         _serviceTypeSegment = options.ServiceType.ToString();
-        _maxResponseBytes = options.MaxResponseBytes;
+        MaxResponseBytes = options.MaxResponseBytes;
     }
+
+    /// <summary>Largest answer that the client keeps in memory, in bytes.</summary>
+    public long MaxResponseBytes { get; }
 
     /// <summary>Gets the provider identifier for this FeatureServer client.</summary>
     public string ProviderName => "geoservices-featureserver";
@@ -132,18 +135,14 @@ public sealed partial class HonuaFeatureServerClient :
         string serviceId,
         int layerId,
         IReadOnlyList<FeatureServerFeature> features,
-        bool rollbackOnFailure = true,
+        FeatureServerEditOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(features);
         return ApplyEditsAsync(
             serviceId,
             layerId,
-            new FeatureServerEditRequest
-            {
-                Adds = features,
-                RollbackOnFailure = rollbackOnFailure
-            },
+            (options ?? new FeatureServerEditOptions()).ToRequest() with { Adds = features },
             cancellationToken);
     }
 
@@ -152,18 +151,14 @@ public sealed partial class HonuaFeatureServerClient :
         string serviceId,
         int layerId,
         IReadOnlyList<FeatureServerFeature> features,
-        bool rollbackOnFailure = true,
+        FeatureServerEditOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(features);
         return ApplyEditsAsync(
             serviceId,
             layerId,
-            new FeatureServerEditRequest
-            {
-                Updates = features,
-                RollbackOnFailure = rollbackOnFailure
-            },
+            (options ?? new FeatureServerEditOptions()).ToRequest() with { Updates = features },
             cancellationToken);
     }
 
@@ -172,18 +167,14 @@ public sealed partial class HonuaFeatureServerClient :
         string serviceId,
         int layerId,
         IReadOnlyList<long> objectIds,
-        bool rollbackOnFailure = true,
+        FeatureServerEditOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(objectIds);
         return ApplyEditsAsync(
             serviceId,
             layerId,
-            new FeatureServerEditRequest
-            {
-                Deletes = objectIds,
-                RollbackOnFailure = rollbackOnFailure
-            },
+            (options ?? new FeatureServerEditOptions()).ToRequest() with { Deletes = objectIds },
             cancellationToken);
     }
 
@@ -203,8 +194,7 @@ public sealed partial class HonuaFeatureServerClient :
 
         // JSON query formats, and any JSON content type, are buffered so a GeoServices
         // HTTP 200 {"error":...} envelope is not parsed as an empty feature set. A body
-        // with no error object (including {"features":[]}) still succeeds. Binary
-        // payloads stay streamed.
+        // with no error object (including {"features":[]}) still succeeds.
         using var response = await SendQueryAsync(
             serviceId,
             layerId,
@@ -217,14 +207,19 @@ public sealed partial class HonuaFeatureServerClient :
             || IsJsonMediaType(mediaType);
         if (inspectJson)
         {
-            var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+            var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
             using var jsonStream = new MemoryStream(Encoding.UTF8.GetBytes(body));
             return await VectorPayloadReaders.ReadAsync(jsonStream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await GeoServicesBinaryResponse
+            .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .ConfigureAwait(false);
+        using var stream = await GeoServicesBinaryResponse
+            .ReadBytesWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
+        return await VectorPayloadReaders.ReadAsync(
+            stream, vectorFormat, new VectorPayloadReadOptions { MaxPayloadBytes = MaxResponseBytes }, cancellationToken).ConfigureAwait(false);
     }
 
     private string ServicePath(string serviceId)

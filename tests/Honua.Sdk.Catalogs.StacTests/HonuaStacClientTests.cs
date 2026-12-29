@@ -1,11 +1,12 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
-using Honua.Sdk.Catalogs.Stac.Exceptions;
 using Honua.Sdk.Catalogs.Stac.Models;
 using Honua.Sdk.Catalogs.StacTests.Fixtures;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Catalogs.StacTests;
 
@@ -528,6 +529,43 @@ public sealed class HonuaStacClientTests
     }
 
     [Fact]
+    public async Task SearchPagesAsync_GetThenPost_PreservesFiltersAndFollowsDistinctTokensThroughEmptyPages()
+    {
+        var methods = new List<HttpMethod>();
+        var client = TestHelpers.CreateStacClient(async request =>
+        {
+            methods.Add(request.Method);
+            if (methods.Count > 1)
+            {
+                Assert.NotNull(request.Content);
+                using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync(CancellationToken.None));
+                Assert.Equal("imagery", body.RootElement.GetProperty("collections")[0].GetString());
+                Assert.Equal(1, body.RootElement.GetProperty("limit").GetInt32());
+                Assert.Equal(methods.Count, body.RootElement.GetProperty("token").GetInt32());
+            }
+
+            var links = methods.Count == 3
+                ? "[]"
+                : $$$"""[{"href":"https://honua.example.test/stac/search","rel":"next","method":"POST","merge":true,"body":{"token":{{{methods.Count + 1}}}}}]""";
+            var features = methods.Count == 2 ? "[]" : $$"""[{"type":"Feature","id":"scene-{{methods.Count}}"}]""";
+            return TestHelpers.CreateRawJsonResponse($$"""
+                {"type":"FeatureCollection","features":{{features}},
+                 "links":{{links}}}
+                """);
+        });
+
+        var ids = new List<string?>();
+        var query = new StacSearchQuery { Collections = ["imagery"], Limit = 1 };
+        await foreach (var page in client.SearchPagesAsync(query))
+        {
+            ids.Add(Assert.Single(page.Features!).Id);
+        }
+
+        Assert.Equal([HttpMethod.Get, HttpMethod.Post, HttpMethod.Post], methods);
+        Assert.Equal(["scene-1", "scene-3"], ids);
+    }
+
+    [Fact]
     public async Task SearchPagesAsync_PostThenFollowsNextLinkWithGet()
     {
         var calls = 0;
@@ -572,9 +610,6 @@ public sealed class HonuaStacClientTests
     [Fact]
     public async Task PostSearchPagesAsync_PostNextLink_RePostsWithMergedBody()
     {
-        // STAC API POST pagination: the next link advertises method:POST with a body carrying
-        // the continuation token. The pager must re-POST (not GET) and merge the link body onto
-        // the original search request body (token overrides/adds, original collections retained).
         var calls = 0;
         var methods = new List<HttpMethod>();
         var requestBodies = new List<string>();
@@ -596,6 +631,7 @@ public sealed class HonuaStacClientTests
                               "href": "https://honua.example.test/stac/search",
                               "rel": "next",
                               "method": "POST",
+                              "merge": true,
                               "body": { "token": "page-2-token" }
                           }
                       ]
@@ -632,35 +668,18 @@ public sealed class HonuaStacClientTests
     }
 
     [Fact]
-    public async Task SearchPagesAsync_SelfReferentialNextLink_TerminatesWithoutInfiniteLoop()
+    public async Task SearchPagesAsync_NextLinkRepeats_Throws()
     {
-        // Adversarial server: every page returns a next link equal to its own href.
-        // Visited-href tracking must stop paging instead of looping forever.
-        var calls = 0;
-        var client = TestHelpers.CreateStacClient(_ =>
-        {
-            calls++;
-            var json = """
+        var client = TestHelpers.CreateStacClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
             {
                 "type": "FeatureCollection",
                 "features": [{ "type": "Feature", "id": "scene-001" }],
-                "links": [
-                    { "href": "https://honua.example.test/stac/search?limit=1&offset=1", "rel": "next" }
-                ]
+                "links": [{ "href": "https://honua.example.test/stac/search?limit=1&offset=1", "rel": "next" }]
             }
-            """;
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(json));
-        });
+            """)));
 
-        var pages = new List<StacItemCollection>();
-        await foreach (var page in client.SearchPagesAsync(new StacSearchQuery { Limit = 1 }))
-        {
-            pages.Add(page);
-        }
-
-        // First page + one fetch of the next href, then the repeated href is detected and paging stops.
-        Assert.Equal(2, pages.Count);
-        Assert.Equal(2, calls);
+        await Assert.ThrowsAsync<HonuaHttpException>(async () =>
+            await client.SearchPagesAsync(new StacSearchQuery { Limit = 1 }).Take(10).CountAsync());
     }
 
     [Fact]
@@ -678,14 +697,15 @@ public sealed class HonuaStacClientTests
         var client = TestHelpers.CreateStacClient(_ =>
             Task.FromResult(TestHelpers.CreateRawJsonResponse(json)));
 
-        var ex = await Assert.ThrowsAsync<HonuaStacException>(async () =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var _ in client.SearchPagesAsync(new StacSearchQuery { Limit = 1 }))
             {
             }
         });
 
-        Assert.Equal(HttpStatusCode.BadGateway, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Contains("different origin", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -741,13 +761,13 @@ public sealed class HonuaStacClientTests
                 Content = new StringContent(json)
             }));
 
-        var ex = await Assert.ThrowsAsync<HonuaStacException>(() =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() =>
             client.SearchAsync(new StacSearchQuery { Bbox = [1, 2, 3, 4] }));
 
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
-        Assert.Equal("https://honua.example.test/problems/invalid-stac-query", ex.ProblemType);
-        Assert.Equal("Invalid STAC query", ex.ProblemTitle);
-        Assert.Equal("The bbox parameter is invalid.", ex.ProblemDetail);
+        Assert.Equal("https://honua.example.test/problems/invalid-stac-query", ex.ProblemDetails?.Type);
+        Assert.Equal("Invalid STAC query", ex.ProblemDetails?.Title);
+        Assert.Equal("The bbox parameter is invalid.", ex.ProblemDetails?.Detail);
         Assert.Contains("bbox parameter", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(json, ex.ResponseBody);
     }
@@ -807,13 +827,9 @@ public sealed class HonuaStacClientTests
     }
 
     [Fact]
-    public async Task PostSearchPagesAsync_RepeatedPostBody_StopsCycle()
+    public async Task PostSearchPagesAsync_NextPostBodyRepeats_Throws()
     {
-        var calls = 0;
-        var client = TestHelpers.CreateStacClient(_ =>
-        {
-            calls++;
-            var json = """
+        var client = TestHelpers.CreateStacClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
             {
                 "type": "FeatureCollection",
                 "features": [{ "type": "Feature", "id": "scene-001" }],
@@ -821,18 +837,10 @@ public sealed class HonuaStacClientTests
                     { "href": "https://honua.example.test/stac/search", "rel": "next", "method": "POST", "body": { "token": "stuck-token" } }
                 ]
             }
-            """;
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(json));
-        });
+            """)));
 
-        var pages = new List<StacItemCollection>();
-        await foreach (var page in client.PostSearchPagesAsync(new StacSearchRequest { Limit = 1 }))
-        {
-            pages.Add(page);
-        }
-
-        Assert.Equal(2, calls);
-        Assert.Equal(2, pages.Count);
+        await Assert.ThrowsAsync<HonuaHttpException>(async () =>
+            await client.PostSearchPagesAsync(new StacSearchRequest { Limit = 1 }).Take(10).CountAsync());
     }
 
     [Fact]
@@ -938,4 +946,43 @@ public sealed class HonuaStacClientTests
         await Assert.ThrowsAsync<ArgumentException>(() => client.GetCollectionAsync(badId));
         await Assert.ThrowsAsync<ArgumentException>(() => client.GetItemAsync("imagery", badId));
     }
+
+    [Fact]
+    public async Task EmptyIdList_SelectsNoItems()
+    {
+        var client = CreateClientOverOneItem();
+        var items = new StacItemsQuery { Ids = [] };
+        var search = new StacSearchQuery { Ids = [] };
+        var post = new StacSearchRequest { Ids = [] };
+
+        List<StacItemCollection> pages =
+        [
+            await client.GetItemsAsync("imagery", items),
+            await client.SearchAsync(search),
+            await client.PostSearchAsync(post),
+            Assert.Single(await client.GetItemsPagesAsync("imagery", items).ToListAsync()),
+            Assert.Single(await client.SearchPagesAsync(search).ToListAsync()),
+            Assert.Single(await client.PostSearchPagesAsync(post).ToListAsync()),
+        ];
+
+        Assert.All(pages, page => Assert.Empty(page.Features!));
+        Assert.All(pages, page => Assert.Equal(0, page.NumberMatched));
+    }
+
+    [Fact]
+    public async Task EmptyIdList_WithoutATypedResult_Throws()
+    {
+        var client = CreateClientOverOneItem();
+        var items = new StacItemsQuery { Ids = [] };
+        var search = new StacSearchQuery { Ids = [] };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetItemsJsonAsync("imagery", items));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetItemsRawAsync("imagery", items));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.SearchJsonAsync(search));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.SearchRawAsync(search));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.PostSearchJsonAsync(new StacSearchRequest { Ids = [] }));
+    }
+
+    private static HonuaStacClient CreateClientOverOneItem() => TestHelpers.CreateStacClient(_ => Task.FromResult(
+        TestHelpers.CreateRawJsonResponse("""{ "type": "FeatureCollection", "features": [{ "type": "Feature", "id": "every-item" }] }""")));
 }

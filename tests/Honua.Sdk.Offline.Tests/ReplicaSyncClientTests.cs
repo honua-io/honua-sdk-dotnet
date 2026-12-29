@@ -191,7 +191,7 @@ public sealed partial class ReplicaSyncClientTests
             capturedUri = request.RequestUri;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"serverGen":100}""", Encoding.UTF8, "application/json"),
+                Content = new StringContent("""{"serverGen":100,"edits":[]}""", Encoding.UTF8, "application/json"),
             });
         });
 
@@ -710,7 +710,7 @@ public sealed partial class ReplicaSyncClientTests
             capturedUri = request.RequestUri;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"serverGen":1}""", Encoding.UTF8, "application/json"),
+                Content = new StringContent("""{"serverGen":1,"edits":[]}""", Encoding.UTF8, "application/json"),
             });
         });
 

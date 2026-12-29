@@ -63,6 +63,25 @@ public sealed class DatasetImportProblemTests
     }
 
     [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.Accepted)]
+    public async Task ImportDatasetAsync_UnreadableAnswer_MayHaveCommitted(HttpStatusCode status)
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(new HttpResponseMessage(status)
+        {
+            Content = new StringContent("{\"jobId\":", Encoding.UTF8, "application/json"),
+        }));
+
+        var error = await Assert.ThrowsAsync<HonuaAdminApiException>(() => client.ImportDatasetAsync(new DatasetImportRequest
+        {
+            TableName = "parcels",
+            SourceUrl = new Uri("https://data.example.test/parcels.geojson"),
+        }));
+
+        Assert.True(error.WriteMayHaveCommitted);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task ImportDatasetAsync_TargetExists409_ThrowsTypedException(bool useUrl)

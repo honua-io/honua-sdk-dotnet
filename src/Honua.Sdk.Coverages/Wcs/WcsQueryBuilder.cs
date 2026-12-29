@@ -4,6 +4,7 @@
 using System.Globalization;
 using Honua.Sdk.Coverages.Internal;
 using Honua.Sdk.Coverages.Wcs.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Coverages.Wcs;
 
@@ -43,15 +44,15 @@ internal static class WcsQueryBuilder
             }
         }
 
-        CoverageQueryHelpers.AddIfNotBlank(parameters, "SUBSETTINGCRS", request.SubsettingCrs);
-        CoverageQueryHelpers.AddIfNotBlank(parameters, "OUTPUTCRS", request.OutputCrs);
+        CoverageQueryHelpers.AddIfNotBlank(parameters, "SUBSETTINGCRS", CrsRequestText.ToOgcUri(request.SubsettingCrs));
+        CoverageQueryHelpers.AddIfNotBlank(parameters, "OUTPUTCRS", CrsRequestText.ToOgcUri(request.OutputCrs));
 
         if (request.Bbox is { Count: > 0 })
         {
             parameters.Add(("BBOX", CoverageQueryHelpers.FormatBbox(request.Bbox)));
         }
 
-        CoverageQueryHelpers.AddIfNotBlank(parameters, "BBOXCRS", request.BboxCrs);
+        CoverageQueryHelpers.AddIfNotBlank(parameters, "BBOXCRS", CrsRequestText.ToOgcUri(request.BboxCrs));
 
         if (request.RangeSubset is { Count: > 0 })
         {

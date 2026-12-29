@@ -51,7 +51,7 @@ public static class GeoServicesGeometryConverter
             TryReadNumber(geometry, "xmax", out var maxX) &&
             TryReadNumber(geometry, "ymax", out var maxY))
         {
-            if (IsAntimeridianEnvelope(minX, maxX, minY, maxY, factory.SRID, geometry))
+            if (minX > maxX && CrossesAntimeridian(minX, maxX, factory.SRID, geometry))
             {
                 var ring = factory.CreateLinearRing(
                 [
@@ -124,37 +124,15 @@ public static class GeoServicesGeometryConverter
 
     private static GeometryFactory ResolveGeometryFactory(JsonElement geometry)
     {
-        var spatialReference = ReadSpatialReference(geometry);
-        return spatialReference?.Wkid is int wkid && wkid > 0
+        return ReadSpatialReference(geometry)?.Wkid is int wkid
             ? DefaultGeometryFactory.WithSRID(wkid)
             : DefaultGeometryFactory;
     }
 
     private static HonuaSpatialReference? ReadSpatialReference(JsonElement geometry)
-    {
-        if (!geometry.TryGetProperty("spatialReference", out var spatialReference) ||
-            spatialReference.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        if (TryReadNumber(spatialReference, "wkid", out var wkid))
-        {
-            var latestWkid = TryReadNumber(spatialReference, "latestWkid", out var latest)
-                ? (int?)checked((int)latest)
-                : null;
-            return HonuaSpatialReference.FromWkid(checked((int)wkid), latestWkid);
-        }
-
-        if (spatialReference.TryGetProperty("wkt", out var wktElement) &&
-            wktElement.ValueKind == JsonValueKind.String &&
-            !string.IsNullOrWhiteSpace(wktElement.GetString()))
-        {
-            return HonuaSpatialReference.FromWkt(wktElement.GetString()!);
-        }
-
-        return null;
-    }
+        => geometry.TryGetProperty("spatialReference", out var spatialReference)
+            ? GeoServicesSpatialReference.Read(spatialReference)
+            : null;
 
     private static MultiPoint ReadMultiPoint(
         JsonElement points,
@@ -204,7 +182,10 @@ public static class GeoServicesGeometryConverter
         var holeRings = new List<LinearRing>();
         foreach (var ring in rings.EnumerateArray())
         {
-            var linearRing = factory.CreateLinearRing(CloseRing(ReadCoordinates(ring, hasZ, hasM)));
+            if (ReadNonEmptyRing(ring, factory, (hasZ, hasM)) is not { } linearRing)
+            {
+                continue;
+            }
 
             // GeoServices JSON uses clockwise-outer ring orientation: clockwise (NOT CCW)
             // rings are outer shells and counter-clockwise rings are holes. Classify
@@ -223,9 +204,6 @@ public static class GeoServicesGeometryConverter
 
         if (shells.Count == 0)
         {
-            // No clockwise (outer) rings were found. Rather than discarding the
-            // geometry, treat every counter-clockwise ring as a shell so the
-            // coordinates survive round-tripping.
             if (holeRings.Count == 0)
             {
                 return factory.CreatePolygon();
@@ -250,6 +228,15 @@ public static class GeoServicesGeometryConverter
             .Cast<Polygon>()
             .ToArray();
         return factory.CreateMultiPolygon(polygons);
+    }
+
+    private static LinearRing? ReadNonEmptyRing(
+        JsonElement ring,
+        GeometryFactory factory,
+        (bool HasZ, bool HasM) dimensions)
+    {
+        var coordinates = CloseRing(ReadCoordinates(ring, dimensions.HasZ, dimensions.HasM));
+        return coordinates.Length == 0 ? null : factory.CreateLinearRing(coordinates);
     }
 
     private static void AssignHole(
@@ -295,12 +282,28 @@ public static class GeoServicesGeometryConverter
         var values = new List<double?>();
         foreach (var value in coordinate.EnumerateArray())
         {
-            values.Add(value.ValueKind == JsonValueKind.Null ? null : value.GetDouble());
+            if (value.ValueKind == JsonValueKind.Null)
+            {
+                values.Add(null);
+            }
+            else if (value.ValueKind == JsonValueKind.Number && value.GetDouble() is var ordinate && double.IsFinite(ordinate))
+            {
+                values.Add(ordinate);
+            }
+            else
+            {
+                throw new JsonException("Coordinate ordinates must be finite numbers or null.");
+            }
         }
 
         if (values.Count < 2)
         {
             throw new JsonException("A coordinate must contain at least X and Y ordinates.");
+        }
+
+        if (!values[0].HasValue || !values[1].HasValue)
+        {
+            throw new JsonException("A coordinate's X and Y ordinates must be numbers.");
         }
 
         var inferredHasZ = hasZ || values.Count >= 4 || (values.Count == 3 && !hasM);
@@ -359,6 +362,11 @@ public static class GeoServicesGeometryConverter
             element.ValueKind == JsonValueKind.Number)
         {
             value = element.GetDouble();
+            if (!double.IsFinite(value))
+            {
+                throw new JsonException($"GeoServices '{propertyName}' value must be a finite number.");
+            }
+
             return true;
         }
 
@@ -427,49 +435,12 @@ public static class GeoServicesGeometryConverter
              string.Equals(element.GetString(), "NaN", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool IsAntimeridianEnvelope(
-        double minX,
-        double maxX,
-        double minY,
-        double maxY,
-        int srid,
-        JsonElement geometry)
+    private static bool CrossesAntimeridian(double west, double east, int srid, JsonElement geometry)
     {
-        if (double.IsNaN(minX) || double.IsNaN(maxX) || minX <= maxX ||
-            minX is < -180.0 or > 180.0 ||
-            maxX is < -180.0 or > 180.0 ||
-            minY is < -90.0 or > 90.0 ||
-            maxY is < -90.0 or > 90.0)
-        {
-            return false;
-        }
-
-        if (srid > 0)
-        {
-            return IsGeographicWkid(srid);
-        }
-
-        var spatialReference = ReadSpatialReference(geometry);
-        if (spatialReference?.Wkid is int wkid && wkid > 0)
-        {
-            return IsGeographicWkid(wkid);
-        }
-
-        if (!string.IsNullOrWhiteSpace(spatialReference?.Wkt))
-        {
-            var wkt = spatialReference.Wkt.TrimStart();
-            if (wkt.StartsWith("PROJCS", StringComparison.OrdinalIgnoreCase) ||
-                wkt.StartsWith("PROJCRS", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        var spatialReference = srid > 0 ? HonuaSpatialReference.FromWkid(srid) : ReadSpatialReference(geometry);
+        var worldEdge = spatialReference is null ? WorldEdge.Degrees : WorldEdge.Of(spatialReference);
+        return west <= worldEdge && east >= -worldEdge;
     }
-
-    private static bool IsGeographicWkid(int wkid)
-        => wkid is 4326 or 4269 or 4267 or 4258 or 4979 or 4322 or 4167 or 4283 or 4612 or 4019;
 
     private static void WritePoint(Utf8JsonWriter writer, Point point)
     {

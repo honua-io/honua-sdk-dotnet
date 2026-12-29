@@ -218,6 +218,17 @@ public class GeoServicesGeometryConverterTests
         Assert.Equal(JsonValueKind.Null, json.GetProperty("y").ValueKind);
     }
 
+    [Theory]
+    [InlineData(3857, 19_900_000)]
+    [InlineData(32604, -19_900_000)]
+    public void ReadGeometry_ProjectedEnvelopeWithSwappedEdges_KeepsThemOnlyAcrossTheAntimeridian(int wkid, double firstX)
+    {
+        var geometry = GeoServicesGeometryConverter.ReadGeometry(JsonElement.Parse(
+            $$$"""{"xmin":19900000,"ymin":0,"xmax":-19900000,"ymax":1,"spatialReference":{"wkid":{{{wkid}}}}}"""));
+
+        Assert.Equal(firstX, geometry.Coordinate.X);
+    }
+
     [Fact]
     public void ReadGeometry_AntimeridianGeographicEnvelope_PreservesXminXmaxOrder()
     {
@@ -243,6 +254,36 @@ public class GeoServicesGeometryConverterTests
         Assert.Equal(new Coordinate(-170.0, 10.0), coords[2]);
         Assert.Equal(new Coordinate(-170.0, -10.0), coords[3]);
         Assert.Equal(new Coordinate(170.0, -10.0), coords[4]);
+    }
+
+    [Fact]
+    public void ReadGeometry_EmptyRingBesideValidRing_IsIgnored()
+    {
+        using var document = JsonDocument.Parse(
+            """
+            {
+                "rings": [
+                    [],
+                    [[0,0],[0,10],[10,10],[10,0],[0,0]]
+                ],
+                "spatialReference": { "wkid": 4326 }
+            }
+            """);
+
+        var geometry = GeoServicesGeometryConverter.ReadGeometry(document.RootElement);
+
+        var polygon = Assert.IsType<Polygon>(geometry);
+        Assert.Equal(100.0, polygon.Area, 6);
+    }
+
+    [Theory]
+    [InlineData("""{"rings": [[[null, 10], [1, 1], [1, 0], [0, 0]]]}""")]
+    [InlineData("""{"points": [[10, null]]}""")]
+    public void ReadGeometry_NullCoordinateOrdinate_ThrowsJsonException(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+
+        Assert.Throws<JsonException>(() => GeoServicesGeometryConverter.ReadGeometry(document.RootElement));
     }
 
     private static Coordinate[] ReadRing(JsonElement ring)

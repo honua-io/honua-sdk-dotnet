@@ -4,7 +4,6 @@
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Scenes;
@@ -77,7 +76,7 @@ public sealed partial class HonuaSceneClient
 
         if (!endpoint.RequiresAuthentication || endpoint.AccessSession is null)
         {
-            throw new HonuaSceneException(
+            throw SceneFailures.Rejected(
                 $"Resolved endpoint '{endpoint.EndpointFormat}' for scene '{resolvedSceneId}' does not advertise a protected access-session affordance.");
         }
 
@@ -89,7 +88,7 @@ public sealed partial class HonuaSceneClient
             (resolvedOptions.TimeProvider ?? TimeProvider.System).GetUtcNow(),
             resolvedOptions);
 
-        return new HonuaSceneAssetSession(binding, AcquireAccessEnvelopeAsync);
+        return new HonuaSceneAssetSession(binding, AcquireAccessEnvelopeAsync, RequestTimeouts.Of(_options));
     }
 
     /// <summary>Creates an opaque, non-serializable asset session bound to a protected endpoint from a resolution.</summary>
@@ -161,20 +160,24 @@ public sealed partial class HonuaSceneClient
         CancellationToken cancellationToken)
     {
         var requestUri = ResolveAbsoluteUri(context.Affordance.Href, "access-session affordance");
+        if (HonuaSceneClientOptions.RequiresHttpsForAuthentication(requestUri))
+        {
+            throw SceneFailures.Rejected("The scene access token is requested over HTTPS only, except from a loopback host.");
+        }
+
         var method = new HttpMethod(context.Affordance.Method.ToUpperInvariant());
 
         using var request = new HttpRequestMessage(method, requestUri);
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        request.MarkRead();
+        using var response = await _rest.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var raw = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {
-            var sanitizedBody = SanitizeErrorResponseBody(raw);
-            throw new HonuaSceneException(
-                response.StatusCode,
-                $"Honua scene access-envelope request failed with status {(int)response.StatusCode} {response.ReasonPhrase}",
-                sanitizedBody)
-                .WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, sanitizedBody));
+            var explanation = SceneRefusal.ReadExplanation(raw);
+            throw new HonuaHttpException(
+                HttpProblemResponse.Explain(response, explanation, "Honua scene access-envelope request failed"),
+                HonuaHttpFailure.FromResponse(response, explanation));
         }
 
         try
@@ -184,7 +187,7 @@ public sealed partial class HonuaSceneClient
         }
         catch (JsonException ex)
         {
-            throw new HonuaSceneException("Honua scene access-envelope request returned invalid JSON.", ex);
+            throw SceneFailures.Invalid("Honua scene access-envelope request returned invalid JSON.", ex);
         }
     }
 
@@ -198,21 +201,9 @@ public sealed partial class HonuaSceneClient
         var baseAddress = _http.BaseAddress ?? _options.BaseAddress;
         if (baseAddress is null || !baseAddress.IsAbsoluteUri || !Uri.TryCreate(baseAddress, candidate, out var resolved))
         {
-            throw new HonuaSceneException($"Relative scene {label} requires an absolute HttpClient or options BaseAddress.");
+            throw SceneFailures.Misconfigured($"Relative scene {label} requires an absolute HttpClient or options BaseAddress.");
         }
 
         return resolved;
-    }
-
-    private static string? SanitizeErrorResponseBody(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return null;
-        }
-
-        return raw.Contains("\"token\"", StringComparison.OrdinalIgnoreCase)
-            ? "[redacted]"
-            : raw;
     }
 }

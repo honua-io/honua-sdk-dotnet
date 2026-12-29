@@ -27,7 +27,7 @@ public sealed class HttpTelemetryPipelineTests
 
         IHonuaOgcCoveragesClient client = provider.GetRequiredService<IHonuaOgcCoveragesClient>();
         _ = await client.GetLandingPageAsync();
-        await Assert.ThrowsAsync<HonuaCoveragesException>(() => client.GetLandingPageAsync());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetLandingPageAsync());
 
         Assert.Contains(activities, a =>
             a.OperationName == "honua.http GET"

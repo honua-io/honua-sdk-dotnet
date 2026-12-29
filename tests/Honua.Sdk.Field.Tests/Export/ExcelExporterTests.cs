@@ -78,7 +78,7 @@ public sealed class ExcelExporterTests
     [Fact]
     public void Package_contains_required_ooxml_parts()
     {
-        var xlsx = ExcelExporter.Export(Form(), [Record()]);
+        var xlsx = ExcelExporter.Export(Form(), [Record()]).Content.ToArray();
         var parts = PartNames(xlsx);
 
         Assert.Contains("[Content_Types].xml", parts);
@@ -94,7 +94,7 @@ public sealed class ExcelExporterTests
     [Fact]
     public void Header_row_lists_fixed_columns_then_form_fields()
     {
-        var sheet = Part(ExcelExporter.Export(Form(), [Record()]), "xl/worksheets/sheet1.xml");
+        var sheet = Part(ExcelExporter.Export(Form(), [Record()]).Content.ToArray(), "xl/worksheets/sheet1.xml");
         var header = Row(sheet, 1).Select(c => c.Value).ToArray();
 
         Assert.Equal(
@@ -106,7 +106,7 @@ public sealed class ExcelExporterTests
     [Fact]
     public void Cells_are_typed_numbers_booleans_and_strings()
     {
-        var sheet = Part(ExcelExporter.Export(Form(), [Record()]), "xl/worksheets/sheet1.xml");
+        var sheet = Part(ExcelExporter.Export(Form(), [Record()]).Content.ToArray(), "xl/worksheets/sheet1.xml");
         var cells = Row(sheet, 2);
 
         Assert.Equal(("inlineStr", "r1"), cells[0]);
@@ -127,7 +127,7 @@ public sealed class ExcelExporterTests
     {
         var sparse = new FieldRecord { RecordId = "r2", FormId = "f" };
         sparse.Values["name"] = "=SUM(A1)";
-        var sheet = Part(ExcelExporter.Export(Form(), [sparse]), "xl/worksheets/sheet1.xml");
+        var sheet = Part(ExcelExporter.Export(Form(), [sparse]).Content.ToArray(), "xl/worksheets/sheet1.xml");
         var cells = Row(sheet, 2);
 
         Assert.Equal(("inlineStr", "r2"), cells[0]);
@@ -139,7 +139,7 @@ public sealed class ExcelExporterTests
     [Fact]
     public void Sheet_name_is_sanitised_and_capped_at_31_chars()
     {
-        var workbook = Part(ExcelExporter.Export(Form(), [], "Bad/Name:With*Chars [and a very long suffix here]"), "xl/workbook.xml");
+        var workbook = Part(ExcelExporter.Export(Form(), [], "Bad/Name:With*Chars [and a very long suffix here]").Content.ToArray(), "xl/workbook.xml");
         var name = (string)workbook.Descendants(Ns + "sheet").Single().Attribute("name")!;
 
         Assert.True(name.Length <= 31);
@@ -151,7 +151,7 @@ public sealed class ExcelExporterTests
     [Fact]
     public void ExportBinary_routes_xlsx_and_guards_arguments()
     {
-        var bytes = RecordExporter.ExportBinary(Form(), [Record()], ExportFormat.Xlsx);
+        var bytes = RecordExporter.ExportBinary(Form(), [Record()], ExportFormat.Xlsx).Content.ToArray();
         Assert.True(RecordExporter.IsBinary(ExportFormat.Xlsx));
         Assert.Contains("xl/workbook.xml", PartNames(bytes));
 

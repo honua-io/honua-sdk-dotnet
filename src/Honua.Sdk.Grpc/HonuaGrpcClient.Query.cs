@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.Grpc.Conversion;
 using Proto = Geospatial.V1;
 
@@ -10,6 +11,8 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
+    private const int ServerMaximumRecordCount = 2000;
+
     /// <summary>Executes a gRPC feature query and returns all results in a single response.</summary>
     public Task<Models.QueryFeaturesResponse> QueryFeaturesAsync(
         Models.QueryFeaturesRequest request, CancellationToken cancellationToken = default)
@@ -25,8 +28,45 @@ public sealed partial class HonuaGrpcClient
     }
 
     /// <summary>Executes a provider-neutral feature query over gRPC.</summary>
-    public async Task<FeatureQueryResult> QueryAsync(
+    public Task<FeatureQueryResult> QueryAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var parts = SplitLongIdList(request);
+        if (parts.Length > 1)
+        {
+            return ReadsRows(request)
+                ? CollectRowsAsync(request, request.RowsPerPage(), cancellationToken)
+                : SummarizeAsync(parts, cancellationToken);
+        }
+
+        var rowCount = request.RowsPerPage();
+        return rowCount > ServerMaximumRecordCount && ReadsRows(request)
+            ? CollectManyRowsAsync(parts[0], rowCount.Value, cancellationToken)
+            : QueryPageAsync(parts[0], cancellationToken);
+    }
+
+    private static bool ReadsRows(FeatureQueryRequest request)
+        => request is { ReturnCountOnly: not true, ReturnExtentOnly: not true };
+
+    private async Task<FeatureQueryResult> CollectManyRowsAsync(
+        FeatureQueryRequest request, int rowCount, CancellationToken cancellationToken)
+    {
+        if (request.ReturnIdsOnly is not true)
+        {
+            return await CollectRowsAsync(request, rowCount, cancellationToken).ConfigureAwait(false);
+        }
+
+        var ids = await QueryPageAsync(request with { Limit = null, PageSize = null }, cancellationToken).ConfigureAwait(false);
+        return ids.TrimTo(rowCount);
+    }
+
+    private Task<FeatureQueryResult> CollectRowsAsync(
+        FeatureQueryRequest request, int? rowCount, CancellationToken cancellationToken)
+        => QueryPagesAsync(request with { Limit = rowCount, PageSize = null, MaxPages = null }, cancellationToken)
+            .CollectRowsAsync(ProviderName, cancellationToken);
+
+    private async Task<FeatureQueryResult> QueryPageAsync(FeatureQueryRequest request, CancellationToken cancellationToken)
     {
         var grpcRequest = BuildGrpcQuery(request);
         var response = await QueryFeaturesAsync(grpcRequest, cancellationToken).ConfigureAwait(false);
@@ -59,9 +99,9 @@ public sealed partial class HonuaGrpcClient
             Ids = ResolveObjectIds(request),
             Fields = request.Fields,
             IncludeGeometry = request.IncludeGeometry ?? true,
-            OutputCrs = ParseSpatialReference(request.OutputCrs),
+            OutputCrs = ToWireSpatialReference(request.OutputCrs),
             Offset = request.Offset ?? 0,
-            Limit = request.Limit,
+            Limit = request.RowsPerPage(),
             OrderBy = request.OrderBy,
             ReturnDistinct = request.ReturnDistinct ?? false,
             ReturnCountOnly = request.ReturnCountOnly ?? false,
@@ -81,6 +121,7 @@ public sealed partial class HonuaGrpcClient
 
     private static void EnsureSupportedSharedQueryFacets(FeatureQueryRequest request)
     {
+        request.ThrowIfVersion("gRPC feature queries");
         if (request.TimeFilter is not null)
         {
             throw new NotSupportedException(
@@ -115,7 +156,7 @@ public sealed partial class HonuaGrpcClient
 
         if (request.FeatureIds is not { Count: > 0 })
         {
-            return null;
+            return request.SelectsNoRows() ? [] : null;
         }
 
         var objectIds = new List<long>(request.FeatureIds.Count);
@@ -144,7 +185,7 @@ public sealed partial class HonuaGrpcClient
             {
                 Geometry = BuildSpatialGeometry(spatialFilter),
                 SpatialRelationship = ToGrpcSpatialRelationship(spatialFilter.Relationship),
-                SpatialReference = ParseSpatialReference(spatialFilter.Crs),
+                SpatialReference = ToWireSpatialReference(spatialFilter.Crs),
             };
         }
 
@@ -163,7 +204,7 @@ public sealed partial class HonuaGrpcClient
                 ["ymax"] = bbox.MaxY,
             },
             SpatialRelationship = Models.SpatialRelationship.Intersects,
-            SpatialReference = ParseSpatialReference(bbox.Crs),
+            SpatialReference = ToWireSpatialReference(bbox.Crs),
         };
     }
 
@@ -263,42 +304,19 @@ public sealed partial class HonuaGrpcClient
                 "Feature spatial relationship is not supported by gRPC shared queries."),
         };
 
-    private static Models.SpatialReference? ParseSpatialReference(string? crs)
-    {
-        if (string.IsNullOrWhiteSpace(crs))
+    private static Models.SpatialReference? ToWireSpatialReference(string? crs)
+        => CrsRequestText.Read(crs) switch
         {
-            return null;
-        }
-
-        var trimmed = crs.Trim();
-        if (IsCrs84(trimmed))
-        {
-            return new Models.SpatialReference { Wkid = 4326 };
-        }
-
-        if (int.TryParse(trimmed, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var bareWkid))
-        {
-            return new Models.SpatialReference { Wkid = bareWkid };
-        }
-
-        var separatorIndex = Math.Max(trimmed.AsSpan().LastIndexOf(':'), trimmed.AsSpan().LastIndexOf('/'));
-        if (separatorIndex >= 0 &&
-            int.TryParse(
-                trimmed[(separatorIndex + 1)..],
-                System.Globalization.NumberStyles.Integer,
-                System.Globalization.CultureInfo.InvariantCulture,
-                out var wkid))
-        {
-            return new Models.SpatialReference { Wkid = wkid };
-        }
-
-        return new Models.SpatialReference { Wkt = trimmed };
-    }
-
-    private static bool IsCrs84(string crs) =>
-        string.Equals(crs, "CRS84", StringComparison.OrdinalIgnoreCase) ||
-        crs.EndsWith("/CRS84", StringComparison.OrdinalIgnoreCase) ||
-        crs.EndsWith(":CRS84", StringComparison.OrdinalIgnoreCase);
+            null => null,
+            { EpsgOrEsriCode: { } code } reference => new Models.SpatialReference
+            {
+                Wkid = code,
+                VcsWkid = reference.VcsWkid ?? 0,
+            },
+            { Wkt: { } wkt } => new Models.SpatialReference { Wkt = wkt },
+            _ => throw new NotSupportedException(
+                $"CRS '{crs}' has no EPSG code and no WKT, so a gRPC query cannot carry it."),
+        };
 
     private FeatureQueryResult ToCountFeatureQueryResult(Models.QueryFeaturesResponse response)
         => BuildFeatureQueryResult(response, numberMatched: response.Count);
@@ -318,6 +336,7 @@ public sealed partial class HonuaGrpcClient
             NumberReturned = response.Features.Count,
             ObjectIds = response.ObjectIds,
             Extent = response.Extent is not null ? ToFeatureBoundingBox(response.Extent) : null,
+            Crs = ReadCrs(response.SpatialReference),
             HasMoreResults = response.ExceededTransferLimit,
             ObjectIdFieldName = response.ObjectIdFieldName,
         };
@@ -330,10 +349,14 @@ public sealed partial class HonuaGrpcClient
             ProviderName = ProviderName,
             Features = page.Features.Select(feature => ToFeatureRecord(feature)).ToList(),
             NumberReturned = page.Features.Count,
+            Crs = ReadCrs(page.SpatialReference),
             HasMoreResults = !page.IsLastPage,
             ObjectIdFieldName = string.IsNullOrWhiteSpace(page.ObjectIdFieldName) ? null : page.ObjectIdFieldName,
         };
     }
+
+    private static string? ReadCrs(Models.SpatialReference? reference)
+        => reference is null ? null : StatedCrs.FromCodes(reference.Wkid, reference.LatestWkid, reference.Wkt);
 
     private static FeatureBoundingBox ToFeatureBoundingBox(Models.Extent extent)
     {
@@ -343,11 +366,7 @@ public sealed partial class HonuaGrpcClient
             MinY = extent.Ymin,
             MaxX = extent.Xmax,
             MaxY = extent.Ymax,
-            Crs = extent.SpatialReference?.Wkid > 0
-                ? string.Create(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"EPSG:{extent.SpatialReference.Wkid}")
-                : null,
+            Crs = HonuaSpatialReference.LabelFor(extent.SpatialReference?.Wkid),
         };
     }
 

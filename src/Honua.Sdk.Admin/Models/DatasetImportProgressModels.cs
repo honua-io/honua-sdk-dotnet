@@ -3,13 +3,17 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Admin.Models;
 
 /// <summary>Lifecycle status of a background dataset import job.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<DatasetImportStatus>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<DatasetImportStatus>))]
 public enum DatasetImportStatus
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>Job is queued waiting for a worker.</summary>
     Queued = 0,
 
@@ -52,7 +56,7 @@ public sealed record DatasetImportValidationIssue
     public string? Field { get; init; }
 
     /// <summary>Severity of the validation issue.</summary>
-    public DatasetImportValidationSeverity Severity { get; init; }
+    public DatasetImportValidationSeverity Severity { get; init; } = DatasetImportValidationSeverity.Unknown;
 }
 
 /// <summary>Synchronous dataset import result returned with HTTP 200; a refused import throws <see cref="Honua.Sdk.Admin.Exceptions.HonuaAdminApiException"/> whose <c>FailureReceipt</c> carries the error code, per-row errors and warnings.</summary>
@@ -87,7 +91,7 @@ public sealed record DatasetImportResult
     public string? CloudFileId { get; init; }
 
     /// <summary>Detected dataset file format.</summary>
-    public DatasetFileFormat Format { get; init; }
+    public DatasetFileFormat Format { get; init; } = DatasetFileFormat.Unknown;
 
     /// <summary>Detected source SRID, when identified.</summary>
     public int? DetectedSrid { get; init; }
@@ -178,7 +182,7 @@ public sealed record DatasetImportJobProgress
     public string? ProposalId { get; init; }
 
     /// <summary>Current job lifecycle status.</summary>
-    public DatasetImportStatus Status { get; init; }
+    public DatasetImportStatus Status { get; init; } = DatasetImportStatus.Unknown;
 
     /// <summary>Number of features processed so far.</summary>
     public int FeaturesProcessed { get; init; }
@@ -251,7 +255,7 @@ public sealed record DatasetImportJobProgress
     public int? PublishedLayerId { get; init; }
 
     /// <summary>Detected dataset file format.</summary>
-    public DatasetFileFormat Format { get; init; }
+    public DatasetFileFormat Format { get; init; } = DatasetFileFormat.Unknown;
 
     /// <summary>UTC timestamp when the job started.</summary>
     public DateTimeOffset StartedAt { get; init; }

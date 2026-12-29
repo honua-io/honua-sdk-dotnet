@@ -11,7 +11,7 @@ internal static partial class RoutingResultParser
 {
     public static RouteResult ParseRoute(string body)
     {
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "routing response");
         var directions = ParseDirections(document.RootElement);
         var routes = ParseRouteSummaries(document.RootElement);
         if (routes.Count == 0)
@@ -24,13 +24,13 @@ internal static partial class RoutingResultParser
 
     public static ServiceAreaResult ParseServiceArea(string body)
     {
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "routing response");
         return new ServiceAreaResult(document.RootElement.Clone());
     }
 
     public static ClosestFacilityResult ParseClosestFacility(string body)
     {
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "routing response");
         var routes = ParseRouteSummaries(document.RootElement);
         if (routes.Count == 0)
         {
@@ -90,7 +90,7 @@ internal static partial class RoutingResultParser
 
             summaries.Add(new RouteSummary(
                 ReadString(attributes, "Name", "name", "RouteName"),
-                ReadDouble(attributes, "Total_Length", "totalLength", "TotalDistance", "totalDistance"),
+                ReadDouble(attributes, "Total_Length", "Total_Distance", "totalLength", "TotalDistance", "totalDistance"),
                 ReadMinutes(attributes, "Total_Time", "totalTime", "Total_TravelTime", "travelTime")));
         }
 
@@ -114,7 +114,7 @@ internal static partial class RoutingResultParser
 
             summaries.Add(new RouteSummary(
                 ReadString(summary, "routeName", "RouteName", "Name"),
-                ReadDouble(summary, "totalLength", "Total_Length", "totalDistance"),
+                ReadDouble(summary, "totalLength", "Total_Length", "Total_Distance", "totalDistance"),
                 ReadMinutes(summary, "totalTime", "Total_Time", "travelTime")));
         }
 
@@ -176,7 +176,15 @@ internal static partial class RoutingResultParser
     private static TimeSpan? ReadMinutes(JsonElement element, params string[] names)
     {
         var value = ReadDouble(element, names);
-        return value is null ? null : TimeSpan.FromMinutes(value.Value);
+        if (value is not { } minutes
+            || !double.IsFinite(minutes)
+            || minutes < TimeSpan.MinValue.TotalMinutes
+            || minutes > TimeSpan.MaxValue.TotalMinutes)
+        {
+            return null;
+        }
+
+        return TimeSpan.FromMinutes(minutes);
     }
 
     private static bool TryGetProperty(JsonElement element, string name, out JsonElement value)

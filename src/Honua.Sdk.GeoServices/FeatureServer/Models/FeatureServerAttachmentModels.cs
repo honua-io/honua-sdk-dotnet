@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.GeoServices.FeatureServer.Models;
 
@@ -60,9 +61,9 @@ public sealed class FeatureServerAttachmentInfo
     [JsonPropertyName("globalId")]
     public string? GlobalId { get; init; }
 
-    /// <summary>Attachment file name.</summary>
+    /// <summary>Attachment file name without a path. It is null when the server sent no plain name.</summary>
     [JsonPropertyName("name")]
-    public string? Name { get; init; }
+    public string? Name { get; init => field = DownloadFileName.WithoutPath(value); }
 
     /// <summary>Attachment content type.</summary>
     [JsonPropertyName("contentType")]

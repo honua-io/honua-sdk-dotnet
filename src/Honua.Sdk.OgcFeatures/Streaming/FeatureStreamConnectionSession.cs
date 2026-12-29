@@ -4,7 +4,6 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text.Json;
-using System.Threading.Channels;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 
@@ -12,18 +11,23 @@ namespace Honua.Sdk.OgcFeatures.Streaming;
 
 internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDisposable
 {
+    internal static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(2);
+
+    internal const string ReplacedErrorCode = "connection-replaced";
+
     private readonly WebSocket _socket;
     private readonly HonuaFeatureStreamClientOptions _options;
-    private readonly FeatureStreamSubscriptionRouter _router = new();
+    private readonly FeatureStreamSubscriptionRouter _router;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly CancellationTokenSource _cts = new();
-    private readonly ConcurrentQueue<TaskCompletionSource<FeatureStreamHeartbeat>> _heartbeatWaiters = new();
+    private readonly FeatureStreamHeartbeatRequests _heartbeats;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<bool>> _unsubscribeWaiters = new(StringComparer.Ordinal);
+    private readonly FeatureStreamLivenessMonitor _liveness;
     private readonly Task _receiveLoopTask;
-    private volatile Exception? _terminalError;
-    private volatile string? _lastResumeToken;
-    private long _lastSequenceNumber = -1;
+    private Task _silenceWatchTask = Task.CompletedTask;
+    private Exception? _terminalError;
     private int _disposed;
+    private int _resourcesDisposed;
 
     private FeatureStreamConnectionSession(
         WebSocket socket,
@@ -34,12 +38,12 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         _options = options;
         ConnectionId = connection.ConnectionId;
         ConnectedAt = connection.ConnectedAt;
-        _lastResumeToken = connection.ResumeToken;
-        if (connection.LastSequenceNumber.HasValue)
-        {
-            _lastSequenceNumber = connection.LastSequenceNumber.Value;
-        }
+        StartResumeToken = connection.ResumeToken;
+        Progress = new FeatureStreamReadProgress(new FeatureStreamPosition(connection.ResumeToken, connection.LastSequenceNumber));
+        _router = new FeatureStreamSubscriptionRouter(Progress);
 
+        _heartbeats = new FeatureStreamHeartbeatRequests(options.HeartbeatTimeout, options.Clock);
+        _liveness = new FeatureStreamLivenessMonitor(options.HeartbeatTimeout, options.Clock);
         _receiveLoopTask = Task.Run(() => RunReceiveLoopAsync(_cts.Token));
     }
 
@@ -47,13 +51,15 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
 
     public DateTimeOffset ConnectedAt { get; }
 
-    public string? LastResumeToken => _lastResumeToken;
+    public string? StartResumeToken { get; }
 
-    public long? LastSequenceNumber => Interlocked.Read(ref _lastSequenceNumber) is var value and >= 0 ? value : null;
+    public FeatureStreamReadProgress Progress { get; }
 
-    public bool IsHealthy => _terminalError is null && _socket.State == WebSocketState.Open && Volatile.Read(ref _disposed) == 0;
+    public FeatureStreamPosition LastRead => Progress.Reached;
 
-    public bool IsFatalProtocolError => _terminalError is HonuaFeatureStreamException { ErrorCode: "message-too-large" };
+    public bool IsHealthy => Volatile.Read(ref _terminalError) is null && _socket.State == WebSocketState.Open && Volatile.Read(ref _disposed) == 0;
+
+    public bool IsFatalProtocolError => Volatile.Read(ref _terminalError) is HonuaFeatureStreamException { ErrorCode: "message-too-large" };
 
     public static async Task<FeatureStreamConnectionSession> OpenAsync(
         WebSocket socket,
@@ -61,7 +67,7 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         CancellationToken cancellationToken)
     {
         var received = await FeatureStreamFrameReader
-            .ReadTextMessageAsync(socket, options, cancellationToken)
+            .ReadTextMessageAsync(socket.ReceiveAsync, options, cancellationToken)
             .ConfigureAwait(false);
 
         if (received.IsClose || string.IsNullOrWhiteSpace(received.Text))
@@ -80,22 +86,39 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
     }
 
     public FeatureStreamConnection ToConnectionSnapshot()
-        => new()
+    {
+        var lastRead = LastRead;
+        return new()
         {
             ConnectionId = ConnectionId,
             State = IsHealthy ? FeatureStreamConnectionState.Connected : FeatureStreamConnectionState.Closed,
             ConnectedAt = ConnectedAt,
-            ResumeToken = LastResumeToken,
-            LastSequenceNumber = LastSequenceNumber,
+            ResumeToken = lastRead.ResumeToken,
+            LastSequenceNumber = lastRead.SequenceNumber,
         };
+    }
 
-    public ChannelReader<FeatureStreamEvent> RegisterSubscription(
+    public void StartHeartbeats(TimeSpan? interval)
+    {
+        var cancellationToken = _cts.Token;
+        _silenceWatchTask = Task.Run(() => FailWhenServerIsSilentAsync(interval, cancellationToken), cancellationToken);
+    }
+
+    public FeatureStreamSubscriptionBuffer RegisterSubscription(
         string subscriptionId,
         FeatureStreamBackpressureOptions backpressure)
-        => _router.Register(subscriptionId, backpressure, _terminalError);
+    {
+        var buffer = _router.Register(subscriptionId, backpressure);
+        if (Volatile.Read(ref _terminalError) is { } error)
+        {
+            buffer.Complete(error);
+        }
 
-    public void UnregisterLocalSubscription(string subscriptionId)
-        => _router.Unregister(subscriptionId);
+        return buffer;
+    }
+
+    public void UnregisterLocalSubscription(string subscriptionId, FeatureStreamSubscriptionBuffer buffer)
+        => _router.Unregister(subscriptionId, buffer);
 
     public async Task SendControlFrameAsync(FeatureStreamControlFrame frame, CancellationToken cancellationToken)
     {
@@ -117,29 +140,11 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         }
     }
 
-    public async Task<FeatureStreamHeartbeat> PingAsync(CancellationToken cancellationToken)
-    {
-        var waiter = new TaskCompletionSource<FeatureStreamHeartbeat>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _heartbeatWaiters.Enqueue(waiter);
+    public Task<FeatureStreamHeartbeat> PingAsync(CancellationToken cancellationToken)
+        => _heartbeats.RequestAsync(SendPingAsync, cancellationToken);
 
-        await SendControlFrameAsync(FeatureStreamWireTranslator.CreatePingControlFrame(), cancellationToken)
-            .ConfigureAwait(false);
-
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(_options.HeartbeatTimeout);
-        using var reg = timeoutCts.Token.Register(() => waiter.TrySetCanceled(timeoutCts.Token));
-
-        try
-        {
-            return await waiter.Task.ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new HonuaFeatureStreamException(
-                "Timed out waiting for a feature stream heartbeat acknowledgment.",
-                "heartbeat-timeout");
-        }
-    }
+    private Task SendPingAsync(CancellationToken cancellationToken)
+        => SendControlFrameAsync(FeatureStreamWireTranslator.CreatePingControlFrame(), cancellationToken);
 
     public async Task UnsubscribeAsync(string subscriptionId, CancellationToken cancellationToken)
     {
@@ -154,9 +159,9 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(_options.HeartbeatTimeout);
-            using var reg = timeoutCts.Token.Register(() => waiter.TrySetCanceled(timeoutCts.Token));
+            using var timeLimit = new CancellationTokenSource(_options.HeartbeatTimeout, _options.Clock);
+            using var limits = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeLimit.Token);
+            using var reg = limits.Token.Register(() => waiter.TrySetCanceled(limits.Token));
             await waiter.Task.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -174,6 +179,14 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         }
     }
 
+    public ValueTask ReplaceAsync()
+    {
+        FailSession(new HonuaFeatureStreamException("Another caller opened a new feature stream connection.", ReplacedErrorCode));
+        return DisposeAsync();
+    }
+
+    public bool HasReader(string subscriptionId) => _router.Contains(subscriptionId);
+
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
@@ -186,17 +199,15 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
 
         try
         {
-            await _receiveLoopTask.ConfigureAwait(false);
+            await Task.WhenAll(_receiveLoopTask, _silenceWatchTask).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or IOException or HonuaFeatureStreamException or ObjectDisposedException)
         {
-            // Receive loop exited during disposal.
+            // The background loops exited during disposal.
         }
 
         _router.CompleteAll(null);
-        _socket.Dispose();
-        _sendLock.Dispose();
-        _cts.Dispose();
+        DisposeResourcesOnce();
     }
 
     public void Dispose()
@@ -207,8 +218,34 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         }
 
         _cts.Cancel();
-        _socket.Abort();
+        AbortSocket();
         _router.CompleteAll(null);
+        var loops = Task.WhenAll(_receiveLoopTask, _silenceWatchTask);
+        if (loops.IsCompleted)
+        {
+            DisposeResourcesOnce();
+            return;
+        }
+
+        _ = loops.ContinueWith(
+            static (task, state) =>
+            {
+                _ = task.Exception;
+                ((FeatureStreamConnectionSession)state!).DisposeResourcesOnce();
+            },
+            this,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private void DisposeResourcesOnce()
+    {
+        if (Interlocked.Exchange(ref _resourcesDisposed, 1) != 0)
+        {
+            return;
+        }
+
         _socket.Dispose();
         _sendLock.Dispose();
         _cts.Dispose();
@@ -221,7 +258,7 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
             while (!cancellationToken.IsCancellationRequested && _socket.State == WebSocketState.Open)
             {
                 var received = await FeatureStreamFrameReader
-                    .ReadTextMessageAsync(_socket, _options, cancellationToken)
+                    .ReadTextMessageAsync(ReceiveAsync, _options, cancellationToken)
                     .ConfigureAwait(false);
 
                 if (received.IsClose)
@@ -232,7 +269,7 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
 
                 if (!string.IsNullOrWhiteSpace(received.Text))
                 {
-                    await DispatchJsonFrameAsync(received.Text, cancellationToken).ConfigureAwait(false);
+                    await _liveness.PauseWhileAsync(() => DispatchJsonFrameAsync(received.Text, cancellationToken)).ConfigureAwait(false);
                 }
             }
         }
@@ -240,14 +277,58 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         {
             _router.CompleteAll(null);
         }
+        catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException && Volatile.Read(ref _terminalError) is not null)
+        {
+            // The session already failed, and aborting the socket ended this read.
+        }
         catch (HonuaFeatureStreamException ex)
         {
-            _socket.Abort();
+            AbortSocket();
             FailSession(ex);
         }
         catch (Exception ex) when (ex is WebSocketException or IOException or ObjectDisposedException or JsonException)
         {
             FailSession(new HonuaFeatureStreamException("Feature stream connection interrupted.", "connection-lost", ex));
+        }
+    }
+
+    private async Task<WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken cancellationToken)
+    {
+        var result = await _socket.ReceiveAsync(buffer, cancellationToken).ConfigureAwait(false);
+        _liveness.DataReceived();
+        return result;
+    }
+
+    private async Task FailWhenServerIsSilentAsync(TimeSpan? pingInterval, CancellationToken cancellationToken)
+    {
+        await _liveness.WaitForSilenceAsync(pingInterval, () => TrySendPingAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        FailSession(new HonuaFeatureStreamException(
+            $"The feature stream server sent nothing for {_options.HeartbeatTimeout.TotalSeconds:0.###} seconds.",
+            "heartbeat-timeout"));
+        AbortSocket();
+    }
+
+    private void AbortSocket()
+    {
+        try
+        {
+            _socket.Abort();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposal already closed the socket.
+        }
+    }
+
+    private async Task TrySendPingAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SendPingAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or IOException or HonuaFeatureStreamException or ObjectDisposedException)
+        {
+            // The receive loop or the silence timeout reports a broken connection.
         }
     }
 
@@ -273,35 +354,23 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
         var events = FeatureStreamWireTranslator.TranslateIncomingFrame(json, ConnectionId);
         foreach (var item in events)
         {
-            RecordProgress(item);
+            _router.RecordReceipt(item);
             ResolvePendingControlWaiters(item);
             await _router.RouteAsync(item, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private void RecordProgress(FeatureStreamEvent item)
-    {
-        if (!string.IsNullOrWhiteSpace(item.ResumeToken))
-        {
-            _lastResumeToken = item.ResumeToken;
-        }
-
-        if (item.SequenceNumber.HasValue)
-        {
-            Interlocked.Exchange(ref _lastSequenceNumber, item.SequenceNumber.Value);
-        }
-    }
-
     private void ResolvePendingControlWaiters(FeatureStreamEvent item)
     {
-        if (item.Kind == FeatureStreamEventKind.Heartbeat && _heartbeatWaiters.TryDequeue(out var heartbeatWaiter))
+        if (item.Kind == FeatureStreamEventKind.Heartbeat)
         {
-            heartbeatWaiter.TrySetResult(new FeatureStreamHeartbeat
+            var lastRead = LastRead;
+            _heartbeats.Answer(new FeatureStreamHeartbeat
             {
                 ConnectionId = ConnectionId,
                 Timestamp = item.Timestamp,
-                ResumeToken = LastResumeToken,
-                LastSequenceNumber = LastSequenceNumber,
+                ResumeToken = lastRead.ResumeToken,
+                LastSequenceNumber = lastRead.SequenceNumber,
             });
         }
 
@@ -325,12 +394,12 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
 
     private void FailSession(Exception error)
     {
-        _terminalError = error;
-        while (_heartbeatWaiters.TryDequeue(out var heartbeatWaiter))
+        if (Interlocked.CompareExchange(ref _terminalError, error, null) is not null)
         {
-            heartbeatWaiter.TrySetException(error);
+            return;
         }
 
+        _heartbeats.Fail(error);
         foreach (var (key, _) in _unsubscribeWaiters)
         {
             if (_unsubscribeWaiters.TryRemove(key, out var unsubWaiter))
@@ -344,20 +413,26 @@ internal sealed class FeatureStreamConnectionSession : IAsyncDisposable, IDispos
 
     private async Task TryCloseGracefullyAsync()
     {
-        if (_socket.State is not (WebSocketState.Open or WebSocketState.CloseReceived))
-        {
-            return;
-        }
-
         try
         {
-            using var closeCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            await _socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Client closed", closeCts.Token)
-                .ConfigureAwait(false);
+            using var closeCts = new CancellationTokenSource(CloseTimeout, _options.Clock);
+            await _sendLock.WaitAsync(closeCts.Token).ConfigureAwait(false);
+            try
+            {
+                if (_socket.State is WebSocketState.Open or WebSocketState.CloseReceived)
+                {
+                    await _socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Client closed", closeCts.Token)
+                        .ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
         }
         catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or IOException or ObjectDisposedException)
         {
-            _socket.Abort();
+            AbortSocket();
         }
     }
 

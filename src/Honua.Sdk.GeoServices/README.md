@@ -1,6 +1,8 @@
 # Honua.Sdk.GeoServices
 
-REST clients for the Honua FeatureServer (GeoServices REST GeoServices-compatible) read,
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
+REST clients for the Honua FeatureServer (GeoServices-compatible) read,
 query, statistics, and apply-edits API, plus the GeoServices NAServer routing,
 service-area, and closest-facility client.
 
@@ -65,8 +67,9 @@ var layer = await source.GetLayerInfoAsync(root.ServiceId, 0, cancellationToken)
 var attachments = await source.QueryAttachmentsAsync(root.ServiceId, 0, [1, 2, 3], cancellationToken);
 ```
 
-The client reads JSON and error bodies up to
-`HonuaFeatureServerClientOptions.MaxResponseBytes`. The default is 64 MiB, the
+The client reads JSON, error and vector feature bodies up to
+`HonuaFeatureServerClientOptions.MaxResponseBytes`. For a client registered with
+`AddHonuaFeatureServer`, set `FeatureServerMaxResponseBytes`. The default is 64 MiB, the
 same limit honua-server's importer uses. A larger body throws
 `HonuaFeatureServerResponseTooLargeException`. When `Content-Length` declares a
 larger body, the client throws before reading any of it. Otherwise it stops
@@ -145,6 +148,9 @@ await using var file = File.Create("window.tif");
 await window.Content.CopyToAsync(file, cancellationToken);
 ```
 
+`BandIndexes` and `BandIndex` count from 1, as in every other raster provider of the SDK; the client converts
+them to the zero-based `bandIds` of the service.
+
 The umbrella `Honua.Sdk` package exposes this via the `UseImageServer` flag on
 `AddHonua(...)`.
 
@@ -163,6 +169,8 @@ The write half is exposed by `Honua.Sdk.Admin` via `IHonuaAdminRasterImportClien
 (included in `IHonuaAdminClient`), completing the raster geoprocessing round-trip:
 
 ```csharp
+using Honua.Sdk.Admin.Models;
+
 // Read half  (Honua.Sdk.GeoServices): IHonuaRasterDataClient.ReadWindowAsync(...)
 // Write half (Honua.Sdk.Admin):
 await using var tiff = File.OpenRead("output.tif");

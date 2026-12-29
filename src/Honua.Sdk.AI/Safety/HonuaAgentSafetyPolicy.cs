@@ -2,8 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.AI.Internal;
@@ -14,6 +12,8 @@ namespace Honua.Sdk.AI.Safety;
 /// <summary>Guardrails applied before and after every Honua AI agent tool invocation; read-only by default.</summary>
 public sealed partial class HonuaAgentSafetyPolicy
 {
+    internal const string ConfirmationTokenArgument = "confirmation_token";
+
     /// <summary>Default maximum feature or search rows returned per tool call (1,000).</summary>
     public const int DefaultMaxFeatures = 1000;
 
@@ -55,13 +55,10 @@ public sealed partial class HonuaAgentSafetyPolicy
         }
     }
 
-    /// <summary>Requires a confirmation delegate or token before running mutating tools (default: true).</summary>
+    /// <summary>Requires the confirmation delegate to approve each call of a mutating tool (default: true).</summary>
     public bool RequireConfirmationForMutations { get; init; } = true;
 
-    /// <summary>Optional host-issued confirmation token verified in constant time for mutating calls.</summary>
-    public string? ConfirmationToken { get; init; }
-
-    /// <summary>Optional asynchronous confirmation delegate invoked before mutating calls execute.</summary>
+    /// <summary>Asks for approval of one call, with its tool and arguments, before a mutating tool runs.</summary>
     public HonuaConfirmationHandler? ConfirmationHandler { get; init; }
 
     /// <summary>Optional allowlist of normalized origins (scheme + host + non-default port) permitted for tool calls.</summary>
@@ -70,7 +67,7 @@ public sealed partial class HonuaAgentSafetyPolicy
     /// <summary>Permits private, loopback, or HTTP origins for local development when true; defaults to false.</summary>
     public bool AllowPrivateNetworks { get; init; }
 
-    /// <summary>Optional DNS resolver hook used to validate resolved IP addresses against SSRF rules.</summary>
+    /// <summary>Resolves host names when their addresses are checked; defaults to the system resolver.</summary>
     public HonuaHostAddressResolver? HostAddressResolver { get; init; }
 
     /// <summary>Returns whether a tool specification is eligible to be advertised under this policy.</summary>
@@ -99,12 +96,12 @@ public sealed partial class HonuaAgentSafetyPolicy
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(arguments);
 
-        CheckToolLists(spec);
+        RequirePermitted(spec);
         string? providedToken = null;
         var cleaned = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var (key, value) in arguments)
         {
-            if (string.Equals(key, "confirmation_token", StringComparison.Ordinal))
+            if (string.Equals(key, ConfirmationTokenArgument, StringComparison.Ordinal))
             {
                 if (value.ValueKind == JsonValueKind.String)
                 {
@@ -117,19 +114,20 @@ public sealed partial class HonuaAgentSafetyPolicy
             cleaned[key] = value;
         }
 
-        if (IsMutating(spec))
+        if (IsMutating(spec) && RequireConfirmationForMutations)
         {
             var confirmationRequest = new HonuaConfirmationRequest
             {
                 ToolName = spec.Name,
                 Effect = spec.Effect,
-                Arguments = HonuaJsonSanitizer.SanitizeArguments(cleaned),
+                Arguments = HonuaJsonSanitizer.MaskArguments(cleaned),
                 ConfirmationToken = providedToken,
             };
-            await CheckMutationAuthorizationAsync(confirmationRequest, cancellationToken).ConfigureAwait(false);
+            await VerifyConfirmationAsync(confirmationRequest, cancellationToken).ConfigureAwait(false);
         }
 
-        return ClampLimits(spec.Name, cleaned);
+        // A write runs with the arguments that were approved, and a number in them is not a row limit.
+        return IsMutating(spec) ? cleaned : ClampLimits(spec.Name, cleaned);
     }
 
     /// <summary>Verifies that a serialized JSON payload fits within <see cref="MaxResponseBytes"/> and returns its byte count.</summary>
@@ -155,17 +153,67 @@ public sealed partial class HonuaAgentSafetyPolicy
         return bytes;
     }
 
+    // A finished write is never reported as a failure, because an agent would repeat it.
+    internal JsonElement? ReplaceOversizedAnswer(HonuaToolSpec spec, JsonElement payload)
+    {
+        var bytes = HonuaJsonSanitizer.MeasureJsonBytes(payload);
+        if (!IsMutating(spec) || bytes <= MaxResponseBytes)
+        {
+            EnforceResponseBudget(spec.Name, payload);
+            return null;
+        }
+
+        var failed = payload.ValueKind == JsonValueKind.Object
+            && payload.TryGetProperty("isError", out var isError)
+            && isError.ValueKind == JsonValueKind.True;
+        var note = new OmittedResponsePayload
+        {
+            IsError = failed ? true : null,
+            ResponseOmitted = true,
+            Message = failed
+                ? $"The call failed, and its answer of {bytes} bytes is over the limit of {MaxResponseBytes} bytes."
+                : $"The call finished. Its answer of {bytes} bytes is over the limit of {MaxResponseBytes} bytes and was left out. Do not repeat the call.",
+            JobId = ShortText(payload, "jobId"),
+            Status = ShortText(payload, "status"),
+        };
+        return JsonSerializer.SerializeToElement(note, HonuaAgentJsonContext.Default.OmittedResponsePayload);
+    }
+
+    private static string? ShortText(JsonElement payload, string member)
+        => payload.ValueKind == JsonValueKind.Object
+            && payload.TryGetProperty(member, out var value)
+            && value.ValueKind == JsonValueKind.String
+            && value.GetString() is { Length: <= 200 } text
+                ? text
+                : null;
+
     /// <summary>Recursively strips sensitive credential keys and scrubs embedded secrets from JSON string values.</summary>
     public static JsonElement SanitizeJsonElement(JsonElement value) => HonuaJsonSanitizer.SanitizeElement(value);
 
-    /// <summary>Creates a platform-safe primary HTTP handler with automatic redirects disabled for agent clients.</summary>
-    public static HttpMessageHandler CreateNoRedirectHttpHandler()
-        => HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+    /// <summary>Creates a primary HTTP handler that follows no redirects and connects only to addresses this policy permits.</summary>
+    public HttpMessageHandler CreateHttpHandler()
+    {
+        var handler = HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
+        if (!AllowPrivateNetworks && handler is SocketsHttpHandler socketsHandler)
+        {
+            socketsHandler.UseProxy = false;
+            socketsHandler.ConnectCallback = ConnectToPublicAddressAsync;
+        }
+
+        return handler;
+    }
+
+    internal int? FindLoweredLimit(HonuaToolSpec spec, IReadOnlyDictionary<string, JsonElement> requested)
+        => !IsMutating(spec) && LimitKeys.Any(key => requested.TryGetValue(key, out var value)
+            && TryReadLimit(value, out var limit)
+            && limit > MaxFeatures)
+            ? MaxFeatures
+            : null;
 
     private static bool IsMutating(HonuaToolSpec spec)
         => spec.IsMutating || spec.Effect != HonuaToolEffect.Read;
 
-    private void CheckToolLists(HonuaToolSpec spec)
+    internal void RequirePermitted(HonuaToolSpec spec)
     {
         if (DeniedTools.Contains(spec.Name))
         {
@@ -188,26 +236,16 @@ public sealed partial class HonuaAgentSafetyPolicy
                 Guidance = "Inspect permitted tools with ListTools() or add this tool to AllowedTools.",
             });
         }
-    }
 
-    private async ValueTask CheckMutationAuthorizationAsync(
-        HonuaConfirmationRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!AllowMutations)
+        if (IsMutating(spec) && !AllowMutations)
         {
             throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
             {
                 ViolationCode = HonuaSafetyViolationCode.MutationDisabled,
-                ToolName = request.ToolName,
-                Message = $"Tool '{request.ToolName}' is mutating while AllowMutations is false.",
-                Guidance = "Enable AllowMutations = true with a confirmation handler or token on HonuaAgentSafetyPolicy.",
+                ToolName = spec.Name,
+                Message = $"Tool '{spec.Name}' is mutating while AllowMutations is false.",
+                Guidance = "Enable AllowMutations = true with a confirmation handler on HonuaAgentSafetyPolicy.",
             });
-        }
-
-        if (RequireConfirmationForMutations)
-        {
-            await VerifyConfirmationAsync(request, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -231,34 +269,12 @@ public sealed partial class HonuaAgentSafetyPolicy
             return;
         }
 
-        if (!string.IsNullOrEmpty(ConfirmationToken))
-        {
-            VerifyConfirmationToken(request);
-            return;
-        }
-
         throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
         {
             ViolationCode = HonuaSafetyViolationCode.ConfirmationRequired,
             ToolName = request.ToolName,
-            Message = $"Mutating tool '{request.ToolName}' requires ConfirmationHandler or ConfirmationToken.",
-            Guidance = "Configure ConfirmationHandler or ConfirmationToken on HonuaAgentSafetyPolicy.",
-        });
-    }
-
-    private void VerifyConfirmationToken(HonuaConfirmationRequest request)
-    {
-        if (request.ConfirmationToken is { } supplied && FixedTimeEquals(supplied, ConfirmationToken!))
-        {
-            return;
-        }
-
-        throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
-        {
-            ViolationCode = HonuaSafetyViolationCode.ConfirmationRejected,
-            ToolName = request.ToolName,
-            Message = $"Missing or invalid confirmation_token for mutating tool '{request.ToolName}'.",
-            Guidance = "Supply the approved confirmation_token from the host confirmation flow.",
+            Message = $"Mutating tool '{request.ToolName}' requires ConfirmationHandler.",
+            Guidance = "Configure ConfirmationHandler on HonuaAgentSafetyPolicy.",
         });
     }
 
@@ -273,7 +289,7 @@ public sealed partial class HonuaAgentSafetyPolicy
                 continue;
             }
 
-            if (raw.ValueKind != JsonValueKind.Number || !raw.TryGetInt32(out var parsed) || parsed < 1)
+            if (!TryReadLimit(raw, out var parsed))
             {
                 throw new HonuaAgentSafetyViolation(new HonuaSafetyViolationInfo
                 {
@@ -293,11 +309,12 @@ public sealed partial class HonuaAgentSafetyPolicy
         return arguments;
     }
 
-    private static bool FixedTimeEquals(string left, string right)
+    private static bool TryReadLimit(JsonElement value, out double limit)
     {
-        var leftBytes = Encoding.UTF8.GetBytes(left);
-        var rightBytes = Encoding.UTF8.GetBytes(right);
-        return leftBytes.Length == rightBytes.Length
-            && CryptographicOperations.FixedTimeEquals(leftBytes, rightBytes);
+        limit = 0;
+        return value.ValueKind == JsonValueKind.Number
+            && value.TryGetDouble(out limit)
+            && double.IsInteger(limit)
+            && limit >= 1;
     }
 }

@@ -40,9 +40,6 @@ internal static class CogErrorParser
             {
                 StatusCode = response.StatusCode,
                 ResponseBody = body,
-                ProblemType = detail.Type,
-                ProblemTitle = detail.Title,
-                ProblemDetail = detail.Detail,
                 FailureReceipt = receipt,
             });
     }
@@ -68,9 +65,6 @@ internal static class CogErrorParser
                 BaseDetails = new HonuaRasterBudgetDetails
                 {
                     ResponseBody = body,
-                    ProblemType = payload?.Type,
-                    ProblemTitle = payload?.Title,
-                    ProblemDetail = payload?.Detail,
                     Payload = jsonElement,
                 },
                 Code = payload?.Code ?? receipt.Code,
@@ -112,9 +106,6 @@ internal static class CogErrorParser
                 {
                     StatusCode = response.StatusCode,
                     ResponseBody = body,
-                    ProblemType = payload?.Type,
-                    ProblemTitle = payload?.Title,
-                    ProblemDetail = payload?.Detail,
                     FailureReceipt = receipt,
                 },
             });

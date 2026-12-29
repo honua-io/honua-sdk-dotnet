@@ -8,7 +8,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Console.Share;
-using Honua.Sdk.ConsoleShare.Exceptions;
 using Honua.Sdk.ConsoleShare.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -208,44 +207,20 @@ public sealed class HonuaConsoleShareOpenDataClient : IHonuaConsoleShareOpenData
             cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<T> SendForEnvelopeAsync<T>(
+    private Task<T> SendForEnvelopeAsync<T>(
         HttpRequestMessage message,
         JsonTypeInfo<ApiResponseEnvelope<T>> typeInfo,
         string operation,
         CancellationToken cancellationToken)
         where T : class
-    {
-        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new Internal.ConsoleShareHttpTransport(_http, "Console Share open-data API request failed.")
-                .CreateApiException(response, body);
-        }
-
-        ApiResponseEnvelope<T>? envelope;
-        try
-        {
-            envelope = JsonSerializer.Deserialize(body, typeInfo);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaConsoleShareContractException(
-                $"Failed to deserialize the {operation} response envelope.",
-                operation,
-                body,
-                ex);
-        }
-
-        return envelope?.Data
-            ?? throw new HonuaConsoleShareContractException(
-                $"Server returned an empty {operation} response envelope.",
-                operation,
-                body);
-    }
+        => new Internal.ConsoleShareHttpTransport(_http, "Console Share open-data API request failed.").SendForEnvelopeAsync(
+            new Internal.ConsoleShareJsonRequest<ApiResponseEnvelope<T>>
+            {
+                Message = message,
+                TypeInfo = typeInfo,
+                Operation = operation,
+            },
+            cancellationToken);
 
     private Task<T> SendForJsonAsync<T>(
         HttpRequestMessage message,

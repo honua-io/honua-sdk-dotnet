@@ -50,7 +50,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
             return (SpatialJoinProcessId, BuildCatalogSpatialJoinInputs(input, request));
         }
 
-        if (IsManagedVectorInput(input) && IsManagedVectorInput(request.JoinLayer))
+        if (input.HoldsItsOwnFeatures && request.JoinLayer.HoldsItsOwnFeatures)
         {
             return (ManagedSpatialJoinProcessId, BuildManagedSpatialJoinInputs(input, request));
         }
@@ -65,13 +65,9 @@ public static partial class HonuaGeoprocessingFluentExtensions
         HonuaSpatialJoinRequest request)
     {
         ValidateCatalogSpatialJoinArgs(input, request);
-        var inputs = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-        {
-            ["layerId"] = HonuaLayerDestination.SerializeString(input.LayerId!.Value.ToString(CultureInfo.InvariantCulture)),
-            ["joinLayerId"] = HonuaLayerDestination.SerializeString(request.JoinLayer.LayerId!.Value.ToString(CultureInfo.InvariantCulture))
-        };
-
-        AddCatalogTargetFilters(inputs, input);
+        var inputs = input.ToInputs(DeclaredInputs.StoredLayer(SpatialJoinProcessId));
+        inputs["joinLayerId"] = HonuaLayerDestination.SerializeString(
+            request.JoinLayer.LayerId!.Value.ToString(CultureInfo.InvariantCulture));
         AddCatalogJoinOptions(inputs, request);
         return inputs;
     }
@@ -85,15 +81,15 @@ public static partial class HonuaGeoprocessingFluentExtensions
                 nameof(request));
         }
 
-        if (input.Selection?.Bbox is { Count: > 0 } || input.Selection?.OutFields is { Count: > 0 } ||
+        if (input.Selection?.OutFields is { Count: > 0 } ||
             input.OutputCrs is not null || input.Crs is not null)
         {
             throw new ArgumentException(
-                "Catalog spatial join supports only layerId, where, and objectIds on the target layer reference.",
+                "Catalog spatial join supports only layerId, where, objectIds, and a bounding box on the target layer reference.",
                 nameof(input));
         }
 
-        if (request.JoinLayer.Selection?.ObjectIds is { Count: > 0 } || request.JoinLayer.Selection?.Bbox is { Count: > 0 } ||
+        if (request.JoinLayer.Selection?.ObjectIds is not null || request.JoinLayer.Selection?.Bbox is { Count: > 0 } ||
             request.JoinLayer.Selection?.OutFields is { Count: > 0 } || request.JoinLayer.OutputCrs is not null ||
             request.JoinLayer.Crs is not null)
         {
@@ -103,25 +99,10 @@ public static partial class HonuaGeoprocessingFluentExtensions
         }
     }
 
-    private static void AddCatalogTargetFilters(Dictionary<string, JsonElement> inputs, HonuaLayerReference input)
-    {
-        var where = input.Where ?? input.Selection?.Where;
-        if (!string.IsNullOrWhiteSpace(where))
-        {
-            inputs["where"] = HonuaLayerDestination.SerializeString(where);
-        }
-
-        if (input.Selection?.ObjectIds is { Count: > 0 } objectIds)
-        {
-            var joined = string.Join(",", objectIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
-            inputs["objectIds"] = HonuaLayerDestination.SerializeString(joined);
-        }
-    }
-
     private static void AddCatalogJoinOptions(Dictionary<string, JsonElement> inputs, HonuaSpatialJoinRequest request)
     {
-        var joinWhere = request.JoinWhere ?? request.JoinLayer.Where ?? request.JoinLayer.Selection?.Where;
-        if (!string.IsNullOrWhiteSpace(joinWhere))
+        var joinWhere = SqlFilter.And(request.JoinWhere, request.JoinLayer.Where, request.JoinLayer.Selection?.Where);
+        if (joinWhere is not null)
         {
             inputs["joinWhere"] = HonuaLayerDestination.SerializeString(joinWhere);
         }
@@ -160,7 +141,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
         }
 
         var inputs = BuildManagedVectorInput(input, ManagedSpatialJoinProcessId);
-        inputs["join"] = HonuaLayerDestination.SerializeString(request.JoinLayer.ToOverlayUri(ManagedSpatialJoinProcessId));
+        inputs["join"] = request.JoinLayer.ToFeatureInput(ManagedSpatialJoinProcessId);
 
         if (!string.IsNullOrWhiteSpace(request.Predicate))
         {

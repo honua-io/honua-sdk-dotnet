@@ -15,10 +15,11 @@ to reason about how data flows through the SDK.
 
 ## The layers
 
-`Honua.Sdk` is a meta / umbrella package that fans out across the 15
-sub-packages below. Installing it brings in every other `Honua.Sdk.*` package
-and exposes a single `AddHonua(o => o.BaseAddress = ...)` DI extension. The
-per-package `AddHonua*` extensions remain available unchanged.
+`Honua.Sdk` references [15 libraries](../src/Honua.Sdk/Honua.Sdk.csproj).
+Configure the enabled clients with `AddHonua(o => o.BaseAddress = ...)` or
+install individual packages and use their `AddHonua*` extensions. Install
+`Honua.Sdk.AI` and `Honua.Sdk.Arrow` separately when you need them.
+`Honua.Sdk.Cli` is a .NET tool.
 
 ```
                           your application code
@@ -34,7 +35,7 @@ per-package `AddHonua*` extensions remain available unchanged.
 │ Provider-neutral interfaces:                                        │
 │   IHonuaFeatureQueryClient  IHonuaFeatureEditClient                 │
 │   IHonuaFeatureAttachmentClient  IHonuaFeatureStreamClient          │
-│ Shared types: SourceDescriptor, FeatureQueryRequest, Studio reports,│
+│ Shared types: SourceDescriptor, FeatureQueryRequest,                │
 │   Console shells/environments, plugin manifests, exceptions         │
 │ Offline sync contracts: manifests, sync state, checkpoints,         │
 │   conflicts, storage (under `Honua.Sdk.Offline.Abstractions.*`)     │
@@ -45,7 +46,7 @@ per-package `AddHonua*` extensions remain available unchanged.
 │   Grpc      │ │ OgcFeatures        │ │GeoServices│ │  Catalogs      │
 │             │ │ (incl. WFS 2.0)    │ │           │ │ (STAC + Records)│
 │ Native gRPC │ │ OGC API Features + │ │FeatureSrvr│ │ Catalog        │
-│ FeatureSvc  │ │ WFS read/query     │ │ +Routing  │ │ search         │
+│ FeatureSvc  │ │ WFS query + WFS-T  │ │ +Routing  │ │ search         │
 │ +ProcessSvc │ │                    │ │           │ │                │
 └─────────────┘ └────────────────────┘ └───────────┘ └────────────────┘
         ▲                                                       ▲
@@ -54,13 +55,11 @@ per-package `AddHonua*` extensions remain available unchanged.
 │  Honua.Sdk.Admin     (REST control-plane + Catalog + Geocoding)   │
 │  Honua.Sdk.Processes (OGC API Processes REST + job models)        │
 │  Honua.Sdk.Spec      (validate / plan / apply stream / artifacts) │
-│  Honua.Sdk.Studio    (analysis report retrieve / render)          │
 │  Honua.Sdk.ConsoleShare (share access / link / embed / export /   │
 │                          traffic / open-data DCAT+STAC)           │
 │  Honua.Sdk.Scenes    (scene metadata, render endpoints)           │
 │  Honua.Sdk.Coverages (OGC API Coverages + WCS 2.0 raster client)  │
 │  Honua.Sdk.Cog       (managed COG tiles + bounded Range session)  │
-│  Honua.Sdk.AI        (M.E.AI AIFunction + MCP tools & safety)     │
 └───────────────────────────────────────────────────────────────────┘
 
            ┌──────────────────────────────┬──────────────────────────┐
@@ -86,13 +85,12 @@ per-package `AddHonua*` extensions remain available unchanged.
 | Use native ProcessService job lifecycle calls | `Honua.Sdk.Grpc` (`IHonuaProcessGrpcClient`) |
 | Forward / reverse / autocomplete geocode | `Honua.Sdk.Admin` (`IHonuaGeocodingClient`) |
 | Validate / plan / apply spec workspaces or retrieve cached spec artifacts | `Honua.Sdk.Spec` |
-| Retrieve structured analysis reports or render them to Markdown/HTML | `Honua.Sdk.Studio` |
-| Read Console Share detail, update access, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, or publish open-data (DCAT / STAC) | `Honua.Sdk.ConsoleShare` |
+| Read Console Share detail, update access, manage public links, issue embed tokens, drive scheduled exports and traffic, or publish open-data (DCAT / STAC) | `Honua.Sdk.ConsoleShare` |
 | Discover or resolve scenes / offline scene packages | `Honua.Sdk.Scenes` |
 | Read raster coverages over OGC API Coverages or WCS 2.0.1 | `Honua.Sdk.Coverages` |
 | Stream Apache Arrow record batches from OGC Features or GeoServices | `Honua.Sdk.Arrow` (opt-in) |
 | Read Cloud-Optimized GeoTIFF (COG) tiles or bounded HTTP Range windows | `Honua.Sdk.Cog` |
-| Expose Honua tools to `Microsoft.Extensions.AI` or MCP hosts with safety guardrails | `Honua.Sdk.AI` |
+| Expose Honua tools to `Microsoft.Extensions.AI` or MCP hosts with safety guardrails | `Honua.Sdk.AI` (opt-in) |
 | Perform CRS transforms, planar predicates, geofence evaluation | `Honua.Sdk.Geometry` |
 | Build offline sync (push/pull, conflicts, manifests) | `Honua.Sdk.Offline` (offline contracts ship in `Honua.Sdk.Abstractions`) |
 | Define / validate field forms, run record workflows | `Honua.Sdk.Field` |
@@ -108,19 +106,11 @@ per-package `AddHonua*` extensions remain available unchanged.
 `Honua.Sdk.Grpc.GrpcGeometryConverter`, `HonuaGrpcCoordinateEncoding`,
 `HonuaGrpcGeometryReadOptions`, and `HonuaGrpcGeometryWriteOptions`.
 
-For 5.x binary compatibility, `Honua.Sdk.Geometry` temporarily retains its
-legacy copies of those types marked `[Obsolete]` alongside its transitive
-`Geospatial.Grpc` package reference. Removing them inside a 5.x minor release
-would fail binary API compatibility.
+`Honua.Sdk.Geometry` has no gRPC package dependency. Applications using
+the [former geometry converter](migration-2.0.md#grpc-geometry-converter-boundary-600)
+should reference `Honua.Sdk.Grpc` for conversion to and from wire models.
 
-**6.0.0 removal plan:** In the `6.0.0` major release, remove the obsolete
-`Honua.Sdk.Geometry.GrpcGeometryConverter`, `HonuaGrpcCoordinateEncoding`,
-`HonuaGrpcGeometryReadOptions`, and `HonuaGrpcGeometryWriteOptions` types and
-drop the `Geospatial.Grpc` package reference from `Honua.Sdk.Geometry` so the
-base geometry package is completely protocol-neutral (see
-[migration-2.0.md](migration-2.0.md#grpc-geometry-converter-boundary-600)).
-Applications and SDK callers should use `Honua.Sdk.Grpc.GrpcGeometryConverter`
-exclusively.
+### Source and protocol clients
 
 - Feature protocol clients also implement the shared
   `IHonuaFeatureQueryClient` / `IHonuaFeatureEditClient` /

@@ -3,6 +3,8 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text;
+using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer;
 
@@ -178,6 +180,14 @@ public sealed record PortalFeatureServiceOpenOptions
 
     /// <summary>Optional primary HTTP message handler factory for the opened FeatureServer transport.</summary>
     public Func<HttpMessageHandler>? PrimaryHttpMessageHandlerFactory { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("PortalFeatureServiceOpenOptions { ");
+        (this with { Token = HonuaAuthenticationSupport.RedactSecret(Token) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>Authenticated GeoServices FeatureServer handle opened from a Portal sharing entry.</summary>

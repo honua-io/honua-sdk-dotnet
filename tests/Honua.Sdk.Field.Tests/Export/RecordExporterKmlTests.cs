@@ -45,7 +45,7 @@ public sealed class RecordExporterKmlTests
             Record("r2", "Beta", null),
         };
 
-        var kml = RecordExporter.ToKml(Form(), records);
+        var kml = RecordExporter.ToKml(Form(), records).Content;
         Assert.Contains("encoding=\"utf-8\"", kml, StringComparison.OrdinalIgnoreCase);
 
         var doc = XDocument.Parse(kml);

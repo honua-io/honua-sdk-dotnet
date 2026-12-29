@@ -97,7 +97,7 @@ public sealed record WmsGetMapRequest
     /// <summary>Output image height in pixels.</summary>
     public int Height { get; init; } = 512;
 
-    /// <summary>Coordinate reference system identifier (for example <c>EPSG:3857</c> or <c>CRS:84</c>).</summary>
+    /// <summary>Coordinate reference system of the box: <c>EPSG:3857</c>, <c>CRS:84</c>, or <c>EPSG:4326</c>, which puts latitude first in WMS 1.3.0.</summary>
     public string Crs { get; init; } = "EPSG:3857";
 
     /// <summary>Optional matching style names (empty strings for defaults).</summary>
@@ -168,6 +168,15 @@ public sealed record WmsGetFeatureInfoRequest
 
     /// <summary>Requested info MIME format (defaults to <c>application/json</c>).</summary>
     public string InfoFormat { get; init; } = "application/json";
+
+    /// <summary>Optional style names of the map, in the order of <see cref="Layers"/>.</summary>
+    public IReadOnlyList<string>? Styles { get; init; }
+
+    /// <summary>Optional <c>TIME</c> dimension value of the map.</summary>
+    public string? Time { get; init; }
+
+    /// <summary>Optional <c>CQL_FILTER</c> expression of the map.</summary>
+    public string? CqlFilter { get; init; }
 
     /// <summary>Maximum number of features to return (defaults to 10).</summary>
     public int FeatureCount { get; init; } = 10;

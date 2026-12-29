@@ -5,8 +5,10 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Headers;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Models;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Honua.Sdk.Cog.Tests;
@@ -123,6 +125,33 @@ public sealed class HonuaCogSessionTests
 
         var ex = await Assert.ThrowsAsync<HonuaCogException>(() => session.InspectAsync());
         Assert.Equal("redirect-disallowed", ex.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(64)]
+    public async Task InspectAsync_ContentRangeStartsElsewhere_ThrowsInvalidRangeResponse(int shift)
+    {
+        var cogBytes = SyntheticCogBuilder.Build(new SyntheticCogSpec());
+        using var handler = new DelegateHandler(request =>
+        {
+            var range = request.Headers.Range!.Ranges.First();
+            var start = (int)range.From!.Value;
+            var end = Math.Min((int)range.To!.Value, cogBytes.Length - 1 - shift);
+            var response = new HttpResponseMessage(HttpStatusCode.PartialContent)
+            {
+                Content = new ByteArrayContent(cogBytes[start..(end + 1)]),
+            };
+            response.Content.Headers.ContentRange = new ContentRangeHeaderValue(start + shift, end + shift, cogBytes.Length);
+            return response;
+        });
+        using var http = new HttpClient(handler);
+        using var session = HonuaCogSession.Open(
+            new Uri("https://assets.example.com/shifted.tif"), new HonuaCogSessionOptions { HttpClient = http });
+
+        var error = await Assert.ThrowsAsync<HonuaCogException>(() => session.InspectAsync());
+
+        Assert.Equal("invalid-range-response", error.ErrorCode);
     }
 
     [Fact]
@@ -274,8 +303,26 @@ public sealed class HonuaCogSessionTests
                 Timeout = TimeSpan.FromMilliseconds(100),
             });
 
-        var ex = await Assert.ThrowsAsync<HonuaTransportException>(() => session.InspectAsync());
-        Assert.Contains("timed out", ex.Message, StringComparison.OrdinalIgnoreCase);
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => session.InspectAsync());
+        Assert.Equal(HonuaFailureKind.Timeout, ex.FailureKind);
+        Assert.Contains("Timeout (100 ms)", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RasterDataAdapter_StalledResponseBody_HonorsTheTimeoutOfItsHttpClient()
+    {
+        using var handler = new DelegateHandler(_ => new HttpResponseMessage(HttpStatusCode.PartialContent)
+        {
+            Content = new StreamContent(new StallingStream()) { Headers = { ContentRange = new ContentRangeHeaderValue(0, 127, 1024) } },
+            Headers = { ETag = new EntityTagHeaderValue("\"stall-v1\"") },
+        });
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(100) };
+        var source = new SpatialDataSource { DatasetId = "https://assets.example.com/dem.tif" };
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(
+            () => new HonuaCogClient(http, Options.Create(new HonuaCogClientOptions { BaseAddress = new Uri("https://honua.example.com") })).GetRasterMetadataAsync(new RasterMetadataRequest { Source = source }));
+
+        Assert.Contains("100 ms", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -297,13 +344,11 @@ public sealed class HonuaCogSessionTests
         var plan = new Internal.CogWindowPlan
         {
             Overview = level,
-            Bounds = new CogBounds { MinX = 0, MinY = 0, MaxX = 1, MaxY = 1 },
             OutputWidth = 65_536,
             OutputHeight = 65_536,
-            ColMin = 0,
-            ColMax = 65_536,
-            RowMin = 0,
-            RowMax = 65_536,
+            Locate = (column, row) => (column + 0.5, row + 0.5),
+            Sampling = Internal.CogWindowSampling.Default,
+            MaskTiles = [],
             Tiles = Enumerable.Range(0, 64)
                 .Select(i => new Internal.CogTileSliceTarget { TileCol = i, TileRow = 0, Offset = 0, Length = 1 })
                 .ToArray(),

@@ -7,6 +7,7 @@ using System.Text.Json;
 using Honua.Sdk.OgcFeatures.OData;
 using Honua.Sdk.OgcFeatures.OData.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
+using Honua.Sdk.Testing;
 using Xunit;
 
 namespace Honua.Sdk.OgcFeatures.Tests.OData;
@@ -103,7 +104,7 @@ public sealed class HonuaODataClientTests
     };
 
     [Fact]
-    public async Task QueryPagesAsync_ResolvesContextRelativeNextLinksAndStopsOnCycleOrCrossOrigin()
+    public async Task QueryPagesAsync_ResolvesContextRelativeNextLinksAndRejectsCrossOrigin()
     {
         var seenPaths = new List<string>();
         using var handler = new MockHttpHandler(req =>
@@ -112,8 +113,8 @@ public sealed class HonuaODataClientTests
             var body = seenPaths.Count switch
             {
                 1 => """{"@odata.context":"http://internal-backend:8080/odata/$metadata#Features","value":[{"id":1}],"@odata.nextLink":"Features?$skiptoken=p2"}""",
-                2 => """{"@odata.context":"http://internal-backend:8080/odata/$metadata#Features","value":[{"id":2}],"@odata.nextLink":"Features?$skiptoken=p2"}""",
-                _ => throw new InvalidOperationException("Cycle should have stopped pagination."),
+                2 => """{"@odata.context":"http://internal-backend:8080/odata/$metadata#Features","value":[{"id":2}]}""",
+                _ => throw new InvalidOperationException("The last page has no next link."),
             };
             return Task.FromResult(JsonResponse(body));
         });

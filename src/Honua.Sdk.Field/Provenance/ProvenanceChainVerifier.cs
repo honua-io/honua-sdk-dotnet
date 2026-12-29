@@ -229,7 +229,12 @@ public static class ProvenanceChainVerifier
         }
 
         var (signature, signerKey) = decoded.Value;
-        var input = new ProvenanceSignatureInput(link.Assertion.ToCanonicalBytes(), signature, signerKey);
+        if (CanonicalText.TryRead(link.Assertion.ToCanonicalBytes) is not { } assertion)
+        {
+            return new ProvenanceChainVerification(ProvenanceChainStatus.Malformed, index);
+        }
+
+        var input = new ProvenanceSignatureInput(assertion, signature, signerKey);
         if (!ProvenanceSignatureAlgorithms.Verify(input, link.Algorithm))
         {
             return new ProvenanceChainVerification(ProvenanceChainStatus.SignatureInvalid, index);

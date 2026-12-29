@@ -71,7 +71,7 @@ try
 }
 catch (HonuaProcessesException ex)
 {
-    await Console.Error.WriteLineAsync($"Process request failed ({(int)ex.StatusCode}), job {ex.JobId ?? "not observed"}: {ex.Message}");
+    await Console.Error.WriteLineAsync($"Process request failed ({ex.FailureKind}), job {ex.JobId ?? "not observed"}: {ex.Message}");
     return 1;
 }
 catch (OperationCanceledException)

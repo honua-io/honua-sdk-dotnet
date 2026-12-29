@@ -16,7 +16,7 @@ internal readonly record struct ReceivedWebSocketMessage(
 internal static class FeatureStreamFrameReader
 {
     public static async Task<ReceivedWebSocketMessage> ReadTextMessageAsync(
-        WebSocket socket,
+        Func<ArraySegment<byte>, CancellationToken, Task<WebSocketReceiveResult>> receive,
         HonuaFeatureStreamClientOptions options,
         CancellationToken cancellationToken)
     {
@@ -25,7 +25,7 @@ internal static class FeatureStreamFrameReader
 
         while (true)
         {
-            var result = await socket.ReceiveAsync(buffer, cancellationToken).ConfigureAwait(false);
+            var result = await receive(buffer, cancellationToken).ConfigureAwait(false);
             if (result.MessageType == WebSocketMessageType.Close)
             {
                 return new ReceivedWebSocketMessage(true, null, result.CloseStatus, result.CloseStatusDescription);

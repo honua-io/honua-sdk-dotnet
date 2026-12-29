@@ -15,14 +15,25 @@ public sealed partial class HonuaGrpcClient
         Models.ApplyEditsRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        EnsureHasEdits(request);
         var layerRequest = await ToLayerSpatialReferenceAsync(request, cancellationToken).ConfigureAwait(false);
         var protoRequest = ProtoAdapter.ToProtoApplyEditsRequest(layerRequest);
-        return await ExecuteUnaryAsync(
+        return await ExecuteEditAsync(
             new UnaryRpcSpec<Proto.ApplyEditsResponse, Models.ApplyEditsResponse>(
                 "ApplyEdits",
                 (metadata, deadline, token) => _client.ApplyEditsAsync(protoRequest, metadata, deadline, token),
                 ProtoAdapter.FromProtoApplyEditsResponse),
+            request.IdempotencyKey,
             cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void EnsureHasEdits(Models.ApplyEditsRequest request)
+    {
+        var hasDeletes = request.Deletes is { Count: > 0 } || request.DeleteGlobalIds is { Count: > 0 };
+        if (!hasDeletes && request is { Adds: not { Count: > 0 }, Updates: not { Count: > 0 } })
+        {
+            throw new ArgumentException("At least one add, update, or delete edit is required.", nameof(request));
+        }
     }
 
     /// <summary>Applies provider-neutral feature edits over gRPC.</summary>
@@ -46,11 +57,8 @@ public sealed partial class HonuaGrpcClient
     private static Models.ApplyEditsRequest BuildGrpcEditRequest(FeatureEditRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-
-        if (request.Patches.Count > 0)
-        {
-            throw new NotSupportedException("gRPC shared edits do not support JSON Merge Patch operations.");
-        }
+        request.ThrowIfValidateOnly("gRPC shared edits");
+        request.ThrowIfSession("gRPC shared edits");
 
         if (string.IsNullOrWhiteSpace(request.Source.ServiceId))
         {
@@ -74,15 +82,20 @@ public sealed partial class HonuaGrpcClient
         };
     }
 
-    private static Models.Feature ToGrpcAddFeature(FeatureEditFeature feature)
+    internal static Models.Feature ToGrpcAddFeature(FeatureEditFeature feature)
     {
         ArgumentNullException.ThrowIfNull(feature);
         return ToGrpcEditFeature(feature, ResolveOptionalObjectId(feature));
     }
 
-    private static Models.Feature ToGrpcUpdateFeature(FeatureEditFeature feature)
+    internal static Models.Feature ToGrpcUpdateFeature(FeatureEditFeature feature)
     {
         ArgumentNullException.ThrowIfNull(feature);
+        if (feature.Geometry is { ValueKind: JsonValueKind.Null })
+        {
+            throw new NotSupportedException("gRPC feature updates cannot clear a geometry.");
+        }
+
         return ToGrpcEditFeature(feature, RequireObjectId(feature));
     }
 
@@ -91,7 +104,7 @@ public sealed partial class HonuaGrpcClient
         Id = objectId,
         Attributes = feature.Attributes.ToDictionary(
             kvp => kvp.Key,
-            kvp => ProtoAdapter.UnwrapJsonValue(kvp.Value)),
+            kvp => ProtoAdapter.ToEditAttributeValue(kvp.Value)),
         Geometry = ToGrpcGeometry(feature.Geometry),
     };
 
@@ -139,7 +152,7 @@ public sealed partial class HonuaGrpcClient
 
     private static IReadOnlyDictionary<string, object?>? ToGrpcGeometry(JsonElement? geometry)
     {
-        if (!geometry.HasValue)
+        if (geometry is null or { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined })
         {
             return null;
         }

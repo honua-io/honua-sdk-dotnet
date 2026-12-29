@@ -93,7 +93,7 @@ class GeneratorProducerRunTests(unittest.TestCase):
             sdk_package_digest="sha256:" + "f" * 64, sdk_version="1.2.3", server_source_sha="b" * 40,
             image_source_revision="b" * 40, server_image="ghcr.io/honua-io/honua-server@sha256:" + "c" * 64,
             release_cut=None, candidate_cut="2026-01-01T00:00:00Z", fixture_revision="sha256:" + "d" * 64,
-            seed_revision="b" * 40, evidence_uri="https://example.test/run/1", allow_nonpass=True,
+            seed_revision="b" * 40, evidence_uri="https://example.test/run/1",
             base_url="https://candidate.test/", grpc_base_url="https://candidate.test:8443/",
             service_id="places", layer_id="0", collection_id="places")
         for key, value in overrides.items():

@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Maps.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -78,21 +79,11 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
             HttpMethod.Get,
             new Uri(endpoint.Path.Length == 0 ? "/" : endpoint.Path, UriKind.Relative));
         httpRequest.Headers.Accept.ParseAdd("application/json");
-        using var response = await _http
-            .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         var body = await ReadTextAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
 
-        try
-        {
-            return JsonSerializer.Deserialize(body, endpoint.TypeInfo)
-                ?? throw new HonuaOgcMapsException(HttpStatusCode.OK, $"OGC API Maps {endpoint.Label} response was empty.", body);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaOgcMapsException(HttpStatusCode.OK, $"Invalid OGC API Maps {endpoint.Label} JSON: {ex.Message}", body);
-        }
+        return HonuaResponseReader.Default.Read(body, endpoint.TypeInfo, $"OGC API Maps {endpoint.Label} response");
     }
 
     private async Task<OgcMapImage> SendMapRequestAsync(
@@ -106,13 +97,13 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         var accept = ResolveAcceptMediaType(request.Format);
         httpRequest.Headers.Accept.ParseAdd(accept);
 
-        using var response = await _http
-            .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        using var response = await _http.SendOrFailAsync(httpRequest, cancellationToken).ConfigureAwait(false);
+        var contentType = response.Content.Headers.ContentType?.MediaType ?? accept;
+        if (!response.IsSuccessStatusCode || BinaryMediaType.IsMessage(contentType))
         {
             var errorBody = await ReadTextAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
             EnsureSuccess(response, errorBody);
+            throw HonuaResponseReader.Default.Invalid(BinaryMediaType.Explain(contentType, errorBody), errorBody);
         }
 
         var read = await BoundedHttpContentReader
@@ -120,16 +111,16 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaOgcMapsException(
-                response.StatusCode,
-                $"OGC API Maps image exceeded maximum allowed size of {_options.MaxImageBytes} bytes.");
+            throw new HonuaHttpException(
+                $"OGC API Maps image exceeded maximum allowed size of {_options.MaxImageBytes} bytes.",
+                HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         using var buffer = read.Buffer!;
         return new OgcMapImage
         {
             Data = buffer.ToArray(),
-            ContentType = response.Content.Headers.ContentType?.MediaType ?? accept,
+            ContentType = contentType,
             Width = request.Width,
             Height = request.Height,
         };
@@ -153,8 +144,8 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
         var parts = new List<string>();
         OgcClassicClientHelpers.AddQueryParamIfValue(parts, "f", ResolveShortFormat(request.Format));
         OgcClassicClientHelpers.AddQueryParamIfValue(parts, "bbox", request.Bbox);
-        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "bbox-crs", request.BboxCrs);
-        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "crs", request.Crs);
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "bbox-crs", CrsRequestText.ToOgcUri(request.BboxCrs));
+        OgcClassicClientHelpers.AddQueryParamIfValue(parts, "crs", CrsRequestText.ToOgcUri(request.Crs));
         if (request.Width.HasValue)
         {
             parts.Add($"width={request.Width.Value.ToString(CultureInfo.InvariantCulture)}");
@@ -235,20 +226,14 @@ public sealed class HonuaOgcMapsClient : IHonuaOgcMapsClient
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaOgcMapsException(
-                response.StatusCode,
-                $"OGC API Maps response exceeded maximum allowed size of {maxBytes} bytes.");
+            throw new HonuaHttpException(
+                $"OGC API Maps response exceeded maximum allowed size of {maxBytes} bytes.",
+                HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         return read.Text ?? string.Empty;
     }
 
     private static void EnsureSuccess(HttpResponseMessage response, string body)
-    {
-        if (!response.IsSuccessStatusCode)
-        {
-            var failure = HttpProblemResponse.Describe(response, body, $"OGC API Maps request failed with HTTP {(int)response.StatusCode}.");
-            throw new HonuaOgcMapsException(failure.StatusCode, failure.Message, failure.Body, failure.Receipt);
-        }
-    }
+        => HttpProblemResponse.EnsureSuccess(response, body, "OGC API Maps request failed");
 }

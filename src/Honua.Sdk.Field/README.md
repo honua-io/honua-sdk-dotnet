@@ -1,5 +1,7 @@
 # Honua.Sdk.Field
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 Contracts and pure-.NET helpers for field-data-capture apps built on the Honua
 SDK: form definitions and sections, field types and validation rules, calculated
 expressions, duplicate detection, and a record-state-machine workflow.
@@ -70,6 +72,13 @@ if (result.IsValid)
 }
 ```
 
+## Unanswered fields and visibility
+
+A missing field, null and empty text are the same: no answer. In an expression each of them equals `''`, and a
+visibility rule treats each of them as empty. Visibility rules of a published form package can use `equals`,
+`notEquals`, `gt`, `gte`, `lt`, `lte`, `in`, `isEmpty`, `isNotEmpty` and `contains`. A package with another operator
+throws `FormPackageException`. A calculated field is applied after the calculated fields that it reads.
+
 ## Local project packages
 
 `Honua.Sdk.Field.Projects.FieldProjectPackage` is the portable no-cloud
@@ -92,6 +101,45 @@ if (!validation.IsValid)
     }
 }
 ```
+
+## Record exports
+
+A form field can have the name of a column the record already has, such as
+`status`. The record keeps the name, the field is exported as `status_answer`
+(`status1` in a shapefile), and a warning says so. In `ToMappedCsv` such a name selects the form field; set
+`IsRecordColumn` on the `ExportColumn` to select the record's own column. When two
+mapped columns have one header, the first keeps it.
+
+Every export returns the content and a list of warnings. A warning names the
+record and field when the format cannot hold an answer unchanged, for example
+text over 254 bytes in a Shapefile.
+
+```csharp
+using Honua.Sdk.Field.Export;
+
+var export = RecordExporter.ToCsv(form, records);
+File.WriteAllText("records.csv", export.Content);
+foreach (var table in export.ChildTables)
+{
+    File.WriteAllText($"{table.SectionId}.csv", table.Content);
+}
+
+foreach (var warning in export.Warnings)
+{
+    Console.WriteLine($"{warning.RecordId} {warning.FieldId}: {warning.Message}");
+}
+```
+
+| Format | Rows of a repeatable section |
+| --- | --- |
+| CSV and mapped CSV | One child table per section, keyed by `record_id` |
+| Excel | One sheet per section, keyed by `record_id` |
+| Shapefile | One `.dbf` table per section, keyed by `record_id` |
+| GeoJSON | A nested array named after the section |
+| KML | `Data` entries named `section[row].field` |
+
+Shapefile text is UTF-8. The `.cpg` file next to each table states the encoding, and the `.prj` file next to the shapes
+states their coordinate system, WGS 84.
 
 ## XLSForm workbooks
 
@@ -161,8 +209,8 @@ validate and buffer the workbook before writing to the caller's stream.
 - `Honua.Sdk.Field.Forms`: `FormPackageClient`, `PublishedFormPackage`, `PublishedXlsFormExpressions`, `FormFieldTypes`, `RepeatBounds`, and `FormPackageException` alongside `PublishedFormSubmissionClient`.
 - `Honua.Sdk.Field.Measurement`: `CameraScale`, `ReferenceScale`, and `PixelPoint` for pure-math image-scale calculations.
 - `Honua.Sdk.Field.Migration`: `Survey123LayerImporter`, `FulcrumImporter`, `MigratedForm`, and `MigrationImportException`.
-- `Honua.Sdk.Field.Provenance`: `Ed25519Signing`, `ContentHash`, `CaptureProvenance`, `ProvenanceSigner`, `ProvenanceVerifier`, `ProvenanceChain`, `ProvenanceChainBuilder`, and `ProvenanceChainVerifier`.
-- `Honua.Sdk.Field.Export`: `RecordExporter` (CSV, field-mapped CSV, GeoJSON, KML), `ExcelExporter` (`.xlsx`), and `ShapefileExporter` (`.shp`/`.shx`/`.dbf` zip).
+- `Honua.Sdk.Field.Provenance`: `Ed25519Signing`, `ContentHash`, `CaptureProvenance`, `ProvenanceSigner`, `ProvenanceVerifier`, `ProvenanceChain`, `ProvenanceChainBuilder`, and `ProvenanceChainVerifier`. A signed user, actor, device or content identifier must not contain control characters: signing throws, and verification reports `Malformed`.
+- `Honua.Sdk.Field.Export`: `RecordExporter` (CSV, field-mapped CSV, GeoJSON, KML), `ExcelExporter` (`.xlsx`), and `ShapefileExporter` (`.shp`/`.shx`/`.dbf`/`.prj`/`.cpg` zip).
 
 ## Documentation
 
@@ -191,7 +239,7 @@ client-generated task ID, command ID, and original request before sending.
 Supply `WorkTaskAssetRequest.Notes` when the server supports request notes.
 The SDK checks the notes returned in accepted and duplicate receipts. If a
 server accepts the task but omits or changes the supplied notes, the call
-throws `WorkTaskApiException`. Keep the original IDs when reconciling that
+throws `HonuaHttpException`. Keep the original IDs when reconciling that
 request to avoid creating a second task.
 
 Persist each transition or completion with its command ID, expected version,

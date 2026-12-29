@@ -1,94 +1,50 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Spec.Models;
 
 namespace Honua.Sdk.Spec;
 
-/// <summary>
-/// Exception thrown when the spec REST API returns an unsuccessful response.
-/// </summary>
-public sealed class HonuaSpecException : Honua.Sdk.Abstractions.HonuaException
+/// <summary>A spec API request that failed.</summary>
+public sealed class HonuaSpecException : HonuaHttpException
 {
-    private Honua.Sdk.Abstractions.HonuaFailureReceipt _failureReceipt;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaSpecException"/> class.
-    /// </summary>
+    /// <summary>Creates an exception with a default message.</summary>
     public HonuaSpecException()
+        : base("Spec request failed.")
     {
-        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
-            Honua.Sdk.Abstractions.HonuaFailureKind.Unknown, "spec_request_failed");
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaSpecException"/> class.
-    /// </summary>
+    /// <summary>Creates an exception with a message.</summary>
     public HonuaSpecException(string message)
         : base(message)
     {
-        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
-            Honua.Sdk.Abstractions.HonuaFailureKind.Unknown, "spec_request_failed");
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaSpecException"/> class.
-    /// </summary>
+    /// <summary>Creates an exception with a message and its cause.</summary>
     public HonuaSpecException(string message, Exception innerException)
         : base(message, innerException)
     {
-        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
-            Honua.Sdk.Abstractions.HonuaFailureKind.Unknown, "spec_request_failed");
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="HonuaSpecException"/> class.
-    /// </summary>
-    public HonuaSpecException(HttpStatusCode statusCode, string message, string? responseBody = null, SpecProblem? problem = null)
-        : base(message)
+    /// <summary>Creates an exception with a message and everything known about the failed request.</summary>
+    public HonuaSpecException(string message, HonuaHttpFailure failure)
+        : base(message, failure)
     {
-        StatusCode = statusCode;
-        ResponseBody = responseBody;
-        Problem = problem;
-        _failureReceipt = Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpStatus((int)statusCode, responseBody);
     }
 
-    /// <summary>HTTP status code.</summary>
-    public HttpStatusCode StatusCode { get; }
+    /// <summary>Structured spec problem the server returned, when present.</summary>
+    public SpecProblem? Problem { get; init; }
 
-    /// <inheritdoc />
-    public override int? HttpStatus => (int)StatusCode;
-
-    /// <summary>Normalized machine failure receipt captured from the spec response.</summary>
-    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt => _failureReceipt;
-
-    internal HonuaSpecException WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceipt receipt)
-    {
-        _failureReceipt = receipt;
-        return this;
-    }
-
-    /// <inheritdoc />
-    public override Honua.Sdk.Abstractions.HonuaProblemDetails? ProblemDetails =>
-        Problem is { } problem
-            ? new Honua.Sdk.Abstractions.HonuaProblemDetails
-            {
-                Type = problem.Type,
-                Title = problem.Title,
-                Status = problem.Status,
-                Detail = problem.Detail,
-                Instance = problem.NodeId,
-            }
-            : new Honua.Sdk.Abstractions.HonuaProblemDetails
-            {
-                Status = (int)StatusCode,
-                Detail = Message,
-            };
-
-    /// <summary>Raw response body when available.</summary>
-    public string? ResponseBody { get; }
-
-    /// <summary>Structured problem details when available.</summary>
-    public SpecProblem? Problem { get; }
+    /// <summary>The spec problem as an RFC 7807 document, with the failing node as its instance.</summary>
+    public override HonuaProblemDetails? ProblemDetails => Problem is { } problem
+        ? new HonuaProblemDetails
+        {
+            Type = problem.Type,
+            Title = problem.Title,
+            Status = problem.Status,
+            Detail = problem.Detail,
+            Instance = problem.NodeId,
+        }
+        : base.ProblemDetails;
 }

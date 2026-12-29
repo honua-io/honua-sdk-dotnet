@@ -10,7 +10,7 @@ namespace Honua.Sdk.Abstractions.Features;
 /// </summary>
 public sealed record SourceLocator
 {
-    /// <summary>Fully qualified URL to the protocol endpoint, when known.</summary>
+    /// <summary>URL of the protocol endpoint, when known. A source factory opens an absolute URL only below its configured address.</summary>
     public string? Url { get; init; }
 
     /// <summary>Honua service identifier for gRPC and GeoServices FeatureServer providers.</summary>
@@ -151,10 +151,8 @@ public sealed record SourceDescriptor
     /// <summary>Protocol-specific source locator.</summary>
     public SourceLocator Locator { get; init; } = new();
 
-    /// <summary>
-    /// Declared source capabilities. When empty, the source facade uses this SDK's protocol defaults.
-    /// </summary>
-    public IReadOnlyList<string> Capabilities { get; init; } = [];
+    /// <summary>Declared source capabilities; an empty list declares none, and null means this SDK's protocol defaults.</summary>
+    public IReadOnlyList<string>? Capabilities { get; init; }
 
     /// <summary>Optional field schema.</summary>
     public SourceSchema? Schema { get; init; }
@@ -171,6 +169,7 @@ public sealed record SourceDescriptor
     public FeatureSource ToFeatureSource()
         => new()
         {
+            Protocol = CanonicalProtocol,
             ServiceId = Locator.ServiceId,
             LayerId = Locator.LayerId,
             CollectionId = Locator.CollectionId,

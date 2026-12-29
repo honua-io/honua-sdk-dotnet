@@ -1,84 +1,166 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
 public sealed partial class HonuaSceneAssetSession
 {
+    // Assets do not wait longer than this for a new token while the current one still works.
+    private static readonly TimeSpan ReplacementWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan PauseAfterFailedReplacement = TimeSpan.FromSeconds(30);
+
+    private AccessRefresh? _refresh;
+    private DateTimeOffset _nextReplacement;
+
     private async Task<SceneAccessEnvelopeState> AcquireOrReuseEnvelopeAsync(
         RefreshMode mode,
         int? expectedGeneration,
         CancellationToken cancellationToken)
     {
-        EnsureNotDisposed();
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var now = _timeProvider.GetUtcNow();
-        if (mode == RefreshMode.Proactive && TryGetFreshEnvelope(now) is { } cached)
+        var lookup = new RefreshLookup(mode, expectedGeneration);
+        while (true)
         {
-            return cached;
-        }
-
-        await WaitForRefreshSlotAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            EnsureNotDisposed();
             cancellationToken.ThrowIfCancellationRequested();
-
-            now = _timeProvider.GetUtcNow();
-            var lookup = LookupReusableEnvelopeUnderLock(new RefreshLookup(mode, expectedGeneration, now));
-            if (lookup.Reusable is not null)
+            var turn = TakeTurn(lookup);
+            if (turn.Reusable is { } reusable)
             {
-                return lookup.Reusable;
+                return reusable;
             }
 
-            NotifySnapshot(lookup.RefreshingSnapshot!);
-            return await ExecuteEnvelopeAcquisitionAsync(mode, lookup.Previous, now, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            ReleaseRefreshSlot();
+            var refresh = turn.Refresh!;
+            if (turn.RefreshingSnapshot is { } snapshot)
+            {
+                _ = RunAsync(refresh, snapshot);
+            }
+
+            try
+            {
+                var acquired = await refresh.Outcome.WaitAsync(turn.Wait, cancellationToken).ConfigureAwait(false);
+                if (turn.IsAnsweredByOutcome(lookup))
+                {
+                    return acquired;
+                }
+            }
+            catch (TimeoutException)
+            {
+                PauseReplacement();
+            }
+            catch (HonuaHttpException) when (!refresh.IsCommitted && MustLookAgain(lookup, turn))
+            {
+                // The next turn uses the current token or starts the newer refresh.
+            }
+            finally
+            {
+                Leave(refresh);
+            }
         }
     }
 
-    private async Task<SceneAccessEnvelopeState> ExecuteEnvelopeAcquisitionAsync(
-        RefreshMode mode,
-        SceneAccessEnvelopeState? previousEnvelope,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var request = new SceneAccessEnvelopeRequest(SceneId, _affordance, EndpointUrl, now, _options);
-            var acquired = await _acquireEnvelope(request, cancellationToken).ConfigureAwait(false);
-            var (committed, snapshot) = CommitAcquiredEnvelope(acquired);
-            NotifySnapshot(snapshot);
-            return committed;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            var fallback = HandleAcquisitionFailure(ex, mode, previousEnvelope);
-            if (fallback is not null)
-            {
-                return fallback;
-            }
-
-            throw CreateScrubbedAcquisitionException(ex, previousEnvelope?.Token);
-        }
-    }
-
-    private (SceneAccessEnvelopeState Committed, HonuaSceneAssetSessionSnapshot Snapshot) CommitAcquiredEnvelope(
-        SceneAccessEnvelopeState acquired)
+    private RefreshTurn TakeTurn(RefreshLookup lookup)
     {
         lock (_stateLock)
         {
             EnsureNotDisposedLocked();
+            var now = _timeProvider.GetUtcNow();
+            var working = WorkingEnvelopeAtLocked(now);
+            if (working is not null && IsReusable(working, lookup, now))
+            {
+                return new RefreshTurn(working, null, null, default);
+            }
+
+            var wait = lookup.Mode == RefreshMode.Proactive && working is not null ? ReplacementWait : Timeout.InfiniteTimeSpan;
+            if (_refresh is { } running)
+            {
+                running.Waiting++;
+                return new RefreshTurn(null, running, null, wait);
+            }
+
+            _refresh = new AccessRefresh(_activeEnvelope?.Token, _status) { Waiting = 1 };
+            _status = HonuaSceneAssetSessionStatus.Refreshing;
+            return new RefreshTurn(null, _refresh, BuildSnapshotLocked(), wait);
+        }
+    }
+
+    private SceneAccessEnvelopeState? WorkingEnvelopeAtLocked(DateTimeOffset now) => now < _activeEnvelope?.ExpiresAt ? _activeEnvelope : null;
+
+    private bool IsReusable(SceneAccessEnvelopeState current, RefreshLookup lookup, DateTimeOffset now) =>
+        lookup.Mode == RefreshMode.Proactive
+            ? now < current.RefreshAfter || now < _nextReplacement
+            : current.Generation > lookup.ExpectedGeneration;
+
+    private bool MustLookAgain(RefreshLookup lookup, RefreshTurn turn)
+    {
+        if (!turn.IsAnsweredByOutcome(lookup))
+        {
+            return true;
+        }
+
+        lock (_stateLock)
+        {
+            return !_disposed && lookup.Mode == RefreshMode.Proactive && WorkingEnvelopeAtLocked(_timeProvider.GetUtcNow()) is not null;
+        }
+    }
+
+    private void PauseReplacement()
+    {
+        lock (_stateLock)
+        {
+            _nextReplacement = _timeProvider.GetUtcNow() + PauseAfterFailedReplacement;
+        }
+    }
+
+    private async Task RunAsync(AccessRefresh refresh, HonuaSceneAssetSessionSnapshot refreshing)
+    {
+        var acquisition = AcquireAsync(refresh, refreshing);
+        await acquisition.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (!acquisition.IsCompletedSuccessfully)
+        {
+            Fail(refresh, acquisition.Exception?.InnerException ?? new TimeoutException("The access endpoint did not answer in time."));
+        }
+
+        refresh.Dispose();
+    }
+
+    private async Task AcquireAsync(AccessRefresh refresh, HonuaSceneAssetSessionSnapshot refreshing)
+    {
+        NotifySnapshot(refreshing);
+        var request = new SceneAccessEnvelopeRequest(SceneId, _affordance, EndpointUrl, _timeProvider.GetUtcNow(), _options);
+        var acquired = await _acquireEnvelope(request, refresh.CancellationToken).ConfigureAwait(false);
+        if (Commit(refresh, acquired) is var (committed, snapshot))
+        {
+            try
+            {
+                NotifySnapshot(snapshot);
+            }
+            catch (OperationCanceledException canceled)
+            {
+                // A canceled task would look like an endpoint that did not answer.
+                throw new InvalidOperationException(canceled.Message, canceled);
+            }
+
+            refresh.Complete(committed);
+        }
+    }
+
+    private bool IsCurrentLocked(AccessRefresh refresh) => !_disposed && ReferenceEquals(_refresh, refresh);
+
+    private (SceneAccessEnvelopeState Committed, HonuaSceneAssetSessionSnapshot Snapshot)? Commit(
+        AccessRefresh refresh, SceneAccessEnvelopeState acquired)
+    {
+        lock (_stateLock)
+        {
+            if (!IsCurrentLocked(refresh))
+            {
+                return null;
+            }
+
+            _refresh = null;
+            refresh.IsCommitted = true;
             _refreshCount++;
             _generation++;
+            _nextReplacement = default;
             var committed = acquired with { Generation = _generation };
             _activeEnvelope = committed;
             _status = HonuaSceneAssetSessionStatus.Active;
@@ -86,249 +168,70 @@ public sealed partial class HonuaSceneAssetSession
         }
     }
 
-    private SceneAccessEnvelopeState? HandleAcquisitionFailure(
-        Exception ex,
-        RefreshMode mode,
-        SceneAccessEnvelopeState? previousEnvelope)
-    {
-        var failureKind = ClassifyAcquisitionFailure(ex, mode);
-        HonuaSceneAssetSessionSnapshot? snapshot = null;
-        SceneAccessEnvelopeState? fallback = null;
-
-        lock (_stateLock)
-        {
-            if (!_disposed)
-            {
-                fallback = UpdateFailureStateLocked(failureKind, previousEnvelope);
-                snapshot = BuildSnapshotLocked();
-            }
-        }
-
-        if (snapshot is not null)
-        {
-            NotifySnapshot(snapshot);
-        }
-
-        return fallback;
-    }
-
-    private static AcquisitionFailureKind ClassifyAcquisitionFailure(Exception ex, RefreshMode mode)
-    {
-        var statusCode = ex is HonuaSceneException sceneEx ? (HttpStatusCode?)sceneEx.StatusCode : null;
-        if (statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-        {
-            return AcquisitionFailureKind.AuthDenied;
-        }
-
-        var isTransient = ex is HttpRequestException or HonuaTransportException or TimeoutException ||
-            statusCode == HttpStatusCode.TooManyRequests ||
-            (statusCode.HasValue && (int)statusCode.Value >= ServerErrorStatusThreshold);
-
-        return isTransient && mode == RefreshMode.Proactive
-            ? AcquisitionFailureKind.TransientProactive
-            : AcquisitionFailureKind.Other;
-    }
-
-    private SceneAccessEnvelopeState? UpdateFailureStateLocked(
-        AcquisitionFailureKind failureKind,
-        SceneAccessEnvelopeState? previousEnvelope)
-    {
-        if (failureKind == AcquisitionFailureKind.AuthDenied)
-        {
-            _activeEnvelope = null;
-            _status = HonuaSceneAssetSessionStatus.Expired;
-            return null;
-        }
-
-        var utcNow = _timeProvider.GetUtcNow();
-        if (failureKind == AcquisitionFailureKind.TransientProactive &&
-            previousEnvelope is not null &&
-            utcNow < previousEnvelope.ExpiresAt)
-        {
-            _activeEnvelope = previousEnvelope;
-            _status = HonuaSceneAssetSessionStatus.Active;
-            return previousEnvelope;
-        }
-
-        _status = _activeEnvelope is not null && utcNow < _activeEnvelope.ExpiresAt
-            ? HonuaSceneAssetSessionStatus.Active
-            : HonuaSceneAssetSessionStatus.Expired;
-        return null;
-    }
-
-    private static HonuaSceneException CreateScrubbedAcquisitionException(Exception ex, string? secretToken)
-    {
-        if (ex is HonuaSceneException sceneEx)
-        {
-            var message = HonuaSceneUriSecurity.ScrubSecret(sceneEx.Message, secretToken)
-                ?? "Scene access envelope acquisition failed.";
-            var body = HonuaSceneUriSecurity.ScrubSecret(sceneEx.ResponseBody, secretToken);
-            var scrubbedException = new HonuaSceneException(sceneEx.StatusCode, message, body);
-            return sceneEx.FailureReceipt is { } receipt
-                ? scrubbedException.WithFailureReceipt(HonuaSceneUriSecurity.ScrubReceipt(receipt, secretToken))
-                : scrubbedException;
-        }
-
-        var scrubbed = HonuaSceneUriSecurity.ScrubSecret(ex.Message, secretToken);
-        var wrapped = new HonuaSceneException($"Scene access envelope acquisition failed: {scrubbed}");
-        return ex is HonuaException { FailureReceipt: { } innerReceipt }
-            ? wrapped.WithFailureReceipt(HonuaSceneUriSecurity.ScrubReceipt(innerReceipt, secretToken))
-            : wrapped;
-    }
-
-    private SceneAccessEnvelopeState? TryGetFreshEnvelope(DateTimeOffset now)
-    {
-        lock (_stateLock)
-        {
-            return _activeEnvelope is not null && now < _activeEnvelope.RefreshAfter && now < _activeEnvelope.ExpiresAt
-                ? _activeEnvelope
-                : null;
-        }
-    }
-
-    private RefreshLookupResult LookupReusableEnvelopeUnderLock(RefreshLookup lookup)
-    {
-        lock (_stateLock)
-        {
-            var previous = _activeEnvelope;
-            if (IsGenerationAlreadyAdvanced(previous, lookup) || IsProactiveEnvelopeStillFresh(previous, lookup))
-            {
-                return new RefreshLookupResult(previous, previous, null);
-            }
-
-            _status = HonuaSceneAssetSessionStatus.Refreshing;
-            return new RefreshLookupResult(null, previous, BuildSnapshotLocked());
-        }
-    }
-
-    private static bool IsGenerationAlreadyAdvanced(SceneAccessEnvelopeState? previous, RefreshLookup lookup)
-        => lookup.ExpectedGeneration.HasValue &&
-            previous is not null &&
-            previous.Generation > lookup.ExpectedGeneration.Value &&
-            lookup.Now < previous.ExpiresAt;
-
-    private static bool IsProactiveEnvelopeStillFresh(SceneAccessEnvelopeState? previous, RefreshLookup lookup)
-        => lookup.Mode == RefreshMode.Proactive &&
-            previous is not null &&
-            lookup.Now < previous.RefreshAfter &&
-            lookup.Now < previous.ExpiresAt;
-
-    private async Task WaitForRefreshSlotAsync(CancellationToken cancellationToken)
+    private void Fail(AccessRefresh refresh, Exception error)
     {
         try
         {
-            await _refreshLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (ObjectDisposedException)
-        {
-            throw new HonuaSceneException($"Protected scene asset session for '{SceneId}' has been disposed.");
-        }
-    }
-
-    private void ReleaseRefreshSlot()
-    {
-        lock (_stateLock)
-        {
-            if (!_disposed)
+            if (RecordFailure(refresh, error) is { } snapshot)
             {
-                _refreshLock.Release();
+                NotifySnapshot(snapshot);
             }
         }
+        finally
+        {
+            var context = refresh.IsCommitted
+                ? "The snapshot callback failed after the scene access was renewed"
+                : "Scene access envelope acquisition failed";
+            refresh.Fail(SceneFailures.Scrub(error, refresh.PreviousToken, context));
+        }
     }
 
-    private SceneAccessEnvelopeState? GetActiveEnvelopeOrNull()
+    private HonuaSceneAssetSessionSnapshot? RecordFailure(AccessRefresh refresh, Exception error)
     {
         lock (_stateLock)
         {
-            return _disposed ? null : _activeEnvelope;
+            if (!IsCurrentLocked(refresh))
+            {
+                return null;
+            }
+
+            _refresh = null;
+            var now = _timeProvider.GetUtcNow();
+            if (error is HonuaHttpException { IsAuthFailure: true })
+            {
+                _activeEnvelope = null;
+            }
+            else
+            {
+                _nextReplacement = now + PauseAfterFailedReplacement;
+            }
+
+            _status = WorkingEnvelopeAtLocked(now) is not null
+                ? HonuaSceneAssetSessionStatus.Active
+                : HonuaSceneAssetSessionStatus.Expired;
+            return BuildSnapshotLocked();
         }
     }
 
-    private Uri ResolveRequestUri(Uri? requestUri)
+    // Nobody needs the token any more once the last caller has given up.
+    private void Leave(AccessRefresh refresh)
     {
-        if (requestUri is null)
-        {
-            throw new HonuaSceneException("Scene asset request must specify a RequestUri.");
-        }
-
-        if (requestUri.IsAbsoluteUri)
-        {
-            return requestUri;
-        }
-
-        return Uri.TryCreate(EndpointUrl, requestUri, out var resolved)
-            ? resolved
-            : throw new HonuaSceneException($"Unable to resolve relative scene asset URI '{requestUri}'.");
-    }
-
-    private static void ValidateBinding(SceneAccessEnvelopeRequest binding)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(binding.SceneId);
-
-        if (!string.Equals(binding.Affordance.Method, HttpMethod.Post.Method, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new HonuaSceneException(
-                $"Scene access-session affordance must declare HTTP method POST (received '{binding.Affordance.Method}').");
-        }
-
-        if (binding.Affordance.Href.IsAbsoluteUri &&
-            (!HonuaSceneUriSecurity.IsHttpScheme(binding.Affordance.Href.Scheme) ||
-             HonuaSceneUriSecurity.HasUserInfo(binding.Affordance.Href)))
-        {
-            throw new HonuaSceneException("Scene access-session affordance href must be an HTTP(S) URI without user-info.");
-        }
-
-        if (!binding.EndpointUrl.IsAbsoluteUri ||
-            !HonuaSceneUriSecurity.IsHttpScheme(binding.EndpointUrl.Scheme) ||
-            HonuaSceneUriSecurity.HasUserInfo(binding.EndpointUrl))
-        {
-            throw new HonuaSceneException("Protected scene endpoint URL must be an absolute HTTP(S) URI without user-info.");
-        }
-    }
-
-    private HonuaSceneAssetSessionSnapshot BuildSnapshotLocked()
-    {
-        var effectiveStatus = _status;
-        if (!_disposed &&
-            effectiveStatus == HonuaSceneAssetSessionStatus.Active &&
-            _activeEnvelope is not null &&
-            _timeProvider.GetUtcNow() >= _activeEnvelope.ExpiresAt)
-        {
-            effectiveStatus = HonuaSceneAssetSessionStatus.Expired;
-        }
-
-        return new HonuaSceneAssetSessionSnapshot
-        {
-            SceneId = SceneId,
-            Status = effectiveStatus,
-            ContractVersion = _activeEnvelope?.ContractVersion,
-            TransportKind = _activeEnvelope?.SelectedTransport.Kind,
-            AllowedMethods = _activeEnvelope?.AllowedMethods ?? Array.Empty<string>(),
-            AssetScopes = _activeEnvelope?.AssetScopes ?? Array.Empty<HonuaSceneAssetScope>(),
-            ExpiresAt = _activeEnvelope?.ExpiresAt,
-            RefreshAfter = _activeEnvelope?.RefreshAfter,
-            RefreshCount = _refreshCount,
-            Generation = _generation,
-        };
-    }
-
-    private void NotifySnapshot(HonuaSceneAssetSessionSnapshot snapshot)
-        => _options.OnSnapshotChanged?.Invoke(snapshot);
-
-    private void EnsureNotDisposed()
-    {
+        HonuaSceneAssetSessionSnapshot snapshot;
         lock (_stateLock)
         {
-            EnsureNotDisposedLocked();
-        }
-    }
+            refresh.Waiting--;
+            if (refresh.Waiting > 0 || !IsCurrentLocked(refresh))
+            {
+                return;
+            }
 
-    private void EnsureNotDisposedLocked()
-    {
-        if (_disposed)
-        {
-            throw new HonuaSceneException($"Protected scene asset session for '{SceneId}' has been disposed.");
+            _refresh = null;
+            _status = refresh.StatusBefore;
+            snapshot = BuildSnapshotLocked();
         }
+
+        refresh.Cancel();
+        NotifySnapshot(snapshot);
     }
 
     private enum RefreshMode
@@ -337,17 +240,60 @@ public sealed partial class HonuaSceneAssetSession
         Forced,
     }
 
-    private enum AcquisitionFailureKind
+    private readonly record struct RefreshLookup(RefreshMode Mode, int? ExpectedGeneration);
+
+    private readonly record struct RefreshTurn(
+        SceneAccessEnvelopeState? Reusable,
+        AccessRefresh? Refresh,
+        HonuaSceneAssetSessionSnapshot? RefreshingSnapshot,
+        TimeSpan Wait)
     {
-        AuthDenied,
-        TransientProactive,
-        Other,
+        // An explicit refresh asks for a token that is newer than any refresh already under way.
+        public bool IsAnsweredByOutcome(RefreshLookup lookup) =>
+            RefreshingSnapshot is not null || lookup.Mode == RefreshMode.Proactive || lookup.ExpectedGeneration is not null;
     }
 
-    private readonly record struct RefreshLookup(RefreshMode Mode, int? ExpectedGeneration, DateTimeOffset Now);
+    // One acquisition that every waiting caller shares.
+    private sealed class AccessRefresh(string? previousToken, HonuaSceneAssetSessionStatus statusBefore)
+        : IDisposable
+    {
+        private readonly TaskCompletionSource<SceneAccessEnvelopeState> _outcome =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private readonly record struct RefreshLookupResult(
-        SceneAccessEnvelopeState? Reusable,
-        SceneAccessEnvelopeState? Previous,
-        HonuaSceneAssetSessionSnapshot? RefreshingSnapshot);
+        private readonly CancellationTokenSource _cancellation = new();
+
+        public string? PreviousToken => previousToken;
+
+        public HonuaSceneAssetSessionStatus StatusBefore => statusBefore;
+
+        public int Waiting { get; set; }
+
+        public bool IsCommitted { get; set; }
+
+        public Task<SceneAccessEnvelopeState> Outcome => _outcome.Task;
+
+        public CancellationToken CancellationToken => _cancellation.Token;
+
+        public void Complete(SceneAccessEnvelopeState envelope) => _outcome.TrySetResult(envelope);
+
+        public void Fail(Exception error)
+        {
+            _outcome.TrySetException(error);
+            _ = _outcome.Task.Exception;
+        }
+
+        public void Cancel()
+        {
+            try
+            {
+                _cancellation.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The access request has already ended.
+            }
+        }
+
+        public void Dispose() => _cancellation.Dispose();
+    }
 }

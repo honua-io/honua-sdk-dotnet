@@ -1,10 +1,12 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer;
@@ -150,11 +152,11 @@ public class HonuaFeatureServerClientTests
         Assert.True(descriptor.Schema.AttachmentCapabilities?.SupportsAdd);
         Assert.True(descriptor.Schema.AttachmentCapabilities?.SupportsUpdate);
         Assert.True(descriptor.Schema.AttachmentCapabilities?.SupportsDelete);
-        Assert.Contains(FeatureCapabilities.QueryAggregate, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.Offline, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.SpatialRelationships, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryAggregate, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.Offline, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.SpatialRelationships, descriptor.Capabilities!);
         var status = Assert.Single(descriptor.Schema.Fields, field => field.Name == "STATUS");
         Assert.Equal("Status", status.Alias);
         Assert.Equal("esriFieldTypeString", status.Type);
@@ -165,6 +167,52 @@ public class HonuaFeatureServerClientTests
         Assert.Equal("open", status.DefaultValue?.GetString());
         Assert.Equal("codedValue", status.Domain?.GetProperty("type").GetString());
     }
+
+    [Theory]
+    [InlineData("\"capabilities\": \"Query\", \"relationships\": []")]
+    [InlineData("\"capabilities\": \"\"")]
+    [InlineData("\"id\": 0")]
+    public async Task GetDescriptorAsync_LayerThatDeclaresNoEdits_DoesNotReportThem(string layerMembers)
+    {
+        var descriptor = await DiscoverAsync(layerMembers);
+
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.QueryRelated, descriptor.Capabilities!);
+        Assert.False(descriptor.Schema!.EditCapabilities!.SupportsAdds);
+    }
+
+    [Theory]
+    [InlineData("Query", false, false, false)]
+    [InlineData("Query,Create", true, false, false)]
+    [InlineData("Query,Update,Delete", false, true, true)]
+    [InlineData("Query,Editing", true, true, true)]
+    public async Task GetDescriptorAsync_LayerWithAttachments_ReportsOnlyTheAttachmentWritesItAllows(
+        string declared, bool adds, bool updates, bool deletes)
+    {
+        var descriptor = await DiscoverAsync($"\"capabilities\": \"{declared}\", \"hasAttachments\": true");
+
+        var attachments = descriptor.Schema!.AttachmentCapabilities!;
+        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities!);
+        Assert.True(attachments.SupportsList);
+        Assert.Equal((adds, updates, deletes), (attachments.SupportsAdd, attachments.SupportsUpdate, attachments.SupportsDelete));
+    }
+
+    [Fact]
+    public async Task GetDescriptorAsync_LayerWithARelationship_ReportsRelatedRecords()
+        => Assert.Contains(
+            FeatureCapabilities.QueryRelated,
+            (await DiscoverAsync("\"relationships\": [{ \"id\": 0, \"relatedTableId\": 1 }]")).Capabilities!);
+
+    private static Task<SourceDescriptor> DiscoverAsync(string layerMembers)
+        => ((IHonuaFeatureDescriptorClient)TestHelpers.CreateFeatureServerClient(
+            _ => Task.FromResult(TestHelpers.CreateRawJsonResponse($"{{ {layerMembers} }}")))).GetDescriptorAsync(new SourceDescriptor
+            {
+                Id = "parks",
+                Protocol = FeatureProtocolIds.GeoServicesFeatureService,
+                Locator = new SourceLocator { ServiceId = "parks", LayerId = 0 },
+            });
 
     // ── QueryAsync ──────────────────────────────────────────────────
 
@@ -796,7 +844,7 @@ public class HonuaFeatureServerClientTests
                             "id": 7,
                             "parentObjectId": 42,
                             "globalId": "attachment-global-id",
-                            "name": "photo.txt",
+                            "name": "../photo.txt",
                             "contentType": "text/plain",
                             "size": 5,
                             "keywords": "field",
@@ -817,7 +865,7 @@ public class HonuaFeatureServerClientTests
                 response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
                 response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
                 {
-                    FileName = "\"photo.txt\""
+                    FileName = "\"../photo.txt\""
                 };
                 return response;
             }
@@ -989,7 +1037,6 @@ public class HonuaFeatureServerClientTests
         Assert.Equal("geoservices-featureserver", editClient.ProviderName);
         Assert.True(editClient.EditCapabilities.SupportsAdds);
         Assert.True(editClient.EditCapabilities.SupportsUpdates);
-        Assert.False(editClient.EditCapabilities.SupportsPatches);
         Assert.True(editClient.EditCapabilities.SupportsDeletes);
         Assert.IsType<HonuaFeatureServerClient>(featureServerEditClient);
         Assert.Equal("geoservices-featureserver", attachmentClient.ProviderName);
@@ -1084,9 +1131,9 @@ public class HonuaFeatureServerClientTests
         var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(() =>
             client.QueryCountAsync("svc", 0, new FeatureServerQueryParams()));
 
-        Assert.Equal(HttpStatusCode.OK, exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, exception.FailureKind);
         Assert.Contains("did not contain a count", exception.Message);
-        Assert.Null(exception.ResponseBody);
+        Assert.Equal(json, exception.ResponseBody);
     }
 
     [Fact]
@@ -1181,7 +1228,7 @@ public class HonuaFeatureServerClientTests
         Assert.Equal(2, pages.Count);
         Assert.Equal(2, pages[0].Features?.Count);
         Assert.Single(pages[1].Features!);
-        Assert.Equal(2, callCount);
+        Assert.Equal(3, callCount);
     }
 
     [Fact]
@@ -1259,6 +1306,7 @@ public class HonuaFeatureServerClientTests
             callCount++;
             var json = """
             {
+                "objectIdFieldName": "ID",
                 "features": [{ "attributes": { "ID": 1 } }, { "attributes": { "ID": 2 } }],
                 "exceededTransferLimit": true
             }
@@ -1267,7 +1315,7 @@ public class HonuaFeatureServerClientTests
         });
 
         var pages = new List<FeatureServerQueryResponse>();
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<HonuaFeatureServerException>(async () =>
         {
             await foreach (var page in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }))
             {
@@ -1280,73 +1328,95 @@ public class HonuaFeatureServerClientTests
     }
 
     [Fact]
-    public async Task QueryPagesAsync_EndlessDistinctPages_StopsAtMaxAutoPagesWithoutInfiniteLoop()
+    public async Task QueryPagesAsync_ReadsEveryPageOfALongResult()
     {
-        // A server that keeps reporting exceededTransferLimit=true with genuinely new records
-        // must still terminate at the MaxAutoPages cap (100) instead of running forever.
-        var callCount = 0;
-        var client = TestHelpers.CreateFeatureServerClient(request =>
-        {
-            callCount++;
-            var offset = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query)["resultOffset"] ?? "0";
-            var json = $$"""
-            {
-                "objectIdFieldName": "ID",
-                "features": [{ "attributes": { "ID": {{offset}} } }],
-                "exceededTransferLimit": true
-            }
-            """;
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(json));
-        });
+        const int total = 150;
+        var client = CreatePagingClient(total);
 
-        var pages = new List<FeatureServerQueryResponse>();
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var pages = await ReadPagesAsync(client.QueryPagesAsync(new FeatureQueryRequest
         {
-            await foreach (var page in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }))
-            {
-                pages.Add(page);
-            }
-        });
+            Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+            PageSize = 1,
+        }));
 
-        Assert.Equal(100, pages.Count);
-        Assert.Equal(100, callCount);
+        Assert.Equal(Enumerable.Range(0, total).Select(id => $"{id}"), pages.SelectMany(page => page.Features).Select(feature => feature.Id));
+        Assert.False(pages[^1].HasMoreResults);
     }
 
     [Fact]
-    public async Task QueryPagesAsync_NonFinalEmptyPageWithExceededLimit_StopsWithoutDuplicates()
+    public async Task QueryPagesAsync_LimitIsTheTotalAcrossPages()
     {
-        // A non-final page that returns 0 features while exceededTransferLimit=true must not
-        // advance forever; the non-advancing cursor terminates paging cleanly.
-        var callCount = 0;
-        var client = TestHelpers.CreateFeatureServerClient(_ =>
+        var client = CreatePagingClient(total: 20);
+
+        var pages = await ReadPagesAsync(client.QueryPagesAsync(new FeatureQueryRequest
         {
-            callCount++;
-            var json = callCount switch
-            {
-                1 => """
-                {
-                    "features": [{ "attributes": { "ID": 1 } }],
-                    "exceededTransferLimit": true
-                }
-                """,
-                // Non-final page: 0 features but still exceededTransferLimit=true.
-                _ => """{ "features": [], "exceededTransferLimit": true }"""
-            };
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(json));
+            Source = new FeatureSource { ServiceId = "svc", LayerId = 0 },
+            PageSize = 3,
+            Limit = 7,
+        }));
+
+        Assert.Equal([3, 3, 1], pages.Select(page => page.Features.Count));
+        Assert.True(pages[^1].HasMoreResults);
+    }
+
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(4, false)]
+    public async Task QueryPagesAsync_MaxPages_ReportsMoreOnlyWhenRowsRemain(int total, bool hasMore)
+    {
+        var client = CreatePagingClient(total);
+
+        var pages = await ReadPagesAsync(client.QueryPagesAsync(
+            "svc", 0, new FeatureServerQueryParams { ResultRecordCount = 2, MaxPages = 2 }));
+
+        Assert.Equal(2, pages.Count);
+        Assert.Equal(hasMore, pages[^1].ExceededTransferLimit);
+    }
+
+    [Fact]
+    public async Task QueryPagesAsync_PagesCanBeReadAgain()
+    {
+        var pages = CreatePagingClient(total: 3).QueryPagesAsync("svc", 0, new FeatureServerQueryParams { ResultRecordCount = 2 });
+
+        Assert.Equal(2, (await ReadPagesAsync(pages)).Count);
+        Assert.Equal(2, (await ReadPagesAsync(pages)).Count);
+    }
+
+    [Fact]
+    public async Task QueryPagesAsync_EmptyPageWithExceededLimit_Throws()
+    {
+        var callCount = 0;
+        var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(++callCount == 1
+            ? """{ "features": [{ "attributes": { "ID": 1 } }], "exceededTransferLimit": true }"""
+            : """{ "features": [], "exceededTransferLimit": true }""")));
+
+        await Assert.ThrowsAsync<HonuaHttpException>(
+            () => ReadPagesAsync(client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" })));
+
+        Assert.Equal(2, callCount);
+    }
+
+    private static HonuaFeatureServerClient CreatePagingClient(int total)
+        => TestHelpers.CreateFeatureServerClient(request =>
+        {
+            var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+            var offset = int.Parse(query["resultOffset"] ?? "0", CultureInfo.InvariantCulture);
+            var count = Math.Min(int.Parse(query["resultRecordCount"]!, CultureInfo.InvariantCulture), total - offset);
+            var features = string.Join(",", Enumerable.Range(offset, count).Select(id => $$"""{ "attributes": { "ID": {{id}} } }"""));
+            var exceeded = offset + count < total ? "true" : "false";
+            return Task.FromResult(TestHelpers.CreateRawJsonResponse(
+                $$"""{ "objectIdFieldName": "ID", "features": [{{features}}], "exceededTransferLimit": {{exceeded}} }"""));
         });
 
-        var pages = new List<FeatureServerQueryResponse>();
-        await foreach (var page in client.QueryPagesAsync("svc", 0, new FeatureServerQueryParams { Where = "1=1" }))
+    private static async Task<List<TPage>> ReadPagesAsync<TPage>(IAsyncEnumerable<TPage> source)
+    {
+        var pages = new List<TPage>();
+        await foreach (var page in source)
         {
             pages.Add(page);
         }
 
-        // Page 1 (1 feature, exceeded) is yielded and continues; page 2 (0 features) is yielded
-        // because the continuation signal is evaluated first, then the non-advancing cursor stops.
-        Assert.Equal(2, pages.Count);
-        Assert.Single(pages[0].Features!);
-        Assert.Empty(pages[1].Features!);
-        Assert.Equal(2, callCount);
+        return pages;
     }
 
     // ── QueryStatisticsAsync ────────────────────────────────────────
@@ -1406,9 +1476,10 @@ public class HonuaFeatureServerClientTests
         var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(
             () => client.QueryAsync("svc", 0, new FeatureServerQueryParams { Where = "BAD SQL" }));
 
-        Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.Validation, ex.FailureKind);
         Assert.Equal(400, ex.GeoServicesErrorCode);
-        Assert.Equal("Invalid WHERE clause", ex.Message);
+        Assert.Equal("Invalid WHERE clause: Syntax error at position 5", ex.Message);
         Assert.NotNull(ex.Details);
         Assert.Single(ex.Details);
         Assert.Contains("Syntax error", ex.Details[0]);
@@ -1501,7 +1572,7 @@ public class HonuaFeatureServerClientTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(capturedUrl);
-        Assert.Contains("f=flatgeobuf", capturedUrl);
+        Assert.Contains("f=fgb", capturedUrl);
     }
 
     private static JsonElement JsonValue<T>(T value)

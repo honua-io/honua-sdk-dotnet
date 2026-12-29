@@ -1,13 +1,15 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Collections.Concurrent;
 using System.Globalization;
 using Grpc.Core;
 using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Grpc.Tests.Transport;
 
-public sealed class FakeFeatureService : Proto.FeatureService.FeatureServiceBase
+public sealed class FakeFeatureService(ConcurrentQueue<Proto.ApplyEditsRequest> receivedEdits)
+    : Proto.FeatureService.FeatureServiceBase
 {
     public const string PayloadField = "payload";
     public const int StreamPageCount = 3;
@@ -40,6 +42,14 @@ public sealed class FakeFeatureService : Proto.FeatureService.FeatureServiceBase
             page.Features.Add(CreateFeature(pageNumber, payloadBytes: 0));
             await responseStream.WriteAsync(page);
         }
+    }
+
+    public override Task<Proto.ApplyEditsResponse> ApplyEdits(Proto.ApplyEditsRequest request, ServerCallContext context)
+    {
+        receivedEdits.Enqueue(request);
+        var response = new Proto.ApplyEditsResponse();
+        response.UpdateResults.AddRange(request.Updates.Select(update => new Proto.EditResult { ObjectId = update.Id, Success = true }));
+        return Task.FromResult(response);
     }
 
     private static int ParsePayloadBytes(string where)

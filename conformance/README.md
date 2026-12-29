@@ -74,12 +74,13 @@ export HONUA_CONFORMANCE_FIXTURES_DIR="$PWD/conformance/.fixtures"
 dotnet test tests/Honua.Sdk.Conformance.Tests/Honua.Sdk.Conformance.Tests.csproj \
   --configuration Release --filter "FullyQualifiedName~SchemaConformanceTests"
 
-# 3. Live conformance against a running honua-server (see docs/protocol-integration-tests.md).
+# 3. Live conformance against the pinned server (see docs/protocol-integration-tests.md).
+python3 scripts/honua_test_server.py start --work-dir artifacts/honua --env-file artifacts/honua.env
+while IFS='=' read -r name value; do export "$name=$value"; done < artifacts/honua.env
 export HONUA_PROTOCOL_INTEGRATION=true
-export HONUA_PROTOCOL_EXTERNAL_BASE_URL=http://localhost:8080
-export HONUA_PROTOCOL_GRPC_BASE_URL=http://localhost:8081
 dotnet test tests/Honua.Sdk.Conformance.Tests/Honua.Sdk.Conformance.Tests.csproj \
   --configuration Release --filter "FullyQualifiedName~LiveConformanceTests"
+python3 scripts/honua_test_server.py stop --log-dir artifacts/honua-logs
 ```
 
 To verify fixture payloads with the bundled buf harness (no repo checkout),
@@ -92,27 +93,77 @@ buf build -o image.binpb
 CONFORMANCE_IMAGE=image.binpb conformance/.fixtures/run.sh
 ```
 
+## Shared SDK scenarios
+
+`tests/Honua.Sdk.SharedScenarios.Tests` runs the scenarios that every Honua SDK shares. The scenario list, the
+seeded data, the answer key and the checker live in honua-server under `tests/sdk-conformance/`.
+`.github/workflows/sdk-conformance.yml` pins them by commit. A pull request runs the tier `pr`, `nightly.yml` runs the
+tier `nightly`, and a release candidate runs the tier `candidate` on the published packages: see `docs/release.md`.
+
+The runner reads the list, runs every combination that applies to this SDK, and writes what a caller observed. The
+suite's checker decides from those observations what passes. A scenario that throws is recorded as failed with its
+message, and the run continues. One combination is one entry in the results file.
+
+The offline scenarios keep rows and queued edits in files and open them again for every synchronization, as an
+application does after a restart. They use a clock that only the scenario moves. A scenario that needs something the
+SDK does not offer fails with that reason, and a scenario without a runner fails the test.
+
+To run it locally, start the environment from a honua-server checkout at the pinned commit:
+
+```bash
+python3 tests/sdk-conformance/environment.py start --state-dir /tmp/sdk-conformance --tier pr
+```
+
+Then, in this repository:
+
+```bash
+export SDK_CONFORMANCE_ENVIRONMENT=/tmp/sdk-conformance/environment.json
+export SDK_CONFORMANCE_RESULTS="$PWD/artifacts/sdk-conformance/results.json"
+dotnet test tests/Honua.Sdk.SharedScenarios.Tests --configuration Release
+```
+
+Without `SDK_CONFORMANCE_ENVIRONMENT` the test is skipped.
+
+## Live read, write and sync tests
+
+The tests in the `Live` folder of the same project use the same environment and assert their result themselves. The
+`Live Reads, Writes and Offline Sync` job runs them on every pull request:
+
+- Reads: count, id list, every page and an offline pull of the 50,250-feature layer over gRPC, GeoServices REST, OGC
+  API Features and WFS, compared with the answer key of the suite.
+- Writes: each test imports and publishes its own layer, edits it over one protocol, reads it back over another and
+  deletes the layer. An edit that a protocol cannot do must raise `NotSupportedException`.
+- Offline sync: generated histories of edits and faults, run by the offline engine against the server.
+  `tests/Honua.Sdk.Offline.Tests` plays 10,000 of them in memory, and `nightly.yml` one million. Set `HONUA_OFFLINE_HISTORIES` to play more and
+  `HONUA_OFFLINE_HISTORY_SEED` to start at another seed. A failure prints the smallest history that still fails.
+
+```bash
+dotnet test tests/Honua.Sdk.SharedScenarios.Tests --configuration Release --filter Category=Live
+```
+
+`SDK_CONFORMANCE_REQUIRED=true` makes them fail instead of skip when there is no environment.
+
 ## Bumping the pins
 
 - **Fixtures / schema:** update `conformance/FIXTURE_VERSION` and the
   `Geospatial.Grpc` package version in `Directory.Packages.props`
   together; `check-version.sh` rejects a mismatch.
-- **Server image:** update the digest in `PINS.md` and
-  `.github/workflows/conformance.yml`.
+- **Server image:** update the server fields in `certification/candidate-pins.json`
+  and the table in `PINS.md`.
 
 ## Moving compatibility canary
 
-Pull requests and trunk pushes always use the committed pins above. A weekly
-scheduled lane additionally resolves the newest `geospatial-grpc` release that
+Pull requests and trunk pushes always use the committed pins above.
+`.github/workflows/nightly.yml` tests those pins too, and additionally resolves the newest `geospatial-grpc` release that
 contains conformance fixture assets and the current official
 `honua-server:nightly` digest/revision. It runs the same schema and live suites
 without changing committed pins. The workflow supplies the resolved candidate
 through `HONUA_CONFORMANCE_EXPECTED_FIXTURE_VERSION`; local runs omit that
 override and continue to require the committed pin.
 
-The lane uploads a 90-day `compatibility-canary-evidence-*` artifact containing
+The lane uploads a 90-day `nightly-evidence-*` artifact containing
 the committed and candidate pins plus per-surface outcomes. Test drift creates
-or updates one GitHub issue with the failing schema/live surface. Fixture and
+or updates one GitHub issue with the failing schema, live or protocol surface. Fixture and
 package publication are checked independently: for example, alpha.3 fixtures
 may exist before a matching `Geospatial.Grpc` package is published. That is
 reported as distribution drift even if the older SDK can parse the fixtures,

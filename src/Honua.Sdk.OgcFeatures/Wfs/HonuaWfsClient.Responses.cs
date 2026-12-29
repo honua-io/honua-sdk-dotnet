@@ -1,11 +1,12 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Internal.Ogc;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
-using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
-using Honua.Sdk.OgcFeatures.Wfs.Parsing;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.OgcFeatures.Wfs.Formats;
 
 namespace Honua.Sdk.OgcFeatures.Wfs;
 
@@ -13,34 +14,23 @@ public sealed partial class HonuaWfsClient
 {
     private const int ExceptionReportPeekBytes = 1024;
 
-    private static Task EnsureSuccessAsync(HttpResponseMessage response, string body)
+    private static void ThrowIfExceptionReport(HttpResponseMessage response, string body)
     {
-        var exceptionReport = WfsExceptionParser.TryParse(body);
-        if (exceptionReport is not null)
+        if (OwsExceptionReportParser.TryParse(body) is { } report)
         {
-            throw new HonuaWfsException(
-                response.StatusCode,
-                exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
-                body,
-                exceptionReport.ExceptionCode)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
-                    response, body, exceptionReport.ExceptionCode));
+            throw OwsFailures.Reported(
+                response, body, new OwsReport(report.ExceptionCode, report.ExceptionText, report.Locator));
         }
+    }
 
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HonuaWfsException(
-                response.StatusCode,
-                $"WFS request failed with status {(int)response.StatusCode}.",
-                body)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
-        }
-
-        return Task.CompletedTask;
+    private static void EnsureSuccess(HttpResponseMessage response, string body)
+    {
+        ThrowIfExceptionReport(response, body);
+        OwsFailures.EnsureSuccess(response, body, "WFS");
     }
 
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Ownership of the returned stream transfers to the caller.")]
-    private static async Task<Stream> EnsureGetFeatureSuccessAndGetStreamAsync(
+    private async Task<Stream> EnsureGetFeatureSuccessAndGetStreamAsync(
         HttpResponseMessage response, string requestedMediaType, CancellationToken cancellationToken)
     {
         var contentType = response.Content.Headers.ContentType?.MediaType ?? "";
@@ -67,30 +57,14 @@ public sealed partial class HonuaWfsClient
         return bytesRead == 0 ? stream : new PrefixedStream(prefix, bytesRead, stream);
     }
 
-    private static async Task ThrowForInvalidGetFeatureResponseAsync(
+    private async Task ThrowForInvalidGetFeatureResponseAsync(
         HttpResponseMessage response,
         string requestedMediaType,
         string contentType,
         CancellationToken cancellationToken)
     {
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        var exceptionReport = WfsExceptionParser.TryParse(body);
-        if (exceptionReport is not null)
-        {
-            throw new HonuaWfsException(
-                response.StatusCode,
-                exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
-                body,
-                exceptionReport.ExceptionCode)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
-                    response, body, exceptionReport.ExceptionCode));
-        }
-
-        var message = !response.IsSuccessStatusCode
-            ? $"WFS request failed with status {(int)response.StatusCode}."
-            : $"Expected content type '{requestedMediaType}' but received '{contentType}'.";
-        throw new HonuaWfsException(response.StatusCode, message, body)
-            .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+        var body = await _rest.ReadStringAsync(response, cancellationToken).ConfigureAwait(false);
+        throw OwsFailures.Reader.Invalid($"Expected content type '{requestedMediaType}' but received '{contentType}'.", body);
     }
 
     private static async Task<int> ReadPrefixAsync(Stream stream, byte[] prefix, CancellationToken cancellationToken)
@@ -110,31 +84,59 @@ public sealed partial class HonuaWfsClient
         return bytesRead;
     }
 
-    private static async Task<Stream> BufferAndValidateExceptionReportAsync(
+    private async Task<Stream> BufferAndValidateExceptionReportAsync(
         HttpResponseMessage response,
         Stream stream,
         ReadOnlyMemory<byte> prefix,
         CancellationToken cancellationToken)
     {
-        using var fullBuffer = new MemoryStream(prefix.Length * 2);
-        await fullBuffer.WriteAsync(prefix, cancellationToken).ConfigureAwait(false);
-        await stream.CopyToAsync(fullBuffer, cancellationToken).ConfigureAwait(false);
-        await stream.DisposeAsync().ConfigureAwait(false);
-
+        var whole = new PrefixedStream(prefix.ToArray(), prefix.Length, stream);
+        await using var _ = whole.ConfigureAwait(false);
+        using var fullBuffer = await BufferPageAsync(response, whole, cancellationToken).ConfigureAwait(false);
         var body = DecodeText(fullBuffer.GetBuffer().AsSpan(0, (int)fullBuffer.Length), response.Content.Headers.ContentType?.CharSet);
-        var exceptionReport = WfsExceptionParser.TryParse(body);
-        if (exceptionReport is not null)
-        {
-            throw new HonuaWfsException(
-                response.StatusCode,
-                exceptionReport.ExceptionText ?? $"WFS exception: {exceptionReport.ExceptionCode}",
-                body,
-                exceptionReport.ExceptionCode)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromOwsResponse(
-                    response, body, exceptionReport.ExceptionCode));
-        }
+        ThrowIfExceptionReport(response, body);
 
         return new MemoryStream(fullBuffer.ToArray(), writable: false);
+    }
+
+    private async Task<MemoryStream> BufferPageAsync(HttpResponseMessage response, Stream page, CancellationToken cancellationToken)
+    {
+        var buffer = await BoundedHttpContentReader
+            .TryCopyToMemoryAsync(page, _maxResponseBytes, cancellationToken).ConfigureAwait(false)
+            ?? throw BoundedHttpContentReader.TooLarge(response, response.Content.Headers.ContentLength, _maxResponseBytes);
+        ThrowIfErrorDocument(response, buffer);
+        return buffer;
+    }
+
+    private static void ThrowIfErrorDocument(HttpResponseMessage response, MemoryStream page)
+    {
+        if (page.Length > ErrorDocument.MaxLength)
+        {
+            return;
+        }
+
+        var body = DecodeText(page.GetBuffer().AsSpan(0, (int)page.Length), response.Content.Headers.ContentType?.CharSet);
+        if (ErrorDocument.Find(response, body) is { } error)
+        {
+            throw new HonuaOwsException(
+                HttpProblemResponse.Explain(response, body, "WFS request failed"), HonuaHttpFailure.FromResponse(response, body, error.Status));
+        }
+    }
+
+    private static async Task<TResult> ReadPageAsync<TResult>(
+        IWfsOutputFormatHandler<TResult> handler, Stream page, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await handler.ReadAsync(page, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (HonuaResponseReader.IsUnreadable(ex))
+        {
+            var body = page is MemoryStream buffered && buffered.TryGetBuffer(out var bytes)
+                ? DecodeText(bytes.AsSpan(0, Math.Min(bytes.Count, (int)ErrorDocument.MaxLength)), charSet: null)
+                : null;
+            throw OwsFailures.Reader.Invalid($"The WFS features response is not readable: {ex.Message}", body, ex);
+        }
     }
 
     private static bool LooksLikeExceptionReport(ReadOnlySpan<byte> prefix)

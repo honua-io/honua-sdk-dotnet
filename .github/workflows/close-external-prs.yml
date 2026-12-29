@@ -4,25 +4,37 @@ name: Close external pull requests
 # organization. Pull requests from non-members are closed automatically.
 # Issues and security reports remain open; see SECURITY.md.
 
+# GitHub does not start pull_request_target workflows of a public repository,
+# and a pull_request run for a fork cannot close anything. So this runs on a
+# schedule.
 on:
-  pull_request_target:
-    types: [opened, reopened]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
 
 permissions:
   pull-requests: write
 
+concurrency:
+  group: close-external-prs
+
 jobs:
   close:
-    if: >-
-      github.event.pull_request.user.type != 'Bot' &&
-      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Close with explanation
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
-          gh pr comment "$PR" -R "$REPO" --body "Thanks for your interest. Honua repositories do not accept external pull requests, so this PR is being closed automatically. Bug reports are welcome as issues, and security findings should follow SECURITY.md."
-          gh pr close "$PR" -R "$REPO"
+          pulls="$(gh api --paginate "repos/${REPO}/pulls?state=open&per_page=100")"
+          external="$(jq -r --arg repo "$REPO" '.[]
+            | select(.head.repo.full_name != $repo and .user.type != "Bot")
+            | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR") | not)
+            | .number' <<< "$pulls")"
+          failed=0
+          for pr in $external; do
+            gh pr close "$pr" -R "$REPO" --comment "Thanks for your interest. Honua repositories do not accept external pull requests, so this PR is being closed automatically. Bug reports are welcome as issues, and security findings should follow SECURITY.md." || failed=1
+          done
+          exit "$failed"

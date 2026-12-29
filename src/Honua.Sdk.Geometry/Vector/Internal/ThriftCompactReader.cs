@@ -7,7 +7,11 @@ namespace Honua.Sdk.Geometry.Vector.Internal;
 
 internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
 {
+    private const int DeepestNesting = 64;
+
     private readonly ReadOnlySpan<byte> _buffer = buffer;
+
+    private int _depth;
 
     internal int Position { get; private set; }
 
@@ -54,8 +58,14 @@ internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
         return (elemType, size);
     }
 
+    // The containers are skipped recursively, and a stack overflow cannot be caught.
     internal void SkipValue(byte type)
     {
+        if (++_depth > DeepestNesting)
+        {
+            throw new InvalidDataException($"The Thrift metadata nests values deeper than {DeepestNesting} levels.");
+        }
+
         switch (type)
         {
             case 1 or 2: break;
@@ -69,33 +79,62 @@ internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
             case 12: SkipStruct(); break;
             default: throw new InvalidDataException($"Unsupported Thrift compact field type: {type}.");
         }
+
+        _depth--;
     }
 
     private void SkipList()
     {
         var (elemType, count) = ReadListHeader();
+        if (count < 0 || count > _buffer.Length - Position)
+        {
+            throw new InvalidDataException("Parquet Thrift list length exceeds remaining metadata bytes.");
+        }
+
         for (var i = 0; i < count; i++)
         {
-            SkipValue(elemType);
+            SkipCollectionElement(elemType);
         }
     }
 
     private void SkipMap()
     {
         var mapSize = (int)ReadVarUInt32();
-        if (mapSize <= 0)
+        if (mapSize < 0)
+        {
+            throw new InvalidDataException("Parquet Thrift map length is invalid.");
+        }
+
+        if (mapSize == 0)
         {
             return;
         }
 
         var kvTypes = ReadByte();
+        if (mapSize > (_buffer.Length - Position) / 2)
+        {
+            throw new InvalidDataException("Parquet Thrift map length exceeds remaining metadata bytes.");
+        }
+
         var kType = (byte)((kvTypes >> 4) & 0x0F);
         var vType = (byte)(kvTypes & 0x0F);
         for (var i = 0; i < mapSize; i++)
         {
-            SkipValue(kType);
-            SkipValue(vType);
+            SkipCollectionElement(kType);
+            SkipCollectionElement(vType);
         }
+    }
+
+    // In Thrift compact protocol, bool elements inside lists/sets/maps occupy 1 byte each.
+    private void SkipCollectionElement(byte type)
+    {
+        if (type is 1 or 2)
+        {
+            ReadByte();
+            return;
+        }
+
+        SkipValue(type);
     }
 
     private void SkipStruct()
@@ -120,6 +159,11 @@ internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
         while (true)
         {
             var b = ReadByte();
+            if (shift == 28 && b > 0x0F)
+            {
+                throw new InvalidDataException("Parquet Thrift varint32 overflow.");
+            }
+
             result |= (uint)(b & 0x7F) << shift;
             if ((b & 0x80) == 0)
             {
@@ -127,10 +171,6 @@ internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
             }
 
             shift += 7;
-            if (shift >= 35)
-            {
-                throw new InvalidDataException("Parquet Thrift varint32 overflow.");
-            }
         }
     }
 
@@ -141,6 +181,11 @@ internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
         while (true)
         {
             var b = ReadByte();
+            if (shift == 63 && b > 0x01)
+            {
+                throw new InvalidDataException("Parquet Thrift varint64 overflow.");
+            }
+
             result |= (ulong)(b & 0x7F) << shift;
             if ((b & 0x80) == 0)
             {
@@ -148,10 +193,6 @@ internal ref struct ThriftCompactReader(ReadOnlySpan<byte> buffer)
             }
 
             shift += 7;
-            if (shift >= 70)
-            {
-                throw new InvalidDataException("Parquet Thrift varint64 overflow.");
-            }
         }
     }
 

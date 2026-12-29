@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
@@ -12,7 +13,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         var parameters = new List<(string Key, string? Value)>
         {
-            ("where", query.Where ?? "1=1"),
+            ("where", query.ObjectIds is { Count: 0 } ? EmptySelection.SqlWhere : query.Where ?? "1=1"),
             ("f", FormatToString(query.Format)),
         };
 
@@ -20,6 +21,7 @@ public sealed partial class HonuaFeatureServerClient
         AddQueryPagingAndSpatialParams(parameters, query);
         AddQueryTemporalAndStatsParams(parameters, query);
         AddQueryModeFlags(parameters, query);
+        AddVersion(parameters, query.GdbVersion);
         return parameters;
     }
 
@@ -118,6 +120,18 @@ public sealed partial class HonuaFeatureServerClient
             parameters.Add(("returnExtentOnly", "true"));
     }
 
+    private static void AddVersion(List<(string Key, string? Value)> parameters, string? gdbVersion)
+    {
+        if (gdbVersion is null)
+        {
+            return;
+        }
+
+        // A server reads a blank version as the default version.
+        ArgumentException.ThrowIfNullOrWhiteSpace(gdbVersion);
+        parameters.Add(("gdbVersion", gdbVersion));
+    }
+
     private static List<(string Key, string? Value)> BuildStatisticsParams(FeatureServerStatisticsParams query)
     {
         var parameters = new List<(string Key, string? Value)>
@@ -125,6 +139,8 @@ public sealed partial class HonuaFeatureServerClient
             ("where", query.Where ?? "1=1"),
             ("f", "json"),
         };
+
+        AddVersion(parameters, query.GdbVersion);
 
         if (query.OutStatistics is not null)
             parameters.Add(("outStatistics", query.OutStatistics));
@@ -151,7 +167,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         FeatureServerFormat.GeoJson => "geojson",
         FeatureServerFormat.Pbf => "pbf",
-        FeatureServerFormat.FlatGeobuf => "flatgeobuf",
+        FeatureServerFormat.FlatGeobuf => "fgb",
         FeatureServerFormat.Parquet => "parquet",
         FeatureServerFormat.Arrow => "arrow",
         _ => "json",

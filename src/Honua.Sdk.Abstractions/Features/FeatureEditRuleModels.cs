@@ -478,9 +478,6 @@ public sealed record FeatureEditValidationRequest
     /// <summary>Features to validate for update operations.</summary>
     public IReadOnlyList<FeatureEditFeature> Updates { get; init; } = [];
 
-    /// <summary>Features to validate for patch operations.</summary>
-    public IReadOnlyList<FeatureEditPatch> Patches { get; init; } = [];
-
     /// <summary>Edit session context for version-aware providers.</summary>
     public FeatureEditSession? Session { get; init; }
 

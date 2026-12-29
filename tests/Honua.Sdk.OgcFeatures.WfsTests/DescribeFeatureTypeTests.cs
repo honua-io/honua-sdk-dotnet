@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
@@ -72,6 +73,29 @@ public sealed class DescribeFeatureTypeTests
     }
 
     [Fact]
+    public async Task GetDescriptorAsync_ServiceWithoutTransactions_DoesNotReportEdits()
+    {
+        const string queryOnlyCapabilities = """
+            <wfs:WFS_Capabilities version="2.0.0" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:ows="http://www.opengis.net/ows/1.1">
+              <ows:OperationsMetadata><ows:Operation name="GetFeature"/></ows:OperationsMetadata>
+            </wfs:WFS_Capabilities>
+            """;
+        var client = TestHelpers.CreateClient(request => Task.FromResult(TestHelpers.CreateXmlResponse(
+            request.RequestUri!.Query.Contains("REQUEST=GetCapabilities", StringComparison.Ordinal) ? queryOnlyCapabilities : ValidSchema)));
+
+        var descriptor = await ((IHonuaFeatureDescriptorClient)client).GetDescriptorAsync(new SourceDescriptor
+        {
+            Id = "parcels",
+            Protocol = FeatureProtocolIds.Wfs,
+            Locator = new SourceLocator { TypeName = "parcels" },
+        });
+
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
+        Assert.False(descriptor.Schema!.EditCapabilities!.SupportsAdds);
+    }
+
+    [Fact]
     public async Task GetDescriptorAsync_SharedAbstraction_MapsCapabilitiesAndSchema()
     {
         var capabilities = """
@@ -79,6 +103,7 @@ public sealed class DescribeFeatureTypeTests
             <wfs:WFS_Capabilities version="2.0.0"
               xmlns:wfs="http://www.opengis.net/wfs/2.0"
               xmlns:ows="http://www.opengis.net/ows/1.1">
+              <ows:OperationsMetadata><ows:Operation name="Transaction"/></ows:OperationsMetadata>
               <wfs:FeatureTypeList>
                 <wfs:FeatureType>
                   <wfs:Name>parcels</wfs:Name>
@@ -110,8 +135,8 @@ public sealed class DescribeFeatureTypeTests
         Assert.Equal(FeatureSpatialGeometryType.Point, descriptor.Schema.GeometryType);
         Assert.Equal("urn:ogc:def:crs:EPSG::4326", descriptor.Schema.SpatialReference);
         Assert.Equal("http://www.opengis.net/def/crs/OGC/1.3/CRS84", descriptor.Schema.Extent?.Crs);
-        Assert.Contains(FeatureCapabilities.QueryObjectIds, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryObjectIds, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
         var parcelId = Assert.Single(descriptor.Schema.Fields, field => field.Name == "parcel_id");
         Assert.Equal("xsd:string", parcelId.Type);
         Assert.False(parcelId.Nullable);
@@ -130,7 +155,7 @@ public sealed class DescribeFeatureTypeTests
     }
 
     [Fact]
-    public async Task DescribeFeatureType_ExceptionReport_ThrowsHonuaWfsException()
+    public async Task DescribeFeatureType_ExceptionReport_ThrowsHonuaOwsException()
     {
         var exceptionXml = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -144,10 +169,30 @@ public sealed class DescribeFeatureTypeTests
         var client = TestHelpers.CreateClient(_ =>
             Task.FromResult(TestHelpers.CreateXmlResponse(exceptionXml, HttpStatusCode.BadRequest)));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.DescribeFeatureTypeAsync("bad"));
 
         Assert.Equal("InvalidParameterValue", ex.ExceptionCode);
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
     }
+
+    [Fact]
+    public async Task AnswersWithADocumentType_AreRefused()
+    {
+        var schema = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(
+            """<!DOCTYPE schema [<!ENTITY name "parcels">]><schema xmlns="http://www.w3.org/2001/XMLSchema"/>""")));
+        var capabilities = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(
+            """<!DOCTYPE WFS_Capabilities [<!ENTITY name "parcels">]><WFS_Capabilities version="2.0.0"/>""")));
+
+        var schemaFailure = await Assert.ThrowsAsync<HonuaOwsException>(() => schema.DescribeFeatureTypeAsync("parcels"));
+        var capabilitiesFailure = await Assert.ThrowsAsync<HonuaOwsException>(() => capabilities.GetCapabilitiesAsync());
+
+        Assert.IsType<System.Xml.XmlException>(schemaFailure.InnerException);
+        Assert.IsType<System.Xml.XmlException>(capabilitiesFailure.InnerException);
+    }
+
+    [Fact]
+    public void ExceptionReportWithADocumentType_IsNotRead()
+        => Assert.Null(Honua.Sdk.Internal.Ogc.OwsExceptionReportParser.TryParse(
+            """<!DOCTYPE ExceptionReport []><ExceptionReport><Exception exceptionCode="NoApplicableCode"/></ExceptionReport>"""));
 }

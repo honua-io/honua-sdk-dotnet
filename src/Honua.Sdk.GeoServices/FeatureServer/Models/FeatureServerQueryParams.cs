@@ -1,6 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
+
 namespace Honua.Sdk.GeoServices.FeatureServer.Models;
 
 /// <summary>
@@ -15,7 +17,7 @@ public sealed record FeatureServerQueryParams
     /// <summary>Comma-separated list of fields to return (default: all with "*").</summary>
     public string? OutFields { get; init; }
 
-    /// <summary>Specific object IDs to return.</summary>
+    /// <summary>Specific object IDs to return. An empty list selects no rows.</summary>
     public IReadOnlyList<long>? ObjectIds { get; init; }
 
     /// <summary>Fields to order results by (e.g., "NAME ASC, POP DESC").</summary>
@@ -52,6 +54,13 @@ public sealed record FeatureServerQueryParams
     /// <summary>Maximum number of records to return per page.</summary>
     public int? ResultRecordCount { get; init; }
 
+    /// <summary>Number of pages to read at most when paging automatically. When more remain and the server says so, the last page reports that the transfer limit was exceeded.</summary>
+    public int? MaxPages
+    {
+        get;
+        init => field = PagingArguments.RequirePositive(value, nameof(MaxPages));
+    }
+
     /// <summary>Spatial filter for the query.</summary>
     public FeatureServerSpatialFilter? SpatialFilter { get; init; }
 
@@ -87,6 +96,9 @@ public sealed record FeatureServerQueryParams
 
     /// <summary>Whether to return only the extent of matching features.</summary>
     public bool? ReturnExtentOnly { get; init; }
+
+    /// <summary>The name or GUID of the branch version to read; the default version when null.</summary>
+    public string? GdbVersion { get; init; }
 }
 
 internal sealed record FeatureServerStatisticDefinition

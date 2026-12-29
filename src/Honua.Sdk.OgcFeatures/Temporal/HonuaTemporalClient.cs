@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.OgcFeatures.Temporal.Exceptions;
 using Honua.Sdk.OgcFeatures.Temporal.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -39,7 +38,7 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
     }
 
     /// <summary>Reads a layer's collapsed feature states as of a generation or timestamp cursor.</summary>
-    public Task<TemporalAsOfResult> QueryAsOfAsync(
+    public async Task<TemporalAsOfResult> QueryAsOfAsync(
         string serviceId,
         int layerId,
         TemporalAsOfRequest? request = null,
@@ -62,7 +61,9 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         }
 
         var path = AppendQueryString($"{BuildLayerPath(serviceId, layerId)}/as-of", query);
-        return GetJsonAsync(path, TemporalJsonContext.Default.TemporalAsOfResult, cancellationToken);
+        var result = await GetJsonAsync(path, TemporalJsonContext.Default.TemporalAsOfResult, cancellationToken).ConfigureAwait(false);
+        var mostStates = Math.Min(request?.Limit ?? TemporalAsOfRequest.DefaultLimit, TemporalAsOfRequest.MaxLimit);
+        return result with { MayBeIncomplete = result.Features.Count >= mostStates };
     }
 
     /// <summary>Computes a classified, pageable diff of feature changes between two checkpoints.</summary>
@@ -122,7 +123,7 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
     }
 
     /// <summary>Plans a governed rollback to a target checkpoint without modifying layer state.</summary>
-    public Task<TemporalRollbackPlan> PlanRollbackAsync(
+    public async Task<TemporalRollbackPlan> PlanRollbackAsync(
         string serviceId,
         int layerId,
         TemporalRollbackPlanRequest request,
@@ -134,11 +135,13 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         var path = $"{BuildLayerPath(serviceId, layerId)}/rollback/plan";
         var body = new TemporalRollbackPlanRequestBody { Checkpoint = request.Checkpoint.ToRequestBody() };
         var json = JsonSerializer.Serialize(body, TemporalJsonContext.Default.TemporalRollbackPlanRequestBody);
-        return PostJsonAsync(path, json, TemporalJsonContext.Default.TemporalRollbackPlan, cancellationToken);
+        using var post = CreateJsonPost(path, json);
+        post.MarkRead();
+        return await SendAndDeserializeAsync(post, TemporalJsonContext.Default.TemporalRollbackPlan, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Executes an approved rollback as a forward corrective job.</summary>
-    public Task<TemporalRollbackJob> ExecuteRollbackAsync(
+    public async Task<TemporalRollbackJob> ExecuteRollbackAsync(
         string serviceId,
         int layerId,
         TemporalRollbackExecuteRequest request,
@@ -155,7 +158,8 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
             Reason = request.Reason,
         };
         var json = JsonSerializer.Serialize(body, TemporalJsonContext.Default.TemporalRollbackExecuteRequestBody);
-        return PostJsonAsync(path, json, TemporalJsonContext.Default.TemporalRollbackJob, cancellationToken);
+        using var post = CreateJsonPost(path, json);
+        return await SendAndDeserializeAsync(post, TemporalJsonContext.Default.TemporalRollbackJob, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<T> GetJsonAsync<T>(
@@ -168,18 +172,14 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         return await SendAndDeserializeAsync(request, typeInfo, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<T> PostJsonAsync<T>(
-        string path,
-        string payload,
-        JsonTypeInfo<T> typeInfo,
-        CancellationToken cancellationToken)
+    private static HttpRequestMessage CreateJsonPost(string path, string payload)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, path)
+        var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = new StringContent(payload, Encoding.UTF8, JsonMediaType),
         };
         request.Headers.Accept.ParseAdd(JsonMediaType);
-        return await SendAndDeserializeAsync(request, typeInfo, cancellationToken).ConfigureAwait(false);
+        return request;
     }
 
     private async Task<T> SendAndDeserializeAsync<T>(
@@ -187,34 +187,12 @@ public sealed class HonuaTemporalClient : IHonuaTemporalClient
         JsonTypeInfo<T> typeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
-        if (!response.IsSuccessStatusCode)
-        {
-            throw CreateFailureException(response, body);
-        }
-
-        return JsonSerializer.Deserialize(body, typeInfo)
-            ?? throw new HonuaTemporalException(
-                HttpStatusCode.OK,
-                $"Failed to deserialize temporal history response for '{typeof(T).Name}'.",
-                body);
-    }
-
-    private static HonuaTemporalException CreateFailureException(HttpResponseMessage response, string body)
-    {
-        var message = HonuaProblemDetailsParser.ResolveMessage(
-            body,
-            response.ReasonPhrase ?? "Honua temporal history request failed.",
-            out var problem);
-
-        return new HonuaTemporalException(response.StatusCode, message, body)
-        {
-            ProblemType = problem?.Type,
-            ProblemTitle = problem?.Title,
-            ProblemDetail = problem?.Detail,
-        }.WithFailureReceipt(HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+        HttpProblemResponse.EnsureAnswer(response, body, "Honua temporal history request failed.");
+        return HonuaResponseReader.Default.AnswerTo(request)
+            .Read(body, typeInfo, $"temporal history response for '{typeof(T).Name}'");
     }
 
     private static string BuildLayerPath(string serviceId, int layerId)

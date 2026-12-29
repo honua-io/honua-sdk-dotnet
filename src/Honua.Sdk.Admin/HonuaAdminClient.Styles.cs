@@ -27,6 +27,6 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.LayerStyleUpdateRequest,
             HonuaAdminJsonContext.Default.ApiResponseLayerStyleResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "UpdateLayerStyle");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "UpdateLayerStyle");
     }
 }

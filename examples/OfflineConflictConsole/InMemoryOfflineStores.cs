@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Offline.Abstractions;
@@ -13,6 +14,8 @@ namespace OfflineConflictConsole;
 /// </summary>
 public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncCheckpointStore, IOfflineSyncStateStore
 {
+    private readonly Dictionary<(string PackageId, string SourceId, string FeatureId), string> _refreshIds = [];
+
     /// <summary>Feature pages stored locally.</summary>
     public List<OfflineFeaturePage> Pages { get; } = [];
 
@@ -26,8 +29,24 @@ public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncChe
     public Task SaveFeaturesAsync(OfflineFeaturePage page, CancellationToken cancellationToken = default)
     {
         Pages.Add(page);
+        foreach (var feature in page.Result.Features)
+        {
+            _refreshIds[(page.PackageId, page.SourceId, feature.Id!)] = page.RefreshId;
+        }
+
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+        string packageId,
+        string sourceId,
+        string refreshId,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<OfflineFeatureKey>>(
+            _refreshIds
+                .Where(entry => entry.Key.PackageId == packageId && entry.Key.SourceId == sourceId && entry.Value != refreshId)
+                .Select(entry => new OfflineFeatureKey { Id = entry.Key.FeatureId })
+                .ToArray());
 
     /// <inheritdoc />
     public Task DeleteFeaturesAsync(
@@ -36,7 +55,14 @@ public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncChe
         IReadOnlyList<string> featureIds,
         IReadOnlyList<long> objectIds,
         CancellationToken cancellationToken = default)
-        => Task.CompletedTask;
+    {
+        foreach (var featureId in featureIds.Concat(objectIds.Select(id => id.ToString(CultureInfo.InvariantCulture))))
+        {
+            _refreshIds.Remove((packageId, sourceId, featureId));
+        }
+
+        return Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public Task<OfflineSyncCheckpoint?> GetCheckpointAsync(
@@ -76,13 +102,17 @@ public sealed class InMemoryOfflineStore : IOfflineFeatureStore, IOfflineSyncChe
 /// </summary>
 public sealed class InMemoryChangeJournal : IOfflineChangeJournal
 {
-    private readonly List<OfflineChangeJournalEntry> _pending;
+    private readonly List<OfflineChangeJournalEntry> _edits;
+    private readonly HashSet<string> _claimed = [];
+    private readonly HashSet<string> _inConflict = [];
+    private readonly Dictionary<string, DateTimeOffset> _heldUntil = [];
+    private readonly TimeProvider _clock;
 
     /// <summary>Initializes the journal with seeded pending operations.</summary>
-    /// <param name="pending">Pending operations to enqueue.</param>
-    public InMemoryChangeJournal(IReadOnlyList<OfflineChangeJournalEntry>? pending = null)
+    public InMemoryChangeJournal(IReadOnlyList<OfflineChangeJournalEntry>? pending = null, TimeProvider? clock = null)
     {
-        _pending = pending?.ToList() ?? [];
+        _edits = pending?.ToList() ?? [];
+        _clock = clock ?? TimeProvider.System;
     }
 
     /// <summary>Operations marked succeeded.</summary>
@@ -94,7 +124,7 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     /// <summary>Retry checkpoints recorded.</summary>
     public List<OfflineRetryCheckpoint> RetryCheckpoints { get; } = [];
 
-    /// <summary>Operations marked fatally failed, with reason.</summary>
+    /// <summary>Reasons of the failed edits, whose content stays in the journal.</summary>
     public Dictionary<string, string> Failed { get; } = [];
 
     /// <summary>Conflict envelopes recorded by the journal.</summary>
@@ -103,7 +133,7 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     /// <inheritdoc />
     public Task EnqueueAsync(OfflineChangeJournalEntry entry, CancellationToken cancellationToken = default)
     {
-        _pending.Add(entry);
+        _edits.Add(entry);
         return Task.CompletedTask;
     }
 
@@ -112,21 +142,43 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
         string packageId,
         int maxCount,
         CancellationToken cancellationToken = default)
+    {
+        var ready = _edits
+            .Where(entry => entry.PackageId == packageId && IsReady(entry.OperationId))
+            .Take(maxCount)
+            .ToArray();
+        _claimed.UnionWith(ready.Select(entry => entry.OperationId));
+        return Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(ready);
+    }
+
+    public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
+        string packageId,
+        CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
-            _pending.Where(entry => entry.PackageId == packageId).Take(maxCount).ToArray());
+            _edits.Where(entry => entry.PackageId == packageId && !Failed.ContainsKey(entry.OperationId)).ToArray());
+
+    public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(
+        string packageId,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<OfflineFailedEdit>>(
+            _edits
+                .Where(entry => entry.PackageId == packageId && Failed.ContainsKey(entry.OperationId))
+                .Select(entry => new OfflineFailedEdit { Edit = entry, Reason = Failed[entry.OperationId] })
+                .ToArray());
 
     /// <inheritdoc />
     public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
     {
         Succeeded.Add(operationId);
-        _pending.RemoveAll(entry => entry.OperationId == operationId);
-        return Task.CompletedTask;
+        return DiscardAsync(operationId, cancellationToken);
     }
 
     /// <inheritdoc />
     public Task MarkPendingAsync(string operationId, CancellationToken cancellationToken = default)
     {
         PendingMarks.Add(operationId);
+        _claimed.Remove(operationId);
+        _inConflict.Remove(operationId);
         return Task.CompletedTask;
     }
 
@@ -134,6 +186,19 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     public Task MarkRetryAsync(OfflineRetryCheckpoint checkpoint, CancellationToken cancellationToken = default)
     {
         RetryCheckpoints.Add(checkpoint);
+        _claimed.Remove(checkpoint.OperationId);
+        Change(checkpoint.OperationId, entry => entry with { AttemptCount = checkpoint.AttemptCount });
+        if (checkpoint.RetryAfterUtc is { } retryAfter)
+        {
+            _heldUntil[checkpoint.OperationId] = retryAfter;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
+    {
+        Change(operationId, entry => entry with { Delivery = delivery });
         return Task.CompletedTask;
     }
 
@@ -141,7 +206,25 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
     {
         Failed[operationId] = reason;
-        _pending.RemoveAll(entry => entry.OperationId == operationId);
+        return Task.CompletedTask;
+    }
+
+    public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
+    {
+        if (Failed.Remove(operationId))
+        {
+            Change(operationId, entry => entry with { AttemptCount = 0 });
+            Release(operationId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
+    {
+        _edits.RemoveAll(entry => entry.OperationId == operationId);
+        Failed.Remove(operationId);
+        Release(operationId);
         return Task.CompletedTask;
     }
 
@@ -149,9 +232,28 @@ public sealed class InMemoryChangeJournal : IOfflineChangeJournal
     public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
     {
         Conflicts.Add(conflict);
-        _pending.RemoveAll(entry => entry.OperationId == conflict.OperationId);
+        _inConflict.Add(conflict.OperationId);
         return Task.CompletedTask;
     }
+
+    private void Change(string operationId, Func<OfflineChangeJournalEntry, OfflineChangeJournalEntry> change)
+    {
+        var position = _edits.FindIndex(entry => entry.OperationId == operationId);
+        _edits[position] = change(_edits[position]);
+    }
+
+    private void Release(string operationId)
+    {
+        _claimed.Remove(operationId);
+        _inConflict.Remove(operationId);
+        _heldUntil.Remove(operationId);
+    }
+
+    private bool IsReady(string operationId)
+        => !Failed.ContainsKey(operationId) &&
+           !_claimed.Contains(operationId) &&
+           !_inConflict.Contains(operationId) &&
+           (!_heldUntil.TryGetValue(operationId, out var heldUntil) || heldUntil <= _clock.GetUtcNow());
 }
 
 /// <summary>
@@ -195,7 +297,7 @@ public sealed class ScriptedQueryClient : IHonuaFeatureQueryClient
     public Queue<FeatureQueryResult> Pages { get; } = new();
 
     /// <inheritdoc />
-    public string ProviderName => "scripted-offline";
+    public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
     /// <inheritdoc />
     public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
@@ -236,7 +338,7 @@ public sealed class ScriptedEditClient : IHonuaFeatureEditClient
     public List<FeatureEditRequest> Requests { get; } = [];
 
     /// <inheritdoc />
-    public string ProviderName => "scripted-offline";
+    public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
     /// <inheritdoc />
     public FeatureEditCapabilities EditCapabilities { get; } = new()

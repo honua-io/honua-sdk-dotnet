@@ -7,6 +7,7 @@ using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Coverages.Internal;
 using Honua.Sdk.Coverages.Wcs.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Coverages.Wcs;
 
@@ -38,7 +39,7 @@ public sealed partial class HonuaWcsClient
                     MaxX = box.MaxX,
                     MaxY = box.MaxY,
                     Crs = box.Crs,
-                }
+                }.FromOgcOrder()
                 : null,
             CellSizeX = cellSizeX,
             CellSizeY = cellSizeY,
@@ -77,15 +78,17 @@ public sealed partial class HonuaWcsClient
                 "Raster window size must be positive on both axes.");
         }
 
+        CoverageQueryHelpers.RejectNoDataAndSelector(request, "WCS");
         var (serviceId, coverageId) = ResolveSourceIdentifiers(request.Source);
+        var box = request.Extent.ToOgcOrder();
         var wcsRequest = new WcsGetCoverageRequest
         {
             ServiceId = serviceId,
             CoverageId = coverageId,
             Format = MapFormat(request.Format),
-            Bbox = [request.Extent.MinX, request.Extent.MinY, request.Extent.MaxX, request.Extent.MaxY],
-            BboxCrs = request.Extent.Crs,
-            OutputCrs = request.OutputSpatialReference,
+            Bbox = box.Coordinates,
+            BboxCrs = box.Crs,
+            OutputCrs = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputSpatialReference),
             ScaleWidth = request.Width,
             ScaleHeight = request.Height,
             RangeSubset = request.BandIndexes is { Count: > 0 }
@@ -156,14 +159,14 @@ public sealed partial class HonuaWcsClient
 
     private static (double? CellSizeX, double? CellSizeY) ExtractCellSizes(WcsCoverageDescription description)
     {
-        if (description.OffsetVectors.Count >= 2 &&
-            description.OffsetVectors[0].Count >= 1 &&
-            description.OffsetVectors[1].Count >= 2)
+        if (description.OffsetVectors is not [{ Count: >= 2 }, { Count: >= 2 }, ..])
         {
-            return (Math.Abs(description.OffsetVectors[0][0]), Math.Abs(description.OffsetVectors[1][1]));
+            return (null, null);
         }
 
-        return (null, null);
+        return (Length(description.OffsetVectors[description.ColumnAxis]), Length(description.OffsetVectors[1 - description.ColumnAxis]));
+
+        static double Length(IReadOnlyList<double> vector) => Math.Sqrt((vector[0] * vector[0]) + (vector[1] * vector[1]));
     }
 
     private static string MapFormat(RasterWindowFormat format) => format switch
@@ -179,6 +182,7 @@ public sealed partial class HonuaWcsClient
         RasterResamplingMethod.Nearest => "http://www.opengis.net/def/interpolation/OGC/1/nearest",
         RasterResamplingMethod.Bilinear => "http://www.opengis.net/def/interpolation/OGC/1/linear",
         RasterResamplingMethod.Cubic => "http://www.opengis.net/def/interpolation/OGC/1/cubic",
-        _ => null,
+        RasterResamplingMethod.ProviderDefault => null,
+        _ => throw new NotSupportedException($"WCS window reads do not support {nameof(RasterWindowReadRequest.ResamplingMethod)} '{method}'."),
     };
 }

@@ -3,6 +3,7 @@
 
 using System.Collections.Concurrent;
 using System.Net;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,6 +23,24 @@ public sealed class RedirectApiKeyLeakTests
         var socketsHandler = Assert.IsType<SocketsHttpHandler>(handler);
         Assert.False(socketsHandler.AllowAutoRedirect);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SuppliedHandlerThatFollowsRedirects_IsRefused(bool wrapped)
+    {
+        var services = new ServiceCollection();
+        services.AddHonuaOgcFeatures(options =>
+        {
+            options.BaseAddress = new Uri("https://honua.example.com");
+            options.PrimaryHttpMessageHandlerFactory = () => wrapped ? new PassThroughHandler(new SocketsHttpHandler()) : new HttpClientHandler();
+        });
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Throws<HonuaConfigurationException>(() => provider.GetRequiredService<HonuaOgcFeaturesClient>());
+    }
+
+    private sealed class PassThroughHandler(HttpMessageHandler inner) : DelegatingHandler(inner);
 
     [Fact]
     public async Task ConfiguredClient_DoesNotFollowRedirect_AndDoesNotLeakApiKey()

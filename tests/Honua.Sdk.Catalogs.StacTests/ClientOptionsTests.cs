@@ -5,6 +5,7 @@ using System.Reflection;
 using Honua.Sdk.Catalogs.Stac;
 using Honua.Sdk.Catalogs.Stac.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Catalogs.StacTests;
 
@@ -19,7 +20,7 @@ public sealed class ClientOptionsTests
     }
 
     [Fact]
-    public void AddHonuaStac_ConfiguresHttpClientTimeout()
+    public void AddHonuaStac_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(45);
         var services = new ServiceCollection();
@@ -33,7 +34,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<HonuaStacClient>();
 
-        Assert.Equal(timeout, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, ClientInternals.HttpClientOf(client).Timeout);
     }
 
     [Fact]
@@ -61,14 +62,5 @@ public sealed class ClientOptionsTests
             services.AddHonuaStac(options => { options.BaseAddress = new Uri("https://localhost:5001"); options.Timeout = TimeSpan.FromMilliseconds(10); }));
 
         Assert.Contains("timeout", ex.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static HttpClient GetHttpClient(HonuaStacClient client)
-    {
-        var field = typeof(HonuaStacClient).GetField("_http", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-
-        var value = field!.GetValue(client);
-        return Assert.IsType<HttpClient>(value);
     }
 }

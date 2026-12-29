@@ -69,6 +69,12 @@ Pass a managed artifact ID string (for example `"public/basemap.pmtiles"`) inste
 read through the authenticated Honua proxy endpoint. Path traversal segments (`..`, `.`, `\`) are
 rejected before any HTTP request is issued.
 
+The client keeps the header and root directory of up to `MaxCachedArchives` archives (64 by default)
+and checks every response against the `ETag` or `Last-Modified` value they came with. When an archive
+is replaced at the same URL, the next call reads the new archive. If it keeps changing during a call,
+the call throws `HonuaCogException` with the error code `asset-changed`. Archives served without either
+header are read afresh on each call, so serve them with an `ETag`.
+
 ## Zarr v2 and v3 Stores (`HonuaZarrClient`)
 
 `IHonuaZarrClient` inspects Zarr v3 (`zarr.json`) metadata first and falls back automatically to
@@ -98,7 +104,20 @@ if (chunk is not null)
 }
 ```
 
-Missing chunks return `null` instead of throwing, matching standard sparse Zarr store semantics.
+Missing chunks return `null` instead of throwing, matching standard sparse Zarr store semantics. A coordinate
+with more or fewer indexes than the array has dimensions throws `ArgumentException`.
+
+Object storage answers `403` for a missing key when the caller may not list the bucket. Set
+`HonuaZarrClientOptions.TreatForbiddenAsMissing` to read such a `403` as a missing chunk or document.
+
+`ReadChunkAsync` undoes `gzip`, `zlib`, `zstd` and `crc32c`, and returns the elements in the data type and order
+that the metadata declares (`metadata.DataType`, `metadata.Order`). Zarr v3 elements are little-endian. A chunk that
+needs anything else, such as `blosc`, a v2 filter, a changed axis order, big-endian v3 data or sharding, throws
+`HonuaCogException` with the error code `ZARR_CODEC_UNSUPPORTED` and the name of the codec. `zstd` is refused in a
+browser. A chunk that decodes to a size other than its shape and data type need throws the error code
+`ZARR_DATA_INVALID`, and so does an array with a storage transformer or an unknown chunk key encoding. The size is
+not checked when the client does not know the data type. Set `ZarrChunkRequest.Decompress = false` to get the stored
+bytes of a chunk and decode them yourself.
 
 ## FlatGeobuf (`FlatGeobufVectorPayloadReader`)
 
@@ -120,6 +139,8 @@ await foreach (var feature in FlatGeobufVectorPayloadReader.ReadStreamingAsync(f
 }
 ```
 
+A file that ends before the number of features in its header throws `InvalidDataException`.
+
 To materialize an entire feature set using the unified format dispatcher:
 
 ```csharp
@@ -130,8 +151,8 @@ var featureSet = await VectorPayloadReaders.ReadAsync(stream, VectorPayloadForma
 ## GeoParquet (`GeoParquetVectorPayloadReader`)
 
 `GeoParquetVectorPayloadReader` reads GeoParquet footer metadata (`geo` JSON key, primary geometry
-column, CRS, and bounding boxes) and decodes uncompressed or gzip-compressed WKB geometry columns
-and attribute columns without reflection or native binaries.
+column, CRS, and bounding boxes) and decodes uncompressed, gzip and Zstandard WKB geometry
+columns and attribute columns without reflection. In a browser it does not decode Zstandard.
 
 ```csharp
 using Honua.Sdk.Geometry.Vector;
@@ -148,9 +169,71 @@ foreach (var feature in featureSet.Features)
 }
 ```
 
-If a GeoParquet file uses a compression codec that requires an external native decompressor (such as
-Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable
+Date columns are returned as ISO 8601 text such as `2024-02-29`. Timestamp columns are
+returned as `2024-02-29T12:30:45.25Z`, or without the `Z` when the column holds local time.
+The older INT96 timestamps have no zone in the file, so they have no `Z` either. Columns with a time of day are
+returned as `12:30:45.25`, and `Where` compares them with 24-hour text such as `'09:00'`,
+to 100 nanoseconds.
+
+Text, enum and JSON columns are returned as text. Other binary columns are returned as base64.
+
+Decimal columns are returned as JSON numbers with every digit of the file. `JsonElement.GetDecimal` rounds a
+number with more digits than `decimal` holds and throws when the number is out of its range. `GetRawText` returns
+the digits as they are.
+
+A file without a `crs` entry holds longitude and latitude, and its geometries have the SRID 4326. When the file says
+that its CRS is undefined, or defines one without an authority code, the geometries have the SRID 0. `Crs` of the
+feature set then holds the name from the definition, if there is one, and `RawCrs` of the column metadata holds the
+whole definition. The CRS of the file applies to every geometry. An SRID inside a geometry counts only when the file
+leaves its CRS undefined.
+
+If a GeoParquet file uses a compression codec that the reader does not support (such as Snappy), `ReadMetadataAsync` still succeeds while `ReadAsync` throws an actionable
 `NotSupportedException` naming the codec.
+
+Pages in every standard encoding are read: plain, dictionary, run-length, delta and
+byte-stream-split. A file with a list column, or with a geometry column that is not WKB,
+throws `NotSupportedException`. A page that is cut short or that names an entry its dictionary does not hold throws
+`InvalidDataException`.
+
+An extent that crosses the antimeridian continues past the end of the world, past 180 degrees or past the matching
+easting of Web Mercator, World Mercator or Plate Carrée. In another projected CRS an extent whose west edge is east of
+its east edge is returned as null.
+
+## Select rows from a file
+
+Every vector reader applies `VectorPayloadReadOptions.Query` while it reads:
+
+```csharp
+using NetTopologySuite.Geometries;
+
+await using var parks = File.OpenRead("parks.parquet");
+var largeParks = await VectorPayloadReaders.ReadAsync(
+    parks,
+    VectorPayloadFormat.GeoParquet,
+    new VectorPayloadReadOptions
+    {
+        Query = new VectorPayloadQuery
+        {
+            Where = "category = 'park' AND area > 5",
+            Bounds = new Envelope(-158.3, -157.6, 21.2, 21.8),
+            TimeField = "opened_at",
+            TimeFrom = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            OrderBy = "area DESC, name",
+            Limit = 100,
+        },
+    },
+    cancellationToken);
+```
+
+`Where` takes the comparisons, `IN`, `BETWEEN`, `LIKE`, `IS NULL`, `AND`, `OR` and `NOT` of SQL, on
+columns and literal values. Large integers and decimals are compared exactly. The exception is a GeoParquet
+decimal column declared with more than 28 digits: a query on it throws `NotSupportedException`. GeoParquet and
+FlatGeobuf declare which columns hold times, and those are compared as times, to 100 nanoseconds. GeoServices JSON
+holds times as milliseconds since 1970, which compare as numbers and cannot be used as `TimeField`. Other formats hold times as text. A time without a zone counts as UTC. A nested
+GeoParquet column has the name of its group in front, as in `bbox.xmin`. A condition that cannot be
+applied, such as one that names an unknown column or calls a function, throws `ArgumentException`.
+`Bounds` uses the coordinate system of the file, and both times are inclusive.
+`FlatGeobufVectorPayloadReader.ReadStreamingAsync` applies the same query except `OrderBy`.
 
 ## Runnable Sample
 

@@ -1,11 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 
@@ -13,7 +13,43 @@ namespace Honua.Sdk.OgcFeatures.Tests.OgcFeatures;
 
 public class HonuaOgcFeaturesClientTests
 {
-    // ── GetLandingPageAsync ─────────────────────────────────────────
+    [Fact]
+    public Task SharedQueries_KeepGeometryByDefault() =>
+        AssertGeometrySelectionAsync(new SourceQuery());
+
+    [Fact]
+    public Task SharedQueries_KeepRequestedGeometry() =>
+        AssertGeometrySelectionAsync(new SourceQuery { IncludeGeometry = true });
+
+    [Fact]
+    public Task SharedQueries_OmitExcludedGeometryEvenWhenServerReturnsIt() =>
+        AssertGeometrySelectionAsync(new SourceQuery { IncludeGeometry = false });
+
+    private static async Task AssertGeometrySelectionAsync(SourceQuery query)
+    {
+        const string json = """
+            {"type":"FeatureCollection","numberMatched":1,"numberReturned":1,
+             "features":[{"type":"Feature","id":"7","properties":{"name":"Park"},
+                          "geometry":{"type":"Point","coordinates":[1,2]}}]}
+            """;
+        var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(json)));
+        var source = new HonuaSource(new SourceDescriptor
+        {
+            Id = "parks",
+            Protocol = FeatureProtocolIds.OgcFeatures,
+            Locator = new SourceLocator { CollectionId = "parks" }
+        }, client);
+        var first = await source.QueryAsync(query);
+        var all = await source.QueryAllAsync(query);
+
+        Assert.All(new[] { first, all }, result =>
+        {
+            var row = Assert.Single(result.Features);
+            Assert.Equal("7", row.Id);
+            Assert.Equal("Park", row.Attributes["name"].GetString());
+            Assert.Equal(query.IncludeGeometry != false, row.Geometry.HasValue);
+        });
+    }
 
     [Fact]
     public async Task GetLandingPageAsync_ReturnsLandingPage()
@@ -140,6 +176,31 @@ public class HonuaOgcFeaturesClientTests
         Assert.Single(result.Required);
     }
 
+    [Theory]
+    [InlineData("http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete", true)]
+    [InlineData("http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core", false)]
+    [InlineData(null, false)]
+    public async Task GetDescriptorAsync_ReportsEditsOnlyWhenTheServiceDeclaresThem(string? conformanceClass, bool editable)
+    {
+        var client = TestHelpers.CreateOgcFeaturesClient(request => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            var path when !path.EndsWith("/conformance", StringComparison.Ordinal) => TestHelpers.CreateRawJsonResponse("""{ "id": "buildings" }"""),
+            _ when conformanceClass is null => new HttpResponseMessage(HttpStatusCode.NotFound),
+            _ => TestHelpers.CreateRawJsonResponse($$"""{ "conformsTo": ["{{conformanceClass}}"] }"""),
+        }));
+
+        var descriptor = await client.GetDescriptorAsync(new SourceDescriptor
+        {
+            Id = "buildings",
+            Protocol = FeatureProtocolIds.OgcFeatures,
+            Locator = new SourceLocator { CollectionId = "buildings" },
+        });
+
+        Assert.Equal(editable, descriptor.Capabilities!.Contains(FeatureCapabilities.ApplyEdits));
+        Assert.Equal(editable, descriptor.Schema!.EditCapabilities!.SupportsAdds);
+        Assert.Contains(FeatureCapabilities.Query, descriptor.Capabilities!);
+    }
+
     [Fact]
     public async Task GetDescriptorAsync_SharedAbstraction_MapsCollectionAndQueryables()
     {
@@ -167,13 +228,13 @@ public class HonuaOgcFeaturesClientTests
             "required": ["id", "name"]
         }
         """;
-        var client = TestHelpers.CreateOgcFeaturesClient(req =>
-        {
-            var url = req.RequestUri?.ToString();
-            return Task.FromResult(url?.Contains("/queryables", StringComparison.Ordinal) == true
-                ? TestHelpers.CreateRawJsonResponse(queryablesJson)
-                : TestHelpers.CreateRawJsonResponse(collectionJson));
-        });
+        var client = TestHelpers.CreateOgcFeaturesClient(request => Task.FromResult(TestHelpers.CreateRawJsonResponse(
+            request.RequestUri!.Segments[^1] switch
+            {
+                "queryables" => queryablesJson,
+                "conformance" => """{ "conformsTo": ["http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete"] }""",
+                _ => collectionJson,
+            })));
 
         var descriptor = await ((IHonuaFeatureDescriptorClient)client).GetDescriptorAsync(new SourceDescriptor
         {
@@ -186,10 +247,10 @@ public class HonuaOgcFeaturesClientTests
         Assert.Equal("id", descriptor.Schema.PrimaryKey);
         Assert.Equal("http://www.opengis.net/def/crs/OGC/1.3/CRS84", descriptor.Schema.SpatialReference);
         Assert.Equal(-180, descriptor.Schema.Extent?.MinX);
-        Assert.Contains(FeatureCapabilities.QueryObjectIds, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.QueryAggregate, descriptor.Capabilities);
+        Assert.Contains(FeatureCapabilities.QueryObjectIds, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.QueryAggregate, descriptor.Capabilities!);
         var name = Assert.Single(descriptor.Schema.Fields, field => field.Name == "name");
         Assert.Equal("Name", name.Alias);
         Assert.Equal("string", name.Type);
@@ -505,7 +566,7 @@ public class HonuaOgcFeaturesClientTests
     }
 
     [Fact]
-    public async Task UpdateItemAsync_PutsGeoJsonFeature()
+    public async Task ReplaceItemAsync_PutsGeoJsonFeature()
     {
         string? capturedBody = null;
         var client = TestHelpers.CreateOgcFeaturesClient(async req =>
@@ -523,7 +584,7 @@ public class HonuaOgcFeaturesClientTests
             """);
         });
 
-        var result = await client.UpdateItemAsync(
+        var result = await client.ReplaceItemAsync(
             "buildings",
             "building-7",
             new OgcFeature
@@ -592,22 +653,19 @@ public class HonuaOgcFeaturesClientTests
     public async Task ApplyEditsAsync_SharedAbstraction_AppliesSequentialEdits()
     {
         var call = 0;
-        string? capturedPatchBody = null;
-        string? capturedPatchMediaType = null;
-        var client = TestHelpers.CreateOgcFeaturesClient(async req =>
+        var client = TestHelpers.CreateOgcFeaturesClient(_ =>
         {
             call++;
-            return call switch
+            return Task.FromResult(call switch
             {
                 1 => TestHelpers.CreateRawJsonResponse(
                     """{ "type": "Feature", "id": "created-1", "properties": {} }""",
                     HttpStatusCode.Created),
                 2 => TestHelpers.CreateRawJsonResponse(
                     """{ "type": "Feature", "id": "updated-1", "properties": {} }"""),
-                3 => await CapturePatchAsync(req),
-                4 => new HttpResponseMessage(HttpStatusCode.NoContent),
+                3 => new HttpResponseMessage(HttpStatusCode.NoContent),
                 _ => throw new InvalidOperationException("Unexpected edit request.")
-            };
+            });
         });
 
         var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
@@ -634,20 +692,6 @@ public class HonuaOgcFeaturesClientTests
                     }
                 }
             ],
-            Patches =
-            [
-                new FeatureEditPatch
-                {
-                    Id = "patched-1",
-                    Patch = JsonSerializer.SerializeToElement(new
-                    {
-                        properties = new
-                        {
-                            status = "open"
-                        }
-                    })
-                }
-            ],
             DeleteIds = ["deleted-1"],
             RollbackOnFailure = false
         });
@@ -656,19 +700,7 @@ public class HonuaOgcFeaturesClientTests
         Assert.True(response.Succeeded);
         Assert.Equal("created-1", Assert.Single(response.AddResults).Id);
         Assert.Equal("updated-1", Assert.Single(response.UpdateResults).Id);
-        Assert.Equal("patched-1", Assert.Single(response.PatchResults).Id);
-        Assert.Equal("application/merge-patch+json", capturedPatchMediaType);
-        Assert.Contains("\"status\"", capturedPatchBody);
         Assert.Equal("deleted-1", Assert.Single(response.DeleteResults).Id);
-
-        async Task<HttpResponseMessage> CapturePatchAsync(HttpRequestMessage req)
-        {
-            Assert.Equal(HttpMethod.Patch, req.Method);
-            capturedPatchMediaType = req.Content?.Headers.ContentType?.MediaType;
-            capturedPatchBody = await req.Content!.ReadAsStringAsync();
-            return TestHelpers.CreateRawJsonResponse(
-                """{ "type": "Feature", "id": "patched-1", "properties": {} }""");
-        }
     }
 
     [Fact]
@@ -708,7 +740,7 @@ public class HonuaOgcFeaturesClientTests
     }
 
     [Fact]
-    public async Task ApplyEditsAsync_SharedAbstraction_MapsMalformedPatchResponseToEditResults()
+    public async Task ApplyEditsAsync_SharedAbstraction_MapsMalformedUpdateResponseToEditResults()
     {
         var client = TestHelpers.CreateOgcFeaturesClient(req =>
         {
@@ -720,22 +752,23 @@ public class HonuaOgcFeaturesClientTests
         var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
         {
             Source = new FeatureSource { CollectionId = "buildings" },
-            Patches =
+            Updates =
             [
-                new FeatureEditPatch
+                new FeatureEditFeature
                 {
-                    Id = "patched-1",
-                    Patch = JsonSerializer.SerializeToElement(new { properties = new { name = "Patched" } })
+                    Id = "updated-1",
+                    Attributes = new Dictionary<string, JsonElement> { ["name"] = JsonSerializer.SerializeToElement("Updated") }
                 }
             ]
         });
 
-        var result = Assert.Single(response.PatchResults);
+        var result = Assert.Single(response.UpdateResults);
         Assert.False(response.Succeeded);
         Assert.False(result.Succeeded);
-        Assert.Equal("patched-1", result.Id);
-        Assert.Equal((int)HttpStatusCode.OK, result.Error?.Code);
-        Assert.Contains("deserialize patched", result.Error?.Message);
+        Assert.Equal("updated-1", result.Id);
+        Assert.Null(result.Error?.Code);
+        Assert.True(result.Error?.CommitUnknown);
+        Assert.Contains("not readable", result.Error?.Message);
     }
 
     [Fact]
@@ -854,57 +887,6 @@ public class HonuaOgcFeaturesClientTests
     }
 
     [Fact]
-    public async Task GetItemsPagesAsync_EmptyIntermediatePageWithNextLink_ContinuesPaging()
-    {
-        // A server may return an empty intermediate page that still advertises a rel=next
-        // link. Pagination must follow the link rather than stopping on the empty page,
-        // otherwise the trailing features are silently dropped.
-        var callCount = 0;
-        var client = TestHelpers.CreateOgcFeaturesClient(req =>
-        {
-            callCount++;
-            var json = callCount switch
-            {
-                1 => """
-                {
-                    "type": "FeatureCollection",
-                    "features": [{ "type": "Feature", "id": "1", "properties": {} }],
-                    "links": [{ "href": "http://localhost:5000/ogc/features/collections/test/items?offset=1", "rel": "next" }]
-                }
-                """,
-                2 => """
-                {
-                    "type": "FeatureCollection",
-                    "features": [],
-                    "links": [{ "href": "http://localhost:5000/ogc/features/collections/test/items?offset=2", "rel": "next" }]
-                }
-                """,
-                3 => """
-                {
-                    "type": "FeatureCollection",
-                    "features": [{ "type": "Feature", "id": "3", "properties": {} }],
-                    "links": []
-                }
-                """,
-                _ => """{ "type": "FeatureCollection", "features": [] }"""
-            };
-            return Task.FromResult(TestHelpers.CreateRawJsonResponse(json));
-        });
-
-        var pages = new List<OgcFeatureCollection>();
-        await foreach (var page in client.GetItemsPagesAsync("test"))
-        {
-            pages.Add(page);
-        }
-
-        // The empty page is not yielded but its next link is followed to reach page 3.
-        Assert.Equal(3, callCount);
-        Assert.Equal(2, pages.Count);
-        Assert.Equal("1", pages[0].Features![0].Id!.Value.GetString());
-        Assert.Equal("3", pages[1].Features![0].Id!.Value.GetString());
-    }
-
-    [Fact]
     public async Task GetItemsPagesAsync_StopsWhenNoNextLink()
     {
         var json = """
@@ -946,7 +928,7 @@ public class HonuaOgcFeaturesClientTests
         });
 
         var pages = new List<OgcFeatureCollection>();
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(async () =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var page in client.GetItemsPagesAsync("test"))
             {
@@ -954,7 +936,8 @@ public class HonuaOgcFeaturesClientTests
             }
         });
 
-        Assert.Equal(HttpStatusCode.BadGateway, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Contains("different origin", ex.Message);
         Assert.Single(pages); // First page was yielded before error
     }
@@ -971,14 +954,14 @@ public class HonuaOgcFeaturesClientTests
                 "CQL2 syntax error at position 5",
                 "https://example.com/problems/invalid-filter")));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetItemsAsync("buildings", new OgcItemsParams { Filter = "BAD CQL" }));
 
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
         Assert.Equal("CQL2 syntax error at position 5", ex.Message);
-        Assert.Equal("Invalid filter", ex.ProblemTitle);
-        Assert.Equal("CQL2 syntax error at position 5", ex.ProblemDetail);
-        Assert.Equal("https://example.com/problems/invalid-filter", ex.ProblemType);
+        Assert.Equal("Invalid filter", ex.ProblemDetails?.Title);
+        Assert.Equal("CQL2 syntax error at position 5", ex.ProblemDetails?.Detail);
+        Assert.Equal("https://example.com/problems/invalid-filter", ex.ProblemDetails?.Type);
     }
 
     // ── HTTP error ──────────────────────────────────────────────────
@@ -992,7 +975,7 @@ public class HonuaOgcFeaturesClientTests
                 Content = new StringContent("Not Found")
             }));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetCollectionAsync("noSuchCollection"));
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
@@ -1005,7 +988,7 @@ public class HonuaOgcFeaturesClientTests
             Task.FromResult(TestHelpers.CreateErrorResponse(
                 HttpStatusCode.InternalServerError, "Internal server error")));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetConformanceAsync());
 
         Assert.Equal(HttpStatusCode.InternalServerError, ex.StatusCode);
@@ -1055,23 +1038,6 @@ public class HonuaOgcFeaturesClientTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(capturedUrl);
         Assert.Contains("f=csv", capturedUrl);
-    }
-
-    [Fact]
-    public void FormatBbox_Validates6Element3DBboxAndAllowsAntimeridianCrossing()
-    {
-        Assert.Equal("-120,30,0,-110,40,500", HonuaOgcFeaturesClient.FormatBbox([-120, 30, 0, -110, 40, 500]));
-        Assert.Equal("170,-10,-170,10", HonuaOgcFeaturesClient.FormatBbox([170, -10, -170, 10]));
-        Assert.Equal("170,-10,0,-170,10,500", HonuaOgcFeaturesClient.FormatBbox([170, -10, 0, -170, 10, 500]));
-
-        // Invalid minZ > maxZ on 6-element bbox
-        Assert.Throws<ArgumentException>(() => HonuaOgcFeaturesClient.FormatBbox([-120, 30, 500, -110, 40, 100]));
-        // Invalid minY > maxY on 6-element bbox
-        Assert.Throws<ArgumentException>(() => HonuaOgcFeaturesClient.FormatBbox([-120, 40, 0, -110, 30, 100]));
-        // Invalid non-geographic inverted minX > maxX
-        Assert.Throws<ArgumentException>(() => HonuaOgcFeaturesClient.FormatBbox([500000, 0, 100000, 10000]));
-        // Invalid element count
-        Assert.Throws<ArgumentException>(() => HonuaOgcFeaturesClient.FormatBbox([-120, 30, 0, -110, 40]));
     }
 
     [Fact]

@@ -132,7 +132,7 @@ class GeneratorEntitlementTests(unittest.TestCase):
                          image_source_revision="b" * 40, server_image="ghcr.io/honua-io/honua-server@sha256:" + "c" * 64,
                          release_cut="2026-10-01T00:00:00Z", sdk_package_id="Honua.Sdk",
                          sdk_package_digest="sha256:" + "f" * 64, candidate_cut="2026-01-01T00:00:00Z", fixture_revision="sha256:" + "d" * 64,
-                         seed_revision="b" * 40, evidence_uri="https://example.test/run/1", allow_nonpass=True,
+                         seed_revision="b" * 40, evidence_uri="https://example.test/run/1",
                          entitlement_observation=obs_path, **Base._request_context())
         helper = Base()
         return args, Base._write_evidence(helper, args, copy.deepcopy(self.DOCUMENT))
@@ -197,7 +197,7 @@ class GeneratorEntitlementTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             args, code = self._run(Path(directory), "release", self._signed(), outcome="Failed")
             observed = json.loads(args.evidence.read_text())["observations"][0]
-            self.assertEqual(0, code)  # allow_nonpass
+            self.assertEqual(1, code)
             self.assertEqual("fail", observed["result"])
             self.assertNotIn("entitlement", observed["evidence_receipt"])
 
@@ -206,40 +206,32 @@ class WorkflowWiringTests(unittest.TestCase):
     TEXT = WORKFLOW.read_text(encoding="utf-8")
 
     def test_licensing_mode_comes_from_the_profile_and_no_license_secret_is_read(self):
-        self.assertIn('-e Licensing__Mode="${licensing_mode}" \\', self.TEXT)
+        self.assertIn("licensing-mode: ${{ steps.entitlement.outputs.licensing-mode }}", self.TEXT)
         self.assertIn(".licensingMode | select(. == \"Disabled\" or . == \"Enabled\")", self.TEXT)
-        self.assertNotIn("Licensing__Mode=Enabled", self.TEXT)
         self.assertNotIn("Licensing__LicenseContent", self.TEXT)
         self.assertNotIn("HONUA_CERTIFICATION_LICENSE_CONTENT", self.TEXT)
 
     def test_release_runs_in_protected_environment(self):
         self.assertIn("environment: ${{ github.event_name == 'workflow_dispatch' && inputs.tier == 'release' && 'release-certification' || '' }}", self.TEXT)
-        self.assertLess(self.TEXT.index("environment:"), self.TEXT.index("services:"))
+        self.assertLess(self.TEXT.index("environment:"), self.TEXT.index("    steps:"))
         self.assertNotIn("secrets.HONUA_CERTIFICATION_LICENSE_CONTENT", self.TEXT)
 
     def test_observation_is_retained_before_tests_and_passed_to_generator(self):
         observe = self.TEXT.index("name: Retain candidate entitlement observation")
-        self.assertLess(self.TEXT.index("name: Apply exact seed"), observe)
+        self.assertLess(self.TEXT.index("name: Start exact honua-server image"), observe)
         self.assertLess(observe, self.TEXT.index("name: Run public SDK operations"))
         self.assertIn("artifacts/evidence/entitlement-observation.json", self.TEXT)
         self.assertIn('--entitlement-observation "${ENTITLEMENT_OBSERVATION}"', self.TEXT)
         self.assertIn("observe-certification-entitlement.py profile", self.TEXT)
 
-    def test_workflow_triggers_on_entitlement_scripts(self):
-        self.assertIn('"scripts/tests/**"', self.TEXT)
-        self.assertIn('"scripts/generate-sdk-certification.py"', self.TEXT)
-
-    def test_release_lane_applies_the_sdk_protocol_overlay_before_operations(self):
-        self.assertIn("pgrouting/pgrouting:17-3.5-3.7.3@", self.TEXT)
-        self.assertLess(self.TEXT.index("name: Fetch the candidate sdk-protocol fixture"), self.TEXT.index("name: Start exact honua-server image"))
-        self.assertLess(self.TEXT.index("name: Apply exact seed"), self.TEXT.index("name: Seed the sdk-protocol overlay and publish client fixture ids"))
-        self.assertLess(
-            self.TEXT.index("name: Seed the sdk-protocol overlay and publish client fixture ids"),
-            self.TEXT.index("name: Run public SDK operations"),
-        )
-        self.assertIn("seed-sdk-protocol-fixture.py --apply", self.TEXT)
-        self.assertIn("verify-sdk-protocol-fixture.py --client-env", self.TEXT)
-        self.assertIn("--env-file \"${HONUA_SDK_LOCATION_ENV_FILE}\"", self.TEXT)
+    def test_release_requires_the_pinned_seed_and_seeds_before_operations(self):
+        self.assertIn("fixture-revision: ${{ steps.identity.outputs.tier == 'release' "
+                      "&& steps.identity.outputs.expected-fixture-revision || '' }}", self.TEXT)
+        order = [self.TEXT.index(f"name: {name}") for name in (
+            "Resolve entitlement profile", "Start exact honua-server image",
+            "Retain candidate entitlement observation", "Run public SDK operations")]
+        self.assertEqual(sorted(order), order)
+        self.assertIn("honua-test-server/overlay-receipt.json", self.TEXT)
 
 
 if __name__ == "__main__":

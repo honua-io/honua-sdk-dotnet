@@ -19,4 +19,9 @@
     <ProjectReference Include="..\..\src\Honua.Sdk.Coverages\Honua.Sdk.Coverages.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\CrsSpellingTable.cs" Link="Fixtures\CrsSpellingTable.cs" />
+    <Compile Include="..\Shared\MockHttpHandler.cs" Link="Fixtures\MockHttpHandler.cs" />
+  </ItemGroup>
+
 </Project>

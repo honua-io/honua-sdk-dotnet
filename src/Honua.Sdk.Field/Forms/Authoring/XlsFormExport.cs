@@ -30,7 +30,8 @@ internal sealed class XlsFormExport
 
         var workbook = new XlsFormWorkbook
         {
-            Survey = _survey, Choices = _choices,
+            Survey = _survey,
+            Choices = _choices,
             Settings = [XlsFormCells.Row(2, ("form_id", form.FormId), ("form_title", form.Name), ("version", form.Version))]
         };
         _errors.AddRange(XlsFormConverter.Import(workbook).Diagnostics);
@@ -67,10 +68,10 @@ internal sealed class XlsFormExport
     {
         var validation = field.Validation;
         if (validation != new FieldValidationRule
-            {
-                ConstraintExpression = validation.ConstraintExpression,
-                ConstraintMessage = validation.ConstraintMessage
-            })
+        {
+            ConstraintExpression = validation.ConstraintExpression,
+            ConstraintMessage = validation.ConstraintMessage
+        })
         {
             _errors.Error(("survey", row, "constraint"), "Additional portable validation rules cannot be exported.");
         }
@@ -90,11 +91,21 @@ internal sealed class XlsFormExport
 
     private static string TypeName(FormFieldType type) => type switch
     {
-        FormFieldType.Text => "text", FormFieldType.Numeric => "decimal", FormFieldType.Date => "date",
-        FormFieldType.Time => "time", FormFieldType.DateTime => "dateTime", FormFieldType.SingleChoice => "select_one",
-        FormFieldType.MultipleChoice => "select_multiple", FormFieldType.Location => "geopoint",
-        FormFieldType.GeoTrace => "geotrace", FormFieldType.GeoShape => "geoshape", FormFieldType.Photo => "image",
-        FormFieldType.Audio => "audio", FormFieldType.Video => "video", FormFieldType.Barcode => "barcode",
-        FormFieldType.Calculated => "calculate", _ => "unsupported"
+        FormFieldType.Text => "text",
+        FormFieldType.Numeric => "decimal",
+        FormFieldType.Date => "date",
+        FormFieldType.Time => "time",
+        FormFieldType.DateTime => "dateTime",
+        FormFieldType.SingleChoice => "select_one",
+        FormFieldType.MultipleChoice => "select_multiple",
+        FormFieldType.Location => "geopoint",
+        FormFieldType.GeoTrace => "geotrace",
+        FormFieldType.GeoShape => "geoshape",
+        FormFieldType.Photo => "image",
+        FormFieldType.Audio => "audio",
+        FormFieldType.Video => "video",
+        FormFieldType.Barcode => "barcode",
+        FormFieldType.Calculated => "calculate",
+        _ => "unsupported"
     };
 }

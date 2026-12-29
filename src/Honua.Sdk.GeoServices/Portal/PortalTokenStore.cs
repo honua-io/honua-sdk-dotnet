@@ -11,31 +11,28 @@ internal readonly record struct PortalClientServices(
 
 internal sealed class PortalTokenStore
 {
-    private string? _currentToken;
-    private PortalTokenCredential? _currentCredential;
+    private sealed record Snapshot(string? Token, PortalTokenCredential? Credential);
+
+    private Snapshot _snapshot;
 
     public PortalTokenStore(string? initialToken)
     {
-        if (!string.IsNullOrWhiteSpace(initialToken))
-        {
-            _currentToken = initialToken;
-        }
+        var normalized = string.IsNullOrWhiteSpace(initialToken) ? null : initialToken;
+        _snapshot = new Snapshot(normalized, null);
     }
 
-    public string? CurrentToken => Volatile.Read(ref _currentToken);
+    public string? CurrentToken => Volatile.Read(ref _snapshot).Token;
 
-    public PortalTokenCredential? CurrentCredential => Volatile.Read(ref _currentCredential);
+    public PortalTokenCredential? CurrentCredential => Volatile.Read(ref _snapshot).Credential;
 
     public void SetToken(string? token)
     {
         var normalized = string.IsNullOrWhiteSpace(token) ? null : token;
-        Volatile.Write(ref _currentToken, normalized);
-        Volatile.Write(ref _currentCredential, null);
+        Volatile.Write(ref _snapshot, new Snapshot(normalized, null));
     }
 
     public void SetCredential(PortalTokenCredential credential)
     {
-        Volatile.Write(ref _currentCredential, credential);
-        Volatile.Write(ref _currentToken, credential.Token);
+        Volatile.Write(ref _snapshot, new Snapshot(credential.Token, credential));
     }
 }

@@ -42,18 +42,23 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = RegisterGeoServicesNamedOptions(services, FeatureServerHttpClientName, new(configure, ValidateGeoServicesOptions));
+        var snapshot = RegisterGeoServicesNamedOptions(services, FeatureServerHttpClientName, new(configure, ValidateFeatureServerOptions));
         HonuaOptionsRegistration.RegisterNamedOrigin<HonuaGeoServicesClientOptions>(
             services, nameof(IHonuaFeatureServerClient), FeatureServerHttpClientName);
 
         var httpBuilder = AddGeoServicesHttpClient(services, FeatureServerHttpClientName);
         services.AddTransient(sp =>
-            new HonuaFeatureServerClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(FeatureServerHttpClientName)));
+            new HonuaFeatureServerClient(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(FeatureServerHttpClientName),
+                new HonuaFeatureServerClientOptions
+                {
+                    MaxResponseBytes = GetNamedOptions(sp, FeatureServerHttpClientName).FeatureServerMaxResponseBytes,
+                }));
         RegisterFeatureServerInterfaces(services);
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             FeatureServerHttpClientName,
-            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, GeoServicesRetryRules));
         return services;
     }
 
@@ -75,7 +80,7 @@ public static class ServiceCollectionExtensions
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             RoutingHttpClientName,
-            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, GeoServicesRetryRules));
         return services;
     }
 
@@ -95,7 +100,7 @@ public static class ServiceCollectionExtensions
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             ImageServerHttpClientName,
-            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, GeoServicesRetryRules));
         return services;
     }
 
@@ -116,7 +121,7 @@ public static class ServiceCollectionExtensions
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             GeometryServerHttpClientName,
-            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, GeoServicesRetryRules));
         return services;
     }
 
@@ -138,7 +143,7 @@ public static class ServiceCollectionExtensions
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             StaticMapHttpClientName,
-            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, GeoServicesRetryRules));
         return services;
     }
 
@@ -160,7 +165,7 @@ public static class ServiceCollectionExtensions
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             PrintingHttpClientName,
-            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureGeoServicesRetry));
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, GeoServicesRetryRules));
         return services;
     }
 
@@ -182,7 +187,6 @@ public static class ServiceCollectionExtensions
             var options = sp.GetRequiredService<IOptions<HonuaPortalClientOptions>>().Value;
             var address = options.ValidateAndResolveAddress();
             client.BaseAddress = address.SharingRestAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp =>
         {
@@ -196,7 +200,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(PortalFeatureServerPrimaryHttpClientName)
             .ConfigureHonuaRestHttpClient<PortalFeatureServerRestOptions>(
                 new PortalFeatureServerRestOptions(snapshot),
-                ConfigureGeoServicesRetry);
+                GeoServicesRetryRules);
 
         services.AddScoped(sp => new HonuaPortalClient(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(PortalHttpClientName),
@@ -263,6 +267,13 @@ public static class ServiceCollectionExtensions
     private static HonuaGeoServicesClientOptions GetNamedOptions(IServiceProvider sp, string name)
         => sp.GetRequiredService<IOptionsMonitor<HonuaGeoServicesClientOptions>>().Get(name);
 
+    private static void ValidateFeatureServerOptions(HonuaGeoServicesClientOptions options)
+    {
+        ValidateGeoServicesOptions(options);
+        HonuaClientOptionsValidation.ValidateSizeLimit(
+            options.FeatureServerMaxResponseBytes, nameof(HonuaGeoServicesClientOptions.FeatureServerMaxResponseBytes));
+    }
+
     private static void ValidateStaticMapOptions(HonuaGeoServicesClientOptions options)
     {
         ValidateGeoServicesOptions(options);
@@ -299,9 +310,10 @@ public static class ServiceCollectionExtensions
         {
             var options = GetNamedOptions(sp, name);
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaGeoServicesClientOptions>(GetNamedOptions(sp, name), "geoservices", HonuaGeoServicesClientOptions.ValidateBaseAddress));
+
+    private static HonuaRetryRules GeoServicesRetryRules => new(ConfigureGeoServicesRetry, GeoServicesRetryPolicy.IsRetryableRequest);
 
     private static void ConfigureGeoServicesRetry(HttpRetryStrategyOptions retry)
     {
@@ -333,6 +345,12 @@ public static class ServiceCollectionExtensions
             set => inner.Timeout = value;
         }
 
+        public TimeSpan? TotalTimeout
+        {
+            get => inner.TotalTimeout;
+            set => inner.TotalTimeout = value;
+        }
+
         public bool EnableRetry
         {
             get => inner.EnableRetry;
@@ -352,6 +370,6 @@ public static class ServiceCollectionExtensions
         }
 
         private HttpMessageHandler CreateValidatedPrimaryHandler()
-            => HonuaPortalClient.CreateValidatedFeatureServerPrimaryHandler(inner.PrimaryHttpMessageHandlerFactory);
+            => HonuaHttpHandlerDefaults.CreatePrimaryHandler(inner.PrimaryHttpMessageHandlerFactory);
     }
 }

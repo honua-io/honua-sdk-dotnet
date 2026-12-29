@@ -8,6 +8,8 @@ namespace Honua.Sdk.Grpc;
 
 public sealed partial class HonuaGrpcClient
 {
+    private const int MostChangesInOneReplicaPage = 500;
+
     /// <summary>Downloads a single checkpointed replica page from the feature service.</summary>
     public Task<Models.DownloadReplicaPageResponse> DownloadReplicaPageAsync(
         Models.DownloadReplicaPageRequest request, CancellationToken cancellationToken = default)
@@ -24,7 +26,7 @@ public sealed partial class HonuaGrpcClient
         {
             ServiceId = request.ServiceId,
             LayerId = request.LayerId,
-            PageSize = request.PageSize,
+            PageSize = Math.Min(request.PageSize, MostChangesInOneReplicaPage),
         };
         if (request.Checkpoint is not null)
         {

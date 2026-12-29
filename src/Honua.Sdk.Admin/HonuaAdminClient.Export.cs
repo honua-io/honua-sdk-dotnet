@@ -28,9 +28,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         ValidateExportRequest(request);
 
         var url = BuildExportUrl(request);
-        var response = await _http.GetAsync(
+        var response = await _http.GetOrFailAsync(
             CreateRequestUri(url),
-            HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.Accepted)
@@ -77,7 +76,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
                 $"{ApiPrefix}/operations/{escaped}/cancel",
                 HonuaAdminJsonContext.Default.LayerExportCancelResponse,
                 cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned null export cancel response.", "CancelExportJob");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned null export cancel response.", "CancelExportJob");
     }
 
     /// <summary>Downloads a completed export artifact as a bounded stream the caller disposes.</summary>
@@ -95,9 +94,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(cap, 0L, nameof(maxDownloadBytes));
         ValidateDownloadUri(downloadUrl);
 
-        var response = await _http.GetAsync(
+        var response = await _http.GetOrFailAsync(
             downloadUrl.IsAbsoluteUri ? downloadUrl : CreateRequestUri(downloadUrl.OriginalString),
-            HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
 
         return await CreateStreamingExportResultAsync(
@@ -115,8 +113,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         using (response)
         {
             var body = await BoundedReadStream.ReadBoundedErrorBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
-            accepted = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.LayerExportAcceptedJob)
-                ?? throw new HonuaAdminOperationException("Server returned null export acceptance payload.", "ExportLayer");
+            accepted = AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.LayerExportAcceptedJob, "Admin API response")
+                ?? throw HonuaAdminOperationException.ForWrite("Server returned null export acceptance payload.", "ExportLayer");
         }
 
         if (!request.WaitForCompletion)
@@ -146,14 +144,14 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
         var progress = context.JobProgress!;
         if (progress.Status == LayerExportJobStatus.Failed)
         {
-            throw new HonuaAdminOperationException(
+            throw HonuaAdminOperationException.Failed(
                 progress.ErrorMessage ?? $"Export operation '{progress.JobId}' failed.",
                 "ExportLayer");
         }
 
         if (progress.Status == LayerExportJobStatus.Cancelled)
         {
-            throw new HonuaAdminOperationException(
+            throw HonuaAdminOperationException.Cancelled(
                 $"Export operation '{progress.JobId}' was cancelled.",
                 "ExportLayer");
         }
@@ -168,9 +166,8 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
 
         ValidateDownloadUri(downloadUri);
         var targetUri = downloadUri.IsAbsoluteUri ? downloadUri : CreateRequestUri(downloadUri.OriginalString);
-        var response = await _http.GetAsync(
+        var response = await _http.GetOrFailAsync(
             targetUri,
-            HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
 
         return await CreateStreamingExportResultAsync(response, context, cancellationToken).ConfigureAwait(false);
@@ -199,7 +196,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             return new LayerExportResult(boundedStream)
             {
                 ContentType = response.Content.Headers.ContentType?.MediaType,
-                FileName = ExtractDownloadFileName(response),
+                FileName = DownloadFileName.Read(response),
                 ContentLength = declaredLength,
                 IsQueued = false,
                 AcceptedJob = context.AcceptedJob,
@@ -223,7 +220,7 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             using (response)
             {
                 var errorBody = await BoundedReadStream.ReadBoundedErrorBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
-                await AdminHttpHelper.EnsureSuccessAsync(response, errorBody, "Layer export failed").ConfigureAwait(false);
+                AdminHttpHelper.EnsureSuccess(response, errorBody, "Layer export failed");
             }
         }
 
@@ -282,13 +279,6 @@ public sealed partial class HonuaAdminClient : IHonuaAdminExportClient
             ("outFields", outFields),
             ("outSR", outSr));
         return $"{ApiPrefix}/services/{escapedService}/layers/{layerSegment}/export{query}";
-    }
-
-    private static string? ExtractDownloadFileName(HttpResponseMessage response)
-    {
-        var disposition = response.Content.Headers.ContentDisposition;
-        var raw = disposition?.FileNameStar ?? disposition?.FileName;
-        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim('"');
     }
 
     private static void ValidateExportRequest(LayerExportRequest request)

@@ -19,6 +19,7 @@ internal static class HonuaSdkOptionsApplier
         target.EnableRetry = source.EnableRetry;
         target.MaxRetryAttempts = source.MaxRetryAttempts;
         target.Timeout = source.Timeout;
+        target.TotalTimeout = source.TotalTimeout;
     }
 
     internal static void Apply(HonuaGrpcClientOptions target, HonuaSdkOptions source)

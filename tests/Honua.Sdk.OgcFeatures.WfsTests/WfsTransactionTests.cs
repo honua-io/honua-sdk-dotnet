@@ -31,6 +31,25 @@ public sealed class WfsTransactionTests
         </wfs:TransactionResponse>
         """;
 
+    [Theory]
+    [InlineData("EPSG:4326")]
+    [InlineData("urn:ogc:def:crs:EPSG::4326")]
+    public async Task TransactionAsync_NamesTheLongitudeFirstOrderOfItsGeoJsonCoordinates(string srsName)
+    {
+        string? body = null;
+        var client = TestHelpers.CreateClient(async req =>
+        {
+            body = await req.Content!.ReadAsStringAsync();
+            return TestHelpers.CreateXmlResponse(SuccessResponseXml);
+        });
+
+        await client.TransactionAsync(new WfsTransactionRequest { SrsName = srsName, Operations = CreateMixedTransactionOperations() });
+
+        var point = XDocument.Parse(body!).Descendants().First(element => element.Name.LocalName == "Point");
+        Assert.Equal("http://www.opengis.net/def/crs/OGC/1.3/CRS84", point.Attribute("srsName")?.Value);
+        Assert.Equal("-122.4 37.8", point.Value);
+    }
+
     [Fact]
     public async Task TransactionAsync_BuildsValidWfs20XmlForInsertUpdateDeleteAndParsesSummary()
     {
@@ -168,8 +187,119 @@ public sealed class WfsTransactionTests
         Assert.Equal("parcels.50", editResponse.AddResults[0].Id);
         Assert.False(Assert.Single(editResponse.UpdateResults).Succeeded);
         Assert.Equal("Commit acknowledgement lost", editResponse.UpdateResults[0].Error?.Message);
+        Assert.True(editResponse.UpdateResults[0].Error?.CommitUnknown);
         Assert.False(Assert.Single(editResponse.DeleteResults).Succeeded);
         Assert.Equal("Feature not found", editResponse.DeleteResults[0].Error?.Message);
+        Assert.False(editResponse.DeleteResults[0].Error?.CommitUnknown);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_IncompleteInsertSummary_ConfirmsOnlyMatchingHandle()
+    {
+        const string xml = """
+            <TransactionResponse>
+              <TransactionSummary><totalInserted>1</totalInserted></TransactionSummary>
+              <InsertResults><Feature handle="add-1"><ResourceId rid="parcels.50"/></Feature></InsertResults>
+            </TransactionResponse>
+            """;
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(xml)));
+        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            Adds = [new FeatureEditFeature(), new FeatureEditFeature()],
+        });
+
+        Assert.False(response.Succeeded);
+        Assert.True(response.AddResults[0].Error?.CommitUnknown);
+        Assert.True(response.AddResults[1].Succeeded);
+        Assert.Equal("parcels.50", response.AddResults[1].Id);
+    }
+
+    [Theory]
+    [InlineData("parcels", "12")]
+    [InlineData("honua:parcels", "12")]
+    [InlineData("topp:parcels", "topp.parcels.12")]
+    public async Task ApplyEditsAsync_NamesAFeatureTheWayItsNamespaceDoes(string typeName, string expected)
+    {
+        string? transaction = null;
+        var client = TestHelpers.CreateClient(async request =>
+        {
+            if (request.Content is null)
+            {
+                return TestHelpers.CreateXmlResponse(ForeignSchemaXml);
+            }
+
+            transaction = await request.Content.ReadAsStringAsync();
+            return TestHelpers.CreateXmlResponse(SuccessResponseXml);
+        });
+
+        await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = typeName },
+            DeleteObjectIds = [12],
+        });
+
+        Assert.Contains($"rid=\"{expected}\"", transaction, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""<honua:OperationResults xmlns:honua="https://honua.io/wfs-t"><honua:OperationResult sequence="0" action="Update" committed="true" handle="update-0"/></honua:OperationResults>""")]
+    [InlineData("<TransactionSummary><totalUpdated>5</totalUpdated></TransactionSummary>")]
+    [InlineData("")]
+    public async Task ApplyEditsAsync_Updates_ReturnTheObjectIdOfEachFeature(string evidence)
+    {
+        var client = TestHelpers.CreateClient(request => Task.FromResult(TestHelpers.CreateXmlResponse(
+            request.Content is null ? ForeignSchemaXml : $"<TransactionResponse>{evidence}</TransactionResponse>")));
+        var attributes = new Dictionary<string, JsonElement> { ["name"] = JsonElement.Parse("\"North\"") };
+
+        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = " topp:parcels " },
+            RollbackOnFailure = false,
+            Updates =
+            [
+                new FeatureEditFeature { ObjectId = 12, Attributes = attributes },
+                new FeatureEditFeature { Id = "topp.parcels.13", Attributes = attributes },
+                new FeatureEditFeature { Id = "parcels.14", Attributes = attributes },
+                new FeatureEditFeature { Id = "15", Attributes = attributes },
+                new FeatureEditFeature { Id = "parcels.north-16", Attributes = attributes },
+            ],
+        });
+
+        Assert.Equal([12, 13, 14, 15, null], response.UpdateResults.Select(result => result.ObjectId));
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_CommitCountBelowRequestCount_ConfirmsNoneOfTheOperations()
+    {
+        const string xml = """
+            <TransactionResponse>
+              <TransactionSummary><totalUpdated>1</totalUpdated><totalDeleted>2</totalDeleted></TransactionSummary>
+            </TransactionResponse>
+            """;
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(xml)));
+        using var name = JsonDocument.Parse("\"North\"");
+        var attributes = new Dictionary<string, JsonElement> { ["name"] = name.RootElement };
+
+        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            Updates =
+            [
+                new FeatureEditFeature { ObjectId = 1, Attributes = attributes },
+                new FeatureEditFeature { ObjectId = 2, Attributes = attributes },
+            ],
+            DeleteObjectIds = [3, 4, 5],
+        });
+
+        Assert.False(response.Succeeded);
+        Assert.Equal(["1", "2"], response.UpdateResults.Select(result => result.Id));
+        Assert.Equal([3L, 4L, 5L], response.DeleteResults.Select(result => result.ObjectId));
+        Assert.All(response.UpdateResults.Concat(response.DeleteResults), result =>
+        {
+            Assert.False(result.Succeeded);
+            Assert.True(result.Error?.CommitUnknown);
+        });
     }
 
     [Fact]
@@ -228,24 +358,16 @@ public sealed class WfsTransactionTests
             </ows:ExceptionReport>
             """;
         var errorClient = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(owsError, HttpStatusCode.BadRequest)));
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(() => errorClient.SendRawTransactionAsync(rawXml));
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(() => errorClient.SendRawTransactionAsync(rawXml));
         Assert.Equal("OperationProcessingFailed", ex.ExceptionCode);
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
         Assert.Equal(HonuaFailureKind.Validation, ex.FailureReceipt?.Kind);
     }
 
     [Fact]
-    public async Task ApplyEditsAsync_RejectsUnsupportedPatchesValidateOnlyAndMissingTypeName()
+    public async Task ApplyEditsAsync_RejectsValidateOnlyAndMissingTypeName()
     {
         var client = TestHelpers.CreateClient(_ => throw new InvalidOperationException("HTTP should not be invoked."));
-        using var patchDoc = JsonDocument.Parse("""{"name":"x"}""");
-
-        await Assert.ThrowsAsync<NotSupportedException>(() =>
-            ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
-            {
-                Source = new FeatureSource { TypeName = "parcels" },
-                Patches = [new FeatureEditPatch { Id = "parcels.1", Patch = patchDoc.RootElement }],
-            }));
 
         await Assert.ThrowsAsync<NotSupportedException>(() =>
             ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
@@ -342,8 +464,8 @@ public sealed class WfsTransactionTests
         Assert.Contains("<topp:the_geom>", capturedXml, StringComparison.Ordinal);
         Assert.Contains("<wfs:ValueReference>the_geom</wfs:ValueReference>", capturedXml, StringComparison.Ordinal);
         Assert.Contains("typeName=\"topp:parcels\"", capturedXml, StringComparison.Ordinal);
-        Assert.Contains("rid=\"parcels.12\"", capturedXml, StringComparison.Ordinal);
-        Assert.Contains("rid=\"parcels.99\"", capturedXml, StringComparison.Ordinal);
+        Assert.Contains("rid=\"topp.parcels.12\"", capturedXml, StringComparison.Ordinal);
+        Assert.Contains("rid=\"topp.parcels.99\"", capturedXml, StringComparison.Ordinal);
         Assert.Contains("srsName=\"http://www.opengis.net/def/crs/OGC/1.3/CRS84\"", capturedXml, StringComparison.Ordinal);
 
         Assert.False(response.Succeeded);
@@ -351,6 +473,21 @@ public sealed class WfsTransactionTests
         Assert.True(Assert.Single(response.UpdateResults).Succeeded);
         var failedDelete = Assert.Single(response.DeleteResults);
         Assert.False(failedDelete.Succeeded);
-        Assert.Equal("parcels.99", failedDelete.Id);
+        Assert.Equal("topp.parcels.99", failedDelete.Id);
+    }
+
+    [Fact]
+    public async Task ApplyEditsAsync_DeleteByStringId_ReturnsTheObjectId()
+    {
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(TestHelpers.CreateXmlResponse(
+            "<TransactionResponse><TransactionSummary><totalDeleted>2</totalDeleted></TransactionSummary></TransactionResponse>")));
+
+        var response = await ((IHonuaFeatureEditClient)client).ApplyEditsAsync(new FeatureEditRequest
+        {
+            Source = new FeatureSource { TypeName = "parcels" },
+            DeleteIds = ["parcels.7", "parcels.north-8"],
+        });
+
+        Assert.Equal([("parcels.7", 7L), ("parcels.north-8", null)], response.DeleteResults.Select(result => (result.Id, result.ObjectId)));
     }
 }

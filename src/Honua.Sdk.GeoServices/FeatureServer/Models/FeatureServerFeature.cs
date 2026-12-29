@@ -13,11 +13,15 @@ namespace Honua.Sdk.GeoServices.FeatureServer.Models;
 /// </summary>
 public sealed class FeatureServerFeature
 {
+    /// <summary>Feature identifier from a GeoJSON answer; null in GeoServices JSON, which names the ID field instead.</summary>
+    [JsonIgnore]
+    public string? Id { get; init; }
+
     /// <summary>Feature attributes as a dictionary of JSON elements.</summary>
     [JsonPropertyName("attributes")]
     public Dictionary<string, JsonElement>? Attributes { get; init; }
 
-    /// <summary>Feature geometry as a raw JSON element (GeoServices JSON format).</summary>
+    /// <summary>Feature geometry as a raw JSON element, in the format the query asked for.</summary>
     [JsonPropertyName("geometry")]
     public JsonElement? Geometry { get; init; }
 }

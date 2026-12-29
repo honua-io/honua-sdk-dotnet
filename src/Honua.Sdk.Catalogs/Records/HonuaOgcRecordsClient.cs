@@ -7,7 +7,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.Catalogs.Records.Exceptions;
 using Honua.Sdk.Catalogs.Records.Models;
 
 namespace Honua.Sdk.Catalogs.Records;
@@ -19,45 +18,56 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
 {
     private const string BasePath = "/ogc/records";
 
-    /// <summary>
-    /// Safety cap on the number of pages auto-pagination will fetch before throwing,
-    /// guarding against servers that emit self-referential or cyclic next-links.
-    /// </summary>
-    private const int MaxAutoPages = 100;
-
-    private readonly HttpClient _http;
+    private readonly HonuaRestTransport _rest;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaOgcRecordsClient"/> class.
     /// </summary>
     public HonuaOgcRecordsClient(HttpClient httpClient)
     {
-        _http = httpClient;
+        _rest = new HonuaRestTransport(
+            httpClient, static (response, body) => HttpProblemResponse.EnsureAnswer(response, body, "OGC Records request failed"));
     }
 
     /// <inheritdoc />
     public async Task<OgcRecordsLandingPage> GetLandingPageAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync($"{BasePath}?f=json", cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcRecordsJsonContext.Default.OgcRecordsLandingPage)
-            ?? throw new HonuaOgcRecordsException(HttpStatusCode.OK, "Failed to deserialize Records landing page.", body);
+        var body = await _rest.GetStringAsync($"{BasePath}?f=json", cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.Read(body, OgcRecordsJsonContext.Default.OgcRecordsLandingPage, "Records landing page");
     }
 
     /// <inheritdoc />
     public async Task<OgcRecordsConformance> GetConformanceAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync($"{BasePath}/conformance?f=json", cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcRecordsJsonContext.Default.OgcRecordsConformance)
-            ?? throw new HonuaOgcRecordsException(HttpStatusCode.OK, "Failed to deserialize Records conformance.", body);
+        var body = await _rest.GetStringAsync($"{BasePath}/conformance?f=json", cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.Read(body, OgcRecordsJsonContext.Default.OgcRecordsConformance, "Records conformance");
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<OgcRecordsCollection>> ListCollectionsAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync($"{BasePath}/collections?f=json", cancellationToken).ConfigureAwait(false);
-        var response = JsonSerializer.Deserialize(body, OgcRecordsJsonContext.Default.OgcRecordsCollectionsResponse)
-            ?? throw new HonuaOgcRecordsException(HttpStatusCode.OK, "Failed to deserialize Records collections.", body);
-        return response.Collections?.AsReadOnly() ?? (IReadOnlyList<OgcRecordsCollection>)[];
+        var collections = new List<OgcRecordsCollection>();
+        var pages = LinkPager.ReadPagesAsync<List<OgcRecordsCollection>, Uri>(
+            new Uri($"{BasePath}/collections?f=json", UriKind.Relative), ReadCollectionsPageAsync, maxPages: null, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
+            collections.AddRange(page);
+        }
+
+        return collections.AsReadOnly();
+    }
+
+    private async Task<LinkedPage<List<OgcRecordsCollection>, Uri>> ReadCollectionsPageAsync(Uri request, CancellationToken cancellationToken)
+    {
+        var (body, address) = await _rest.GetDocumentAsync(request, cancellationToken).ConfigureAwait(false);
+        var page = HonuaResponseReader.Default.Read(body, OgcRecordsJsonContext.Default.OgcRecordsCollectionsResponse, "Records collections");
+        var collections = page.Collections ?? throw HonuaResponseReader.Default.Invalid("The Records collections response lists no collections.", body);
+        var next = page.Links?.FirstOrDefault(static link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase))?.Href;
+        return new(collections, collections.Count, string.IsNullOrWhiteSpace(next) ? null : () => _rest.FollowLink(address, next))
+        {
+            MayBeEmpty = true,
+            ServedBy = address,
+        };
     }
 
     /// <inheritdoc />
@@ -66,9 +76,8 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}?f=json";
 
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcRecordsJsonContext.Default.OgcRecordsCollection)
-            ?? throw new HonuaOgcRecordsException(HttpStatusCode.OK, "Failed to deserialize Records collection.", body);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.Read(body, OgcRecordsJsonContext.Default.OgcRecordsCollection, "Records collection");
     }
 
     /// <inheritdoc />
@@ -78,11 +87,13 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
+        if (SelectsNoRecords(query))
+        {
+            return NoRecords();
+        }
 
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcRecordsJsonContext.Default.OgcRecordCollection)
-            ?? throw new HonuaOgcRecordsException(HttpStatusCode.OK, "Failed to deserialize Records response.", body);
+        var firstPage = new Uri(RecordsPath(collectionId, query), UriKind.Relative);
+        return (await ReadPageAsync(firstPage, cancellationToken).ConfigureAwait(false)).Records;
     }
 
     /// <inheritdoc />
@@ -102,65 +113,53 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         ArgumentException.ThrowIfNullOrWhiteSpace(recordId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(recordId, nameof(recordId))}?f=json";
 
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcRecordsJsonContext.Default.OgcRecord)
-            ?? throw new HonuaOgcRecordsException(HttpStatusCode.OK, "Failed to deserialize Record detail.", body);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.Read(body, OgcRecordsJsonContext.Default.OgcRecord, "Record detail");
     }
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<OgcRecordCollection> GetRecordsPagesAsync(
+    public IAsyncEnumerable<OgcRecordCollection> GetRecordsPagesAsync(
         string collectionId,
         OgcRecordsQuery? query = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
+        return SelectsNoRecords(query)
+            ? new[] { NoRecords() }.ToAsyncEnumerable()
+            : ReadPagesAsync(new Uri(RecordsPath(collectionId, query), UriKind.Relative), query?.Offset, cancellationToken);
+    }
 
-        var page = await GetRecordsAsync(collectionId, query, cancellationToken).ConfigureAwait(false);
-        yield return page;
+    private static bool SelectsNoRecords(OgcRecordsQuery? query) => query?.Ids is { Count: 0 } || query?.ExternalIds is { Count: 0 };
 
-        var visitedHrefs = new HashSet<string>(StringComparer.Ordinal);
-        var pageCount = 0;
-        while (pageCount < MaxAutoPages)
+    private static OgcRecordCollection NoRecords() => new() { Records = [], NumberMatched = 0, NumberReturned = 0 };
+
+    private async IAsyncEnumerable<OgcRecordCollection> ReadPagesAsync(
+        Uri firstPage, int? offset, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var pages = LinkPager.ReadPagesAsync<OgcRecordCollection, Uri>(
+            firstPage, ReadLinkedPageAsync, maxPages: null, cancellationToken);
+        var isFirst = true;
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            var nextLink = page.Links?.FirstOrDefault(static link =>
-                string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase));
-
-            if (nextLink is null || string.IsNullOrWhiteSpace(nextLink.Href))
-            {
-                yield break;
-            }
-
-            ValidateNextLinkOrigin(nextLink.Href);
-
-            // A next-link that points back to a page already fetched (or to itself) would
-            // loop forever. Track visited hrefs and stop on a repeat.
-            if (!visitedHrefs.Add(nextLink.Href))
-            {
-                yield break;
-            }
-
-            var body = await GetStringAsync(nextLink.Href, cancellationToken).ConfigureAwait(false);
-            page = JsonSerializer.Deserialize(body, OgcRecordsJsonContext.Default.OgcRecordCollection)
-                ?? throw new HonuaOgcRecordsException(HttpStatusCode.OK, "Failed to deserialize paged Records response.", body);
-
-            pageCount++;
-
-            // Do NOT terminate just because this page returned zero records: an OGC API
-            // Records server may emit an empty intermediate page that still advertises a
-            // rel=next link, and stopping here would silently drop the remaining records.
-            // Continuation is governed solely by the next link (its absence ends paging at the
-            // top of the loop), the visited-href set, and the MaxAutoPages guard. This matches
-            // the OGC Features client, which evaluates the continuation signal before its
-            // empty-page check.
-            if (page.Records is not (null or { Count: 0 }))
+            if (isFirst || page.Records is { Count: > 0 })
             {
                 yield return page;
             }
+
+            isFirst = false;
         }
 
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use manual paging with GetRecordsAsync for larger result sets.");
+        async Task<LinkedPage<OgcRecordCollection, Uri>> ReadLinkedPageAsync(Uri request, CancellationToken token)
+        {
+            var (page, address) = await ReadPageAsync(request, token).ConfigureAwait(false);
+            var nextLink = page.Links?.FirstOrDefault(static link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase))?.Href;
+            return new(page, page.Records?.Count ?? 0, string.IsNullOrWhiteSpace(nextLink) ? null : () => _rest.FollowLink(address, nextLink))
+            {
+                MayBeEmpty = true,
+                ExpectedRows = page.NumberMatched - (offset ?? 0),
+                ServedBy = address,
+            };
+        }
     }
 
     /// <inheritdoc />
@@ -170,9 +169,8 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        var body = await _rest.GetStringAsync(RecordsPath(collectionId, query), cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.ReadDocument(body, "Records response");
     }
 
     /// <inheritdoc />
@@ -184,8 +182,8 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(recordId);
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items/{HonuaPathSegment.Escape(recordId, nameof(recordId))}?f=json";
-        var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.ReadDocument(body, "Records response");
     }
 
     /// <inheritdoc />
@@ -195,39 +193,21 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(collectionId);
-        var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
-        return await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        return await _rest.GetAsync(RecordsPath(collectionId, query), cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+    private async Task<(OgcRecordCollection Records, Uri Address)> ReadPageAsync(Uri page, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, body);
-        return body;
+        var document = await _rest.GetDocumentAsync(page, cancellationToken).ConfigureAwait(false);
+        var records = HonuaResponseReader.Default.Read(
+            document.Body, OgcRecordsJsonContext.Default.OgcRecordCollection, "Records response");
+        return records.Records is null
+            ? throw HonuaResponseReader.Default.Invalid("The Records response has no features.", document.Body)
+            : (records, document.Address);
     }
 
-    private static void EnsureSuccess(HttpResponseMessage response, string body)
-    {
-        if (!response.IsSuccessStatusCode)
-        {
-            var failure = HttpProblemResponse.Describe(response, body, HttpProblemResponse.ReasonOr(response, "OGC Records request failed"));
-            throw new HonuaOgcRecordsException(
-                failure.StatusCode, failure.Message, failure.Body, failure.Problem?.Type, failure.Problem?.Title, failure.Problem?.Detail)
-                .WithFailureReceipt(failure.Receipt);
-        }
-    }
-
-    private void ValidateNextLinkOrigin(string nextUrl)
-    {
-        if (!NextLinkOriginValidator.IsSameOrigin(nextUrl, _http.BaseAddress))
-        {
-            throw new HonuaOgcRecordsException(
-                HttpStatusCode.BadGateway,
-                NextLinkOriginValidator.CrossOriginMessage(nextUrl),
-                nextUrl);
-        }
-    }
+    private static string RecordsPath(string collectionId, OgcRecordsQuery? query) =>
+        $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/items{BuildQueryString(query)}";
 
     private static string BuildQueryString(OgcRecordsQuery? query)
     {
@@ -236,6 +216,8 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
             return "?f=json";
         }
 
+        IdSelection.Require(query.Ids);
+        IdSelection.Require(query.ExternalIds);
         var parameters = new List<(string Key, string? Value)>
         {
             ("f", FormatToString(query.Format)),
@@ -247,8 +229,8 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         if (query.Offset.HasValue)
             parameters.Add(("offset", query.Offset.Value.ToString(CultureInfo.InvariantCulture)));
 
-        if (query.Bbox is { Count: >= 4 })
-            parameters.Add(("bbox", string.Join(",", query.Bbox.Select(static d => d.ToString(CultureInfo.InvariantCulture)))));
+        if (query.Bbox is not null)
+            parameters.Add(("bbox", OgcBbox.Format(query.Bbox)));
 
         if (!string.IsNullOrWhiteSpace(query.Datetime))
             parameters.Add(("datetime", query.Datetime));
@@ -257,13 +239,13 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
             parameters.Add(("q", query.Query));
 
         if (query.Ids is { Count: > 0 })
-            parameters.Add(("ids", string.Join(",", query.Ids)));
+            parameters.Add(("ids", OgcIdList.Format(query.Ids)));
 
         if (query.Types is { Count: > 0 })
             parameters.Add(("type", string.Join(",", query.Types)));
 
         if (query.ExternalIds is { Count: > 0 })
-            parameters.Add(("externalIds", string.Join(",", query.ExternalIds)));
+            parameters.Add(("externalIds", OgcIdList.Format(query.ExternalIds)));
 
         if (!string.IsNullOrWhiteSpace(query.Filter))
             parameters.Add(("filter", query.Filter));
@@ -305,6 +287,4 @@ public sealed class HonuaOgcRecordsClient : IHonuaOgcRecordsClient
         OgcRecordsFormat.Html => "html",
         _ => "json",
     };
-
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 }

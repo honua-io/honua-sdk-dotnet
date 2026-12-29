@@ -43,6 +43,7 @@ public static class HonuaGrpcServiceCollectionExtensions
                 configurationSection,
                 nameof(HonuaGrpcClientOptions.MaxReceiveMessageSize),
                 value => options.MaxReceiveMessageSize = value);
+            options.AllowedTileOrigins = HonuaOptionsRegistration.ReadUris(configurationSection, nameof(HonuaGrpcClientOptions.AllowedTileOrigins));
             configure?.Invoke(options);
         });
     }

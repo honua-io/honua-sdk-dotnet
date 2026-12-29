@@ -1,0 +1,98 @@
+name: Nightly Live Suite
+
+# Runs the live suite from the source on trunk, against the pinned server and against the
+# newest one, every shared scenario, and one million generated histories of offline sync.
+# The pinned server, the live tests and the histories decide whether packages can be
+# published and, after a day, whether other pull requests can merge: see docs/release.md.
+# The newest server is an early warning about the pins.
+
+on:
+  schedule:
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  pinned:
+    name: Pinned server
+    uses: ./.github/workflows/conformance.yml
+    with:
+      mode: pinned
+
+  newest:
+    name: Newest server
+    uses: ./.github/workflows/conformance.yml
+    with:
+      mode: moving
+
+  shared-scenarios:
+    name: Shared scenarios
+    uses: ./.github/workflows/sdk-conformance.yml
+    with:
+      tier: nightly
+
+  offline-histories:
+    name: Offline Sync Histories
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HONUA_OFFLINE_HISTORIES: "1000000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET + NuGet
+        uses: ./.github/actions/setup-dotnet-and-nuget
+        with:
+          dotnet-version: "11.0.100"
+          github-actor: ${{ github.actor }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Play one million histories that no earlier night played
+        run: |
+          export HONUA_OFFLINE_HISTORY_SEED="$(( (GITHUB_RUN_NUMBER % 2000) * 1000000 + 1 ))"
+          scripts/run-tests.sh tests/Honua.Sdk.Offline.Tests/Honua.Sdk.Offline.Tests.csproj \
+            --configuration Release --filter "FullyQualifiedName~GeneratedHistoryTests"
+
+  report:
+    name: Nightly Report
+    needs: [pinned, newest, shared-scenarios, offline-histories]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      PINNED_RESULT: ${{ needs.pinned.result }}
+      PINNED_EVIDENCE: ${{ needs.pinned.outputs.evidence }}
+      LIVE_RESULT: ${{ needs.shared-scenarios.outputs.live }}
+      SCENARIOS_RESULT: ${{ needs.shared-scenarios.outputs.scenarios }}
+      HISTORIES_RESULT: ${{ needs.offline-histories.result }}
+      NEWEST_RESULT: ${{ needs.newest.result }}
+      NEWEST_EVIDENCE: ${{ needs.newest.outputs.evidence }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Write the nightly evidence
+        run: |
+          python3 scripts/ci/nightly_report.py write --directory nightly-evidence
+          cat nightly-evidence/report.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Open, update or close the nightly issue
+        if: ${{ github.ref == 'refs/heads/trunk' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/nightly_report.py publish --directory nightly-evidence
+
+      - name: Upload nightly evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: nightly-evidence/
+          if-no-files-found: error
+          retention-days: 90

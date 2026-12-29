@@ -73,7 +73,7 @@ public sealed partial class HonuaRoutingClient : IHonuaRoutingClient
         var path = BuildNasLayerPath(serviceId, layerName);
         var body = await GetStringAsync($"{path}?f=json", cancellationToken).ConfigureAwait(false);
 
-        using var document = JsonDocument.Parse(body);
+        using var document = GeoServicesHttp.Json.ReadDocument(body, "routing response");
         var root = document.RootElement;
         RecordBestSequenceCapability(serviceId, layerName, root);
         return new RouteServiceMetadata

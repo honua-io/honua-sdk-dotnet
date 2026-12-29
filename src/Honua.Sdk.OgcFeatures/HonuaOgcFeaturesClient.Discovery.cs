@@ -1,11 +1,12 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Features;
-using Honua.Sdk.OgcFeatures.Exceptions;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -16,25 +17,41 @@ public sealed partial class HonuaOgcFeaturesClient
     public async Task<OgcLandingPage> GetLandingPageAsync(CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BasePath}?f=json", cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcLandingPage)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize landing page.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcLandingPage, "landing page");
     }
 
     /// <summary>Gets the OGC API Features conformance declaration.</summary>
     public async Task<OgcConformance> GetConformanceAsync(CancellationToken cancellationToken = default)
     {
         var body = await GetStringAsync($"{BasePath}/conformance?f=json", cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcConformance)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize conformance.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcConformance, "conformance");
     }
 
     /// <summary>Lists all collections published by the OGC API Features service.</summary>
     public async Task<IReadOnlyList<OgcCollection>> ListCollectionsAsync(CancellationToken cancellationToken = default)
     {
-        var body = await GetStringAsync($"{BasePath}/collections?f=json", cancellationToken).ConfigureAwait(false);
-        var response = JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcCollectionsResponse)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize collections.", body);
-        return response.Collections?.AsReadOnly() ?? (IReadOnlyList<OgcCollection>)[];
+        var collections = new List<OgcCollection>();
+        var pages = LinkPager.ReadPagesAsync<List<OgcCollection>, Uri>(
+            CreateRequestUri($"{BasePath}/collections?f=json"), ReadCollectionsPageAsync, maxPages: null, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
+            collections.AddRange(page);
+        }
+
+        return collections.AsReadOnly();
+    }
+
+    private async Task<LinkedPage<List<OgcCollection>, Uri>> ReadCollectionsPageAsync(Uri request, CancellationToken cancellationToken)
+    {
+        var (body, address, _) = await GetPageAsync(request, cancellationToken).ConfigureAwait(false);
+        var page = HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcCollectionsResponse, "collections");
+        var collections = page.Collections ?? throw HonuaResponseReader.Default.Invalid("The collections response lists no collections.", body);
+        var next = page.Links?.FirstOrDefault(static link => string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase))?.Href;
+        return new(collections, collections.Count, string.IsNullOrWhiteSpace(next) ? null : () => ResolveNextLink(address, next))
+        {
+            MayBeEmpty = true,
+            ServedBy = address,
+        };
     }
 
     /// <summary>Gets metadata for a single OGC API Features collection.</summary>
@@ -44,8 +61,7 @@ public sealed partial class HonuaOgcFeaturesClient
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}?f=json";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcCollection)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize collection.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcCollection, "collection");
     }
 
     /// <summary>Gets the JSON Schema queryables definition for a collection.</summary>
@@ -55,8 +71,7 @@ public sealed partial class HonuaOgcFeaturesClient
         var url = $"{BasePath}/collections/{HonuaPathSegment.Escape(collectionId, nameof(collectionId))}/queryables?f=json";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcQueryables)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize queryables.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcQueryables, "queryables");
     }
 
     /// <summary>Discovers capabilities and schema for a provider-neutral source descriptor.</summary>
@@ -73,39 +88,46 @@ public sealed partial class HonuaOgcFeaturesClient
 
         var collection = await GetCollectionAsync(descriptor.Locator.CollectionId, cancellationToken).ConfigureAwait(false);
         var queryables = await TryGetQueryablesAsync(descriptor.Locator.CollectionId, cancellationToken).ConfigureAwait(false);
+        var edits = await DeclaresTransactionsAsync(cancellationToken).ConfigureAwait(false) ? OgcEditCapabilities : UndeclaredEditCapabilities;
         return descriptor with
         {
-            Capabilities = BuildDiscoveredCapabilities(),
-            Schema = BuildSourceSchema(collection, queryables),
+            Capabilities = BuildDiscoveredCapabilities(edits),
+            Schema = BuildSourceSchema(collection, queryables) with
+            {
+                EditCapabilities = edits,
+            },
         };
     }
 
-    private async Task<OgcQueryables?> TryGetQueryablesAsync(string collectionId, CancellationToken cancellationToken)
+    private Task<OgcQueryables?> TryGetQueryablesAsync(string collectionId, CancellationToken cancellationToken)
+        => ReadWhenPublishedAsync(GetQueryablesAsync(collectionId, cancellationToken));
+
+    private async Task<bool> DeclaresTransactionsAsync(CancellationToken cancellationToken)
+    {
+        var conformance = await ReadWhenPublishedAsync(GetConformanceAsync(cancellationToken)).ConfigureAwait(false);
+        return conformance?.ConformsTo?.Any(
+            conformanceClass => conformanceClass.EndsWith("/conf/create-replace-delete", StringComparison.Ordinal)) is true;
+    }
+
+    private static async Task<T?> ReadWhenPublishedAsync<T>(Task<T> read)
+        where T : class
     {
         try
         {
-            return await GetQueryablesAsync(collectionId, cancellationToken).ConfigureAwait(false);
+            return await read.ConfigureAwait(false);
         }
-        catch (HonuaOgcFeaturesException ex) when (
+        catch (HonuaHttpException ex) when (
             ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NotImplemented)
         {
             return null;
         }
     }
 
-    private static List<string> BuildDiscoveredCapabilities()
-    {
-        var capabilities = new HashSet<string>(
-            FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.OgcFeatures),
-            StringComparer.Ordinal);
-
-        if (OgcEditCapabilities.SupportsAdds || OgcEditCapabilities.SupportsUpdates || OgcEditCapabilities.SupportsDeletes)
-        {
-            capabilities.Add(FeatureCapabilities.ApplyEdits);
-        }
-
-        return FeatureCapabilities.All.Where(capabilities.Contains).ToList();
-    }
+    private static List<string> BuildDiscoveredCapabilities(FeatureEditCapabilities edits)
+        => FeatureCapabilities.All
+            .Where(FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.OgcFeatures).Contains)
+            .Where(capability => edits.SupportsAdds || capability != FeatureCapabilities.ApplyEdits)
+            .ToList();
 
     private static SourceSchema BuildSourceSchema(OgcCollection collection, OgcQueryables? queryables)
     {
@@ -124,7 +146,6 @@ public sealed partial class HonuaOgcFeaturesClient
             GeometryType = FeatureSpatialGeometryType.Unspecified,
             Extent = ToFeatureBoundingBox(collection.Extent?.Spatial, spatialReference),
             SpatialReference = spatialReference,
-            EditCapabilities = OgcEditCapabilities,
             AttachmentCapabilities = OgcAttachmentCapabilities,
         };
     }
@@ -201,20 +222,20 @@ public sealed partial class HonuaOgcFeaturesClient
 
     private static FeatureBoundingBox? ToFeatureBoundingBox(OgcSpatialExtent? spatialExtent, string? fallbackCrs)
     {
-        var bbox = spatialExtent?.Bbox is { Count: > 0 } bboxes ? bboxes[0] : null;
-        if (bbox is null || bbox.Count is not (4 or 6))
+        if (spatialExtent?.Bbox is not { Count: > 0 } bboxes || bboxes[0] is not { Count: 4 or 6 } bbox)
         {
             return null;
         }
 
         var is3D = bbox.Count == 6;
-        return new FeatureBoundingBox
+        var extent = new FeatureBoundingBox
         {
             MinX = bbox[0],
             MinY = bbox[1],
             MaxX = is3D ? bbox[3] : bbox[2],
             MaxY = is3D ? bbox[4] : bbox[3],
-            Crs = spatialExtent?.Crs ?? fallbackCrs,
-        };
+            Crs = spatialExtent.Crs,
+        }.FromOgcOrder();
+        return extent.Crs is null ? extent with { Crs = fallbackCrs } : extent;
     }
 }

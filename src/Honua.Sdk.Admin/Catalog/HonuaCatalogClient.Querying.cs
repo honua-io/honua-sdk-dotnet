@@ -7,6 +7,8 @@ namespace Honua.Sdk.Admin.Catalog;
 
 public sealed partial class HonuaCatalogClient
 {
+    private const string NoGeometry = "None";
+
     private static CatalogSearchResult ApplySearchQuery(
         IReadOnlyList<CatalogItem> items,
         CatalogQueryOptions options)
@@ -14,9 +16,12 @@ public sealed partial class HonuaCatalogClient
         var filtered = FilterAndSortItems(items, options).ToList();
         var totalCount = filtered.Count;
         var paged = PageItems(filtered, options).ToList().AsReadOnly();
-        var nextOffset = options.Limit.HasValue && options.Offset.GetValueOrDefault() + options.Limit.Value < totalCount
-            ? options.Offset.GetValueOrDefault() + options.Limit.Value
-            : (int?)null;
+        var offset = options.Offset.GetValueOrDefault();
+        var nextOffset = options.Limit is > 0 and var limit
+            && (long)offset + limit < totalCount
+            && (long)offset + limit <= int.MaxValue
+                ? offset + limit
+                : (int?)null;
 
         return new CatalogSearchResult
         {
@@ -48,8 +53,6 @@ public sealed partial class HonuaCatalogClient
         {
             CatalogSortBy.Kind => Sort(filtered, item => item.Kind.ToString(), options.SortDirection),
             CatalogSortBy.ServiceName => Sort(filtered, item => item.ServiceName ?? string.Empty, options.SortDirection),
-            CatalogSortBy.CreatedAt => Sort(filtered, item => item.CreatedAt, options.SortDirection),
-            CatalogSortBy.UpdatedAt => Sort(filtered, item => item.UpdatedAt, options.SortDirection),
             _ => Sort(filtered, item => item.Name, options.SortDirection)
         };
     }
@@ -85,25 +88,8 @@ public sealed partial class HonuaCatalogClient
             return false;
         }
 
-        if (!MatchesAll(item.Tags, options.Tags))
-        {
-            return false;
-        }
-
-        if (!string.IsNullOrWhiteSpace(options.Owner) &&
-            !string.Equals(item.Owner, options.Owner, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (!string.IsNullOrWhiteSpace(options.Namespace) &&
-            !string.Equals(item.Namespace, options.Namespace, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
         if (options.GeometryTypes is { Count: > 0 } &&
-            !ContainsValue(options.GeometryTypes.Select(NormalizeGeometryType), item.GeometryType))
+            !MatchesAny(GeometryTypesOf(item) is { Count: > 0 } known ? known : [NoGeometry], [.. options.GeometryTypes.Select(type => NormalizeGeometryType(type) ?? NoGeometry)]))
         {
             return false;
         }
@@ -123,11 +109,8 @@ public sealed partial class HonuaCatalogClient
             item.Id,
             item.Name,
             item.Description,
-            item.ServiceName,
-            item.Namespace,
-            item.Owner,
-            item.GeometryType
-        }.Concat(item.Tags).Concat(item.ServiceTypes).Concat(item.Capabilities);
+            item.ServiceName
+        }.Concat(GeometryTypesOf(item)).Concat(item.ServiceTypes).Concat(item.Capabilities);
 
         return haystack.Any(value => value?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
     }
@@ -140,31 +123,19 @@ public sealed partial class HonuaCatalogClient
         => filters is null or { Count: 0 } ||
            filters.All(filter => actual.Any(value => string.Equals(value, filter, StringComparison.OrdinalIgnoreCase)));
 
-    private static bool ContainsValue(IEnumerable<string?> values, string? candidate)
-        => !string.IsNullOrWhiteSpace(candidate) &&
-           values.Any(value => string.Equals(value, candidate, StringComparison.OrdinalIgnoreCase));
+    private static IReadOnlyList<string> GeometryTypesOf(CatalogItem item)
+        => item.Service?.GeometryTypes ?? (item.GeometryType is { } geometryType ? [geometryType] : []);
 
     private static bool IncludesKind(CatalogQueryOptions options, CatalogItemKind kind)
-        => options.Kinds is null or { Count: 0 }
-            ? kind is CatalogItemKind.Service or CatalogItemKind.Layer
-            : options.Kinds.Contains(kind);
+        => options.Kinds is null or { Count: 0 } || options.Kinds.Contains(kind);
 
     private static bool CanPageLayersFromSummaries(CatalogQueryOptions options)
         => options.Limit.HasValue &&
            HasOnlyKind(options, CatalogItemKind.Layer) &&
            string.IsNullOrWhiteSpace(options.Query) &&
-           IsEmpty(options.Tags) &&
-           string.IsNullOrWhiteSpace(options.Owner) &&
-           string.IsNullOrWhiteSpace(options.Namespace) &&
            IsEmpty(options.GeometryTypes) &&
            IsEmpty(options.Capabilities) &&
            options.SortBy is CatalogSortBy.Kind or CatalogSortBy.ServiceName;
-
-    private static bool RequiresServiceMetadata(CatalogQueryOptions options)
-        => !IsEmpty(options.Tags) ||
-           !string.IsNullOrWhiteSpace(options.Owner) ||
-           !string.IsNullOrWhiteSpace(options.Namespace) ||
-           options.SortBy is CatalogSortBy.CreatedAt or CatalogSortBy.UpdatedAt;
 
     private static bool HasOnlyKind(CatalogQueryOptions options, CatalogItemKind kind)
         => options.Kinds is { Count: 1 } && options.Kinds[0] == kind;

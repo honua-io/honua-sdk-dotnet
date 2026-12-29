@@ -1,39 +1,31 @@
 {
-  "item": {
-    "shareId": "share-7f3c",
-    "resourceId": "map-7f3c",
-    "resourceKind": "map",
-    "title": "Flood buffer impact map",
-    "visibility": "organization",
+  "success": true,
+  "data": {
+    "itemId": "map-7f3c",
+    "itemName": "flood-buffer-impact",
+    "itemTitle": "Flood buffer impact map",
+    "itemType": "map",
     "ownerId": "user-alice",
-    "updatedAt": "2026-05-24T18:00:00Z"
+    "accessTier": "public-link",
+    "publicLinkEnabled": true,
+    "publicLinkTokens": [
+      {
+        "tokenId": "link-9a21",
+        "itemId": "map-7f3c",
+        "createdAt": "2026-05-24T18:00:00Z",
+        "expiresAt": "2026-06-24T18:00:00Z",
+        "createdById": "user-alice",
+        "isExpired": false
+      }
+    ],
+    "embedEnabled": true,
+    "embedAudience": "content",
+    "openDataEligible": false,
+    "callerPermissions": ["view", "share", "embed"],
+    "anonymousEligible": true,
+    "endpoints": { "self": "/api/v1/console/content/map-7f3c" },
+    "updatedAt": "2026-05-24T18:00:00Z",
+    "updatedById": "user-alice"
   },
-  "grants": [
-    {
-      "principalId": "user-bob",
-      "principalKind": "user",
-      "displayName": "Bob Lin",
-      "role": "viewer"
-    },
-    {
-      "principalId": "group-gis",
-      "principalKind": "group",
-      "displayName": "GIS Team",
-      "role": "editor"
-    }
-  ],
-  "publicLink": {
-    "linkId": "link-9a21",
-    "url": "https://share.example/p/9a21",
-    "enabled": true,
-    "expiresAt": "2026-06-24T18:00:00Z",
-    "createdAt": "2026-05-24T18:00:00Z"
-  },
-  "embedToken": {
-    "tokenId": "embed-3b55",
-    "token": "et_live_3b55abcd",
-    "allowedOrigins": ["https://partner.example", "https://atlas.example"],
-    "expiresAt": "2026-06-24T18:00:00Z",
-    "createdAt": "2026-05-24T18:00:00Z"
-  }
+  "timestamp": "2026-05-24T18:00:01Z"
 }

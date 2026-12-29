@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.Extensions;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.GeometryServer;
@@ -125,6 +126,18 @@ public sealed class HonuaGeometryServerClientTests
     }
 
     [Fact]
+    public async Task Measures_ThatAreNotNumbers_KeepTheirPlace()
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse("""{"areas":["NaN",5],"lengths":[1,null,"3"]}""")));
+
+        var lengths = await client.LengthsAsync(new LengthsRequest { SpatialReference = 4326, Polylines = [Polyline()] });
+        var areas = await client.AreasAndLengthsAsync(new AreasAndLengthsRequest { SpatialReference = 4326, Polygons = [Polygon()] });
+
+        Assert.Equal([1, null, 3], lengths.Lengths);
+        Assert.Equal([null, 5], areas.Areas);
+    }
+
+    [Fact]
     public async Task AreasAndLengthsAsync_ParsesAreasAndLengths()
     {
         Dictionary<string, string>? form = null;
@@ -176,9 +189,10 @@ public sealed class HonuaGeometryServerClientTests
                 Geometries = [Point(-157.8, 21.3)],
             }));
 
-        Assert.Equal(HttpStatusCode.InternalServerError, exception.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, exception.StatusCode);
+        Assert.Equal(HonuaFailureKind.Server, exception.FailureKind);
         Assert.Equal(500, exception.GeoServicesErrorCode);
-        Assert.Equal("Projection failed.", exception.Message);
+        Assert.Equal("Projection failed. Unsupported transformation.", exception.Message);
         Assert.Equal(["Unsupported transformation."], exception.Details!);
     }
 

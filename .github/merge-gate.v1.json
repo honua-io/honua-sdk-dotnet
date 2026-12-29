@@ -1,0 +1,21 @@
+{
+  "gatingJobs": {
+    "api-compat.yml": ["API Compatibility"],
+    "browser-trim.yml": ["Trimmed Browser WASM Runtime"],
+    "codeql.yml": ["Analyze (csharp)"],
+    "conformance.yml": ["Contract Conformance (pinned)"],
+    "docs.yml": ["Build DocFX site"],
+    "native-aot.yml": ["NativeAOT Publish & Smoke Run"],
+    "sdk-conformance.yml": ["Live Reads, Writes and Offline Sync", "Shared SDK Scenarios"]
+  },
+  "otherJobs": {
+    "docs.yml": {
+      "Deploy DocFX site": "Runs only on trunk, after the documentation is built."
+    }
+  },
+  "otherWorkflows": {
+    "clean-code.yml": "Reads the pull request text, so it runs again on every edit. It is a required check of its own.",
+    "repo-hygiene-check.yml": "Reads the pull request text and labels, so it runs again on every edit. It is a required check of its own.",
+    "security.yml": "Reports advisories. A new advisory is dependency work and does not make a change wrong."
+  }
+}

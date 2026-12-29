@@ -45,7 +45,7 @@ public sealed class RecordExporterTests
     [Fact]
     public void Csv_has_header_and_quotes_values_containing_commas()
     {
-        var csv = RecordExporter.ToCsv(Form(), [Record()]);
+        var csv = RecordExporter.ToCsv(Form(), [Record()]).Content;
         var lines = csv.TrimEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(l => l.TrimEnd('\r')).ToArray();
 
@@ -67,7 +67,7 @@ public sealed class RecordExporterTests
         var record = new FieldRecord { RecordId = "r1", FormId = "f", Status = RecordStatus.Submitted };
         record.Values["name"] = payload;
 
-        var csv = RecordExporter.ToCsv(Form(), [record]);
+        var csv = RecordExporter.ToCsv(Form(), [record]).Content;
         var dataLine = csv.TrimEnd().Split('\n').Last().TrimEnd('\r');
 
         Assert.Contains("'" + payload[0], dataLine);
@@ -80,7 +80,7 @@ public sealed class RecordExporterTests
         var record = Record();
         record.Values["name"] = "Normal Site";
 
-        var csv = RecordExporter.ToCsv(Form(), [record]);
+        var csv = RecordExporter.ToCsv(Form(), [record]).Content;
         var dataLine = csv.TrimEnd().Split('\n').Last().TrimEnd('\r');
 
         Assert.Contains("Normal Site", dataLine);
@@ -93,7 +93,7 @@ public sealed class RecordExporterTests
     public void Csv_emits_row_per_record_with_blank_cells_for_missing_values()
     {
         var sparse = new FieldRecord { RecordId = "r2", FormId = "f" };
-        var csv = RecordExporter.ToCsv(Form(), [Record(), sparse]);
+        var csv = RecordExporter.ToCsv(Form(), [Record(), sparse]).Content;
         var lines = csv.TrimEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
         Assert.Equal(3, lines.Length);
@@ -103,7 +103,7 @@ public sealed class RecordExporterTests
     [Fact]
     public void GeoJson_is_feature_collection_with_point_geometry_and_typed_properties()
     {
-        var geoJson = RecordExporter.ToGeoJson(Form(), [Record()]);
+        var geoJson = RecordExporter.ToGeoJson(Form(), [Record()]).Content;
         using var doc = JsonDocument.Parse(geoJson);
         var root = doc.RootElement;
 
@@ -125,9 +125,9 @@ public sealed class RecordExporterTests
     [Fact]
     public void Export_dispatch_supports_csv_geojson_and_kml()
     {
-        Assert.Contains("record_id,status", RecordExporter.Export(Form(), [Record()], ExportFormat.Csv));
-        Assert.Contains("FeatureCollection", RecordExporter.Export(Form(), [Record()], ExportFormat.GeoJson));
-        Assert.Contains("<kml", RecordExporter.Export(Form(), [Record()], ExportFormat.Kml));
+        Assert.Contains("record_id,status", RecordExporter.Export(Form(), [Record()], ExportFormat.Csv).Content);
+        Assert.Contains("FeatureCollection", RecordExporter.Export(Form(), [Record()], ExportFormat.GeoJson).Content);
+        Assert.Contains("<kml", RecordExporter.Export(Form(), [Record()], ExportFormat.Kml).Content);
         Assert.False(RecordExporter.IsBinary(ExportFormat.Csv));
     }
 }

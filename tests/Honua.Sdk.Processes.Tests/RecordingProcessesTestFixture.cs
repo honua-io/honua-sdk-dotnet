@@ -9,31 +9,80 @@ namespace Honua.Sdk.Processes.Tests;
 
 internal static class RecordingProcessesTestFixture
 {
+    // Answers like the pinned server: it knows its processes, refuses inputs they do not declare, and labels result layers with their coordinate system.
     internal static RecordingProcessesHandler CreateChainHandler(
-        List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)> recorded)
+        List<(string ProcessId, string? IdempotencyKey, JsonElement Inputs)> recorded,
+        params string[] extraProcesses)
     {
-        var stepCounter = 0;
+        var processes = PinnedServerProcesses.All.Values.Concat(extraProcesses.Select(description => JsonElement.Parse(description)))
+            .ToDictionary(process => process.GetProperty("id").GetString()!, StringComparer.Ordinal);
+        var results = new Dictionary<string, string>(StringComparer.Ordinal);
         return new RecordingProcessesHandler((request, body) =>
         {
-            var path = request.RequestUri!.AbsolutePath;
-            if (request.Method == HttpMethod.Post && path.EndsWith("/execution", StringComparison.Ordinal))
+            var segments = request.RequestUri!.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            return segments[2..] switch
             {
-                stepCounter++;
-                var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                request.Headers.TryGetValues("Idempotency-Key", out var keyValues);
-                recorded.Add((segments[^2], keyValues?.FirstOrDefault(), JsonElement.Parse(body!).GetProperty("inputs")));
-                return JsonResponse(HttpStatusCode.Created, $$"""{"jobID":"job-{{stepCounter}}","status":"successful"}""");
-            }
-
-            if (request.Method == HttpMethod.Get && path.EndsWith("/results", StringComparison.Ordinal))
-            {
-                var jobId = path.Split('/', StringSplitOptions.RemoveEmptyEntries)[^2];
-                return JsonResponse(HttpStatusCode.OK, $$$"""{"output":{"href":"honua-feature-stream:{{{jobId}}}/layer"}}""");
-            }
-
-            return JsonResponse(HttpStatusCode.NotFound, """{"title":"Not Found"}""");
+                ["processes", var id] => Describe(id),
+                ["processes", var id, "execution"] => Execute(id, request, JsonElement.Parse(body!).GetProperty("inputs")),
+                ["jobs", var job, "results"] => JsonResponse(HttpStatusCode.OK, results[job]),
+                _ => NotFound(request.RequestUri.AbsolutePath)
+            };
         });
+
+        HttpResponseMessage Describe(string id) => processes.TryGetValue(id, out var process)
+            ? JsonResponse(HttpStatusCode.OK, process.GetRawText())
+            : NotFound(id);
+
+        HttpResponseMessage Execute(string id, HttpRequestMessage request, JsonElement inputs)
+        {
+            if (!processes.TryGetValue(id, out var process))
+            {
+                return NotFound(id);
+            }
+
+            if (ServerInputRules.Refuse(process, inputs) is { } refusal)
+            {
+                return Problem(HttpStatusCode.BadRequest, refusal);
+            }
+
+            request.Headers.TryGetValues("Idempotency-Key", out var keyValues);
+            recorded.Add((id, keyValues?.FirstOrDefault(), inputs));
+            var job = $"job-{recorded.Count}";
+            var srids = ServerInputRules.LayerSrids(process, inputs).ToArray();
+            if (!ServerInputRules.CanAlign(srids))
+            {
+                return JsonResponse(HttpStatusCode.Created,
+                    $$"""{"jobID":"{{job}}","status":"failed","message":"The layers use coordinate systems {{string.Join(" and ", srids)}}, which cannot be aligned."}""");
+            }
+
+            results[job] = Result(process, job, srids.FirstOrDefault(4326));
+            return JsonResponse(HttpStatusCode.Created, $$"""{"jobID":"{{job}}","status":"successful"}""");
+        }
     }
+
+    private static string Result(JsonElement process, string job, int srid)
+    {
+        var output = process.GetProperty("outputs").EnumerateObject().First();
+        return output.Value.GetProperty("schema").TryGetProperty("contentMediaType", out var mediaType) && mediaType.GetString()!.StartsWith("image/", StringComparison.Ordinal)
+            ? $$$"""{"{{{output.Name}}}":{"value":"SUkqAA==","mediaType":"image/tiff","encoding":"base64"}}"""
+            : $$$"""
+                {"{{{output.Name}}}":{"mediaType":"application/geo+json","value":{"type":"FeatureCollection",
+                "honua:spatialReference":{"srid":{{{srid}}},"schemaVersion":"honua.feature-crs/v1","state":"known"},
+                "features":[{"type":"Feature","geometry":null,"properties":{"job":"{{{job}}}"}}]} } }
+                """;
+    }
+
+    // The job whose result a layer input holds.
+    internal static string? SourceJob(JsonElement layerInput) =>
+        ServerInputRules.ReadLayer(layerInput)!.Value.GetProperty("features")[0].GetProperty("properties").GetProperty("job").GetString();
+
+    // The coordinate system the server reads a layer input in.
+    internal static int SridOf(JsonElement layerInput) => ServerInputRules.SridOf(ServerInputRules.ReadLayer(layerInput)!.Value);
+
+    private static HttpResponseMessage NotFound(string what) => Problem(HttpStatusCode.NotFound, $"{what} was not found.");
+
+    private static HttpResponseMessage Problem(HttpStatusCode status, string detail) =>
+        JsonResponse(status, JsonSerializer.Serialize(new { title = status.ToString(), status = (int)status, detail }));
 
     internal static HttpResponseMessage JsonResponse(HttpStatusCode statusCode, string json)
         => new(statusCode) { Content = new StringContent(json, Encoding.UTF8, "application/json") };

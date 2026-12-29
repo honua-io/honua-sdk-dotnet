@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
 
@@ -34,11 +35,11 @@ internal static class AttachmentQueryReader
                 ParentObjectId = rows.Key.Parent,
                 AttachmentId = rows.Key.Id,
                 GlobalId = FirstText("globalId"),
-                Name = FirstText("name") ?? string.Empty,
+                Name = DownloadFileName.WithoutPath(FirstText("name")) ?? string.Empty,
                 ContentType = FirstText("contentType") ?? "application/octet-stream",
                 Size = rows.Select(row => ReadInteger(Property(row, "size"))).FirstOrDefault(size => size.HasValue) ?? 0,
                 Keywords = FirstText("keywords"),
-                Url = FirstText("url") is { } url ? new Uri(url, UriKind.RelativeOrAbsolute) : null,
+                Url = FirstText("url") is { } url && Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out var parsedUrl) ? parsedUrl : null,
             };
         }).ToArray();
     }

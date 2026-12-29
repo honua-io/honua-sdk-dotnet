@@ -82,7 +82,12 @@ public static class ProvenanceVerifier
             return new ProvenanceVerification(ProvenanceStatus.AlgorithmNotAllowed);
         }
 
-        var input = new ProvenanceSignatureInput(provenance.Manifest.ToCanonicalBytes(), signature, publicKey);
+        if (CanonicalText.TryRead(provenance.Manifest.ToCanonicalBytes) is not { } manifest)
+        {
+            return new ProvenanceVerification(ProvenanceStatus.Malformed);
+        }
+
+        var input = new ProvenanceSignatureInput(manifest, signature, publicKey);
         var ok = ProvenanceSignatureAlgorithms.Verify(input, provenance.Algorithm);
         return new ProvenanceVerification(ok ? ProvenanceStatus.Valid : ProvenanceStatus.SignatureInvalid);
     }

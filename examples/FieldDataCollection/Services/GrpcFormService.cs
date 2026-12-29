@@ -279,7 +279,7 @@ public class GrpcFormService : IGrpcFormService, IDisposable
 
     private static HttpMessageHandler CreateHttpHandler()
     {
-        var handler = new HttpClientHandler();
+        var handler = new HttpClientHandler { AllowAutoRedirect = false };
 
         // Mobile-specific optimizations
         if (handler.SupportsAutomaticDecompression)
@@ -287,13 +287,6 @@ public class GrpcFormService : IGrpcFormService, IDisposable
             handler.AutomaticDecompression = System.Net.DecompressionMethods.GZip |
                                            System.Net.DecompressionMethods.Deflate;
         }
-
-        // Certificate validation for production
-        handler.ServerCertificateCustomValidationCallback = (message, cert, chain, errors) =>
-        {
-            // In production, implement proper certificate validation
-            return true;
-        };
 
         return handler;
     }

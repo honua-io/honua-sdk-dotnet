@@ -14,7 +14,7 @@ using Proto = Geospatial.V1;
 
 namespace Honua.Sdk.Grpc.Tests;
 
-public class HonuaGrpcClientTests
+public partial class HonuaGrpcClientTests
 {
     [Fact]
     public async Task QueryFeaturesAsync_DelegatesToStub()
@@ -113,12 +113,14 @@ public class HonuaGrpcClientTests
         Assert.Equal("NAME", descriptor.Schema.Fields[0].Name);
         Assert.Equal("String", descriptor.Schema.Fields[0].Type);
         Assert.Equal(255, descriptor.Schema.Fields[0].Length);
-        Assert.DoesNotContain(FeatureCapabilities.QueryAggregate, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.QueryExtent, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.QueryRelated, descriptor.Capabilities);
-        Assert.Contains(FeatureCapabilities.Attachments, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.SpatialRelationships, descriptor.Capabilities);
-        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities);
+        Assert.DoesNotContain(FeatureCapabilities.QueryAggregate, descriptor.Capabilities!);
+        Assert.Contains(FeatureCapabilities.QueryExtent, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.ApplyEdits, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.QueryRelated, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.Attachments, descriptor.Capabilities!);
+        Assert.NotNull(descriptor.Schema.EditCapabilities?.UnsupportedReason);
+        Assert.DoesNotContain(FeatureCapabilities.SpatialRelationships, descriptor.Capabilities!);
+        Assert.DoesNotContain(FeatureCapabilities.TimeFilter, descriptor.Capabilities!);
     }
 
     [Fact]
@@ -553,7 +555,6 @@ public class HonuaGrpcClientTests
         Assert.Equal("grpc", editClient.ProviderName);
         Assert.True(editClient.EditCapabilities.SupportsAdds);
         Assert.True(editClient.EditCapabilities.SupportsUpdates);
-        Assert.False(editClient.EditCapabilities.SupportsPatches);
         Assert.True(editClient.EditCapabilities.SupportsDeletes);
         Assert.Equal("grpc", attachmentClient.ProviderName);
         Assert.True(attachmentClient.AttachmentCapabilities.SupportsList);

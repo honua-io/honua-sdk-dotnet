@@ -38,6 +38,9 @@ public sealed class HonuaGeoServicesClientOptions : Honua.Sdk.Abstractions.Honua
     /// </summary>
     public string GeometryServiceId { get; set; } = "Utilities/Geometry";
 
+    /// <summary>Largest answer that the registered <see cref="FeatureServer.HonuaFeatureServerClient"/> keeps in memory, in bytes. The default is 64 MiB.</summary>
+    public long FeatureServerMaxResponseBytes { get; set; } = FeatureServer.HonuaFeatureServerClientOptions.DefaultMaxResponseBytes;
+
     /// <summary>Default maximum static map image size in bytes read by <see cref="StaticMap.HonuaStaticMapClient"/>.</summary>
     public long StaticMapMaxResponseBytes { get; set; } = StaticMap.HonuaStaticMapClient.DefaultMaxResponseBytes;
 

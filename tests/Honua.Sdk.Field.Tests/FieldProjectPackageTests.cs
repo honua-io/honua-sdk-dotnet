@@ -114,6 +114,35 @@ public sealed class FieldProjectPackageTests
             issue.Path == "$.forms[0].formId");
     }
 
+    [Theory]
+    [InlineData("\"forms\":null,\"sources\":null,\"bindings\":null,\"offlinePackages\":null,\"taskPackets\":null,\"mediaPolicy\":null,\"lifecyclePolicy\":null")]
+    [InlineData("\"offlinePackages\":[{\"packageId\":\"a\"}],\"taskPackets\":[{\"taskPacketId\":\"t\",\"name\":\"t\"}],\"mediaPolicy\":{},\"lifecyclePolicy\":{}")]
+    [InlineData("\"offlinePackages\":[{\"packageId\":\"a\",\"sourceIds\":null}],\"mediaPolicy\":{\"requirements\":null}")]
+    public void Validate_ReadsAMissingListAsEmpty(string members)
+        => Assert.Empty(ParsePackage(members).Validate().Issues);
+
+    [Theory]
+    [InlineData("\"forms\":[null]", "$.forms[0]")]
+    [InlineData("\"bindings\":[null]", "$.bindings[0]")]
+    [InlineData("\"taskPackets\":[{\"taskPacketId\":\"t\",\"name\":\"t\",\"assignments\":[null]}]", "$.taskPackets[0].assignments[0]")]
+    public void Validate_ReportsANullItem(string members, string path)
+        => Assert.Equal(path, Assert.Single(ParsePackage(members).Validate().Issues).Path);
+
+    [Theory]
+    [InlineData("tiles/base.pmtiles", true)]
+    [InlineData("tiles/base..v2.pmtiles", true)]
+    [InlineData("../base.pmtiles", false)]
+    [InlineData("tiles/../../base.pmtiles", false)]
+    [InlineData("tiles\\\\..\\\\base.pmtiles", false)]
+    [InlineData("/etc/base.pmtiles", false)]
+    [InlineData("C:/base.pmtiles", false)]
+    [InlineData("file:///base.pmtiles", false)]
+    public void Validate_RefusesAPathOutsideThePackage(string relativePath, bool accepted)
+        => Assert.Equal(accepted, ParsePackage($$""" "offlinePackages":[{"packageId":"a","relativePath":"{{relativePath}}"}] """).Validate().IsValid);
+
+    private static FieldProjectPackage ParsePackage(string members) => FieldProjectPackage.ParseJson(
+        $$"""{"schemaVersion":"{{FieldProjectPackage.CurrentSchemaVersion}}","projectId":"p","name":"p",{{members}} }""");
+
     [Fact]
     public void RecordWorkflow_AllowsNoCloudLifecycleTransitions()
     {

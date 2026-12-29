@@ -1,20 +1,20 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net;
 using System.Xml;
 using System.Xml.Linq;
 using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.Coverages.Wcs.Models;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.Internal.Ogc;
 
 namespace Honua.Sdk.Coverages.Wcs.Parsing;
 
 internal static class WcsXmlParser
 {
-    private const string Crs84Uri = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
-
     public static WcsExceptionReport? TryParseExceptionReport(string? body)
     {
         if (OwsExceptionReportParser.TryParse(body) is { } ows)
@@ -34,7 +34,7 @@ internal static class WcsXmlParser
 
         try
         {
-            var root = XDocument.Parse(body).Root;
+            var root = SafeXml.Parse(body).Root;
             return root?.Name.LocalName == "ServiceExceptionReport" ? ParseServiceException(root) : null;
         }
         catch (XmlException)
@@ -133,7 +133,7 @@ internal static class WcsXmlParser
             Title = FindChildValue(element, "Title"),
             Abstract = FindChildValue(element, "Abstract"),
             CoverageSubtype = FindChildValue(element, "CoverageSubtype"),
-            Wgs84BoundingBox = wgs84Box is null ? null : wgs84Box with { Crs = Crs84Uri },
+            Wgs84BoundingBox = wgs84Box is null ? null : wgs84Box with { Crs = CrsName.Crs84Uri },
         };
     }
 
@@ -239,28 +239,7 @@ internal static class WcsXmlParser
     }
 
     private static XDocument ParseDocument(string xml, string operationName)
-    {
-        try
-        {
-            var doc = XDocument.Parse(xml);
-            if (doc.Root is null)
-            {
-                throw new HonuaWcsException(
-                    HttpStatusCode.OK,
-                    $"{operationName} returned an empty XML document.",
-                    new HonuaWcsErrorDetails { ResponseBody = xml });
-            }
-
-            return doc;
-        }
-        catch (XmlException ex)
-        {
-            throw new HonuaWcsException(
-                HttpStatusCode.OK,
-                $"{operationName} returned invalid XML.",
-                new HonuaWcsErrorDetails { ResponseBody = xml, InnerException = ex });
-        }
-    }
+        => OwsFailures.Reader.Interpret(xml, $"{operationName} response", () => SafeXml.Parse(xml));
 
     private static XElement? FindChild(XElement? parent, string localName)
         => parent?.Elements().FirstOrDefault(e => e.Name.LocalName == localName);
@@ -280,21 +259,37 @@ internal static class WcsXmlParser
             : value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToList();
 
     private static List<int> ParseIntList(string? value)
-        => SplitWhitespace(value)
-            .Select(static token => int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-                ? (int?)parsed
-                : null)
-            .Where(static parsed => parsed.HasValue)
-            .Select(static parsed => parsed!.Value)
-            .ToList();
+    {
+        var tokens = SplitWhitespace(value);
+        var values = new List<int>(tokens.Count);
+        foreach (var token in tokens)
+        {
+            if (!int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            {
+                return [];
+            }
+
+            values.Add(parsed);
+        }
+
+        return values;
+    }
 
     private static List<double> ParseDoubleList(string? value)
-        => SplitWhitespace(value)
-            .Select(static token => double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) &&
-                double.IsFinite(parsed)
-                ? (double?)parsed
-                : null)
-            .Where(static parsed => parsed.HasValue)
-            .Select(static parsed => parsed!.Value)
-            .ToList();
+    {
+        var tokens = SplitWhitespace(value);
+        var values = new List<double>(tokens.Count);
+        foreach (var token in tokens)
+        {
+            if (!double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+                || !double.IsFinite(parsed))
+            {
+                return [];
+            }
+
+            values.Add(parsed);
+        }
+
+        return values;
+    }
 }

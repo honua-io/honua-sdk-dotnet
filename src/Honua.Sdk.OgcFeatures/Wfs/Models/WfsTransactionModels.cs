@@ -22,7 +22,7 @@ public sealed record WfsTransactionRequest
     public string? SrsName { get; init; }
 
     /// <summary>Namespace prefix emitted for feature elements inside Insert operations.</summary>
-    public string FeatureNamespacePrefix { get; init; } = "honua";
+    public string FeatureNamespacePrefix { get; init; } = Parsing.WfsTransactionXmlBuilder.DefaultNamespacePrefix;
 
     /// <summary>Namespace URI bound to <see cref="FeatureNamespacePrefix"/>.</summary>
     [SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "XML namespace identifiers are opaque strings in WFS-T.")]
@@ -66,6 +66,8 @@ public sealed record WfsUpdateOperation : WfsTransactionOperation
 
     /// <summary>Geometry property name used when <see cref="Geometry"/> is provided.</summary>
     public string GeometryPropertyName { get; init; } = "geom";
+
+    internal bool ClearsGeometry { get; init; }
 
     /// <summary>Optional FES 2.0 <c>ResourceId</c> targeting a single feature by identifier.</summary>
     public string? ResourceId { get; init; }

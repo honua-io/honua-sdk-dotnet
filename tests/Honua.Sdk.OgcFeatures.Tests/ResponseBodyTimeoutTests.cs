@@ -4,23 +4,14 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Honua.Sdk.OgcFeatures.Tests;
 
-// With the default resilience pipeline
-// enabled, Timeout is infinite and the standard attempt
-// timeout ends when response headers arrive. A stalled body — buffered by
-// ResponseContentRead or streamed after
-// ResponseHeadersRead — must still be cancelled
-// by the per-attempt budget (HonuaResilienceTimeouts.AttemptTimeout, 45% of
-// Timeout; 45 seconds when Timeout keeps its 100 second default).
 public sealed class ResponseBodyTimeoutTests
 {
-    // One second overall budget => ~450 ms per attempt. The hang bound is several
-    // times the overall budget, so a body with no deadline fails the test instead
-    // of waiting forever.
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan HangBound = TimeSpan.FromSeconds(3);
 
@@ -38,7 +29,7 @@ public sealed class ResponseBodyTimeoutTests
     }
 
     [Fact]
-    public async Task DefaultResilience_StalledBufferedBody_CompletesWithinAttemptTimeout()
+    public async Task DefaultResilience_StalledBufferedBody_FailsWithinTheTimeout()
     {
         using var provider = BuildProvider(new StalledBodyHandler());
         var http = GetHttpClient(provider);
@@ -46,12 +37,12 @@ public sealed class ResponseBodyTimeoutTests
 
         var send = http.GetAsync(new Uri("https://example.test/collections"));
         var exception = await Record.ExceptionAsync(async () => await send.WaitAsync(HangBound));
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.Equal(HonuaFailureKind.Timeout, Assert.IsType<HonuaHttpException>(exception).FailureKind);
         Assert.InRange(started.Elapsed, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(2));
     }
 
     [Fact]
-    public async Task DefaultResilience_StalledStreamingBody_CompletesWithinAttemptTimeout()
+    public async Task DefaultResilience_StalledStreamingBody_FailsWithinTheTimeout()
     {
         using var provider = BuildProvider(new StalledBodyHandler());
         var http = GetHttpClient(provider);
@@ -65,12 +56,12 @@ public sealed class ResponseBodyTimeoutTests
         await using var stream = await response.Content.ReadAsStreamAsync();
         var read = stream.ReadAsync(new byte[16]).AsTask();
         var exception = await Record.ExceptionAsync(async () => await read.WaitAsync(HangBound));
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.Equal(HonuaFailureKind.Timeout, Assert.IsType<HonuaHttpException>(exception).FailureKind);
         Assert.InRange(started.Elapsed, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(2));
     }
 
     [Fact]
-    public async Task DefaultResilience_StalledStreamCreation_CompletesWithinAttemptTimeout()
+    public async Task DefaultResilience_StalledStreamCreation_FailsWithinTheTimeout()
     {
         using var provider = BuildProvider(new StalledStreamCreationHandler());
         var http = GetHttpClient(provider);
@@ -83,7 +74,7 @@ public sealed class ResponseBodyTimeoutTests
 
         var open = response.Content.ReadAsStreamAsync();
         var exception = await Record.ExceptionAsync(async () => await open.WaitAsync(HangBound));
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.Equal(HonuaFailureKind.Timeout, Assert.IsType<HonuaHttpException>(exception).FailureKind);
         Assert.InRange(started.Elapsed, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(2));
     }
 
@@ -93,8 +84,6 @@ public sealed class ResponseBodyTimeoutTests
         services.AddHonuaOgcFeatures(options =>
         {
             options.BaseAddress = new Uri("https://example.test");
-            // EnableRetry and the resilience pipeline stay at their defaults.
-            // Timeout is shortened so a missing body deadline fails in-process.
             options.Timeout = Budget;
             options.PrimaryHttpMessageHandlerFactory = () => handler;
         });

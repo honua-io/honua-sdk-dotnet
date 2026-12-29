@@ -15,7 +15,6 @@ public static class GeoJsonGeometryConverter
 {
     private static readonly JsonSerializerOptions DefaultSerializerOptions = CreateDefaultSerializerOptions();
     private static readonly GeoJsonGeometryJsonContext DefaultJsonContext = new(DefaultSerializerOptions);
-    private static readonly ConditionalWeakTable<GeometryFactory, JsonSerializerOptions> SerializerOptionsByGeometryFactory = new();
     private static readonly ConditionalWeakTable<GeometryFactory, GeoJsonGeometryJsonContext> JsonContextsByGeometryFactory = new();
 
     /// <summary>
@@ -38,8 +37,14 @@ public static class GeoJsonGeometryConverter
         ArgumentException.ThrowIfNullOrWhiteSpace(geoJson);
 
         var context = GetJsonContext(geometryFactory);
-        return JsonSerializer.Deserialize(geoJson, context.Geometry)
+        var geometry = JsonSerializer.Deserialize(geoJson, context.Geometry)
             ?? throw new JsonException("GeoJSON did not contain a geometry object.");
+        if (geometry.Coordinates.Any(static c => double.IsInfinity(c.X) || double.IsInfinity(c.Y)))
+        {
+            throw new JsonException("GeoJSON geometry coordinates must not be infinite.");
+        }
+
+        return geometry;
     }
 
     /// <summary>
@@ -67,11 +72,9 @@ public static class GeoJsonGeometryConverter
             ? DefaultJsonContext
             : JsonContextsByGeometryFactory.GetValue(geometryFactory, CreateJsonContext);
 
+    // Threads that use a factory for the first time at the same time each create a context, and options belong to one context.
     private static GeoJsonGeometryJsonContext CreateJsonContext(GeometryFactory geometryFactory)
-        => new(GetSerializerOptions(geometryFactory));
-
-    private static JsonSerializerOptions GetSerializerOptions(GeometryFactory geometryFactory)
-        => SerializerOptionsByGeometryFactory.GetValue(geometryFactory, CreateSerializerOptions);
+        => new(CreateSerializerOptions(geometryFactory));
 
     private static JsonSerializerOptions CreateDefaultSerializerOptions()
     {

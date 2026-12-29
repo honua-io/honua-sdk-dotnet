@@ -115,6 +115,28 @@ you want auth, paging, edits, scenes, or the cross-protocol abstraction, continu
 
 ---
 
+### Open a layer from the publish response
+
+When you have a `PublishedLayerSummary`, pass it to `honua.Layer` or
+`honua.Sources.Layer`. Both use `ServiceName` and the zero-based
+`ServiceLayerIndex`. A layer with storage ID 37 at index 0 in `parks` is
+addressed as `parks/0`. If an older server omits the index, resolve it
+from service metadata before calling `Layer`.
+
+```csharp
+using Honua.Sdk.Abstractions.Features;
+
+var source = honua.Layer(published);
+var ids = await source.QueryAllAsync(new SourceQuery { ReturnIdsOnly = true, Limit = 25 });
+Console.WriteLine($"Read {ids.ObjectIds.Count} IDs.");
+```
+
+`QueryAllAsync` applies `Offset` once and `Limit` across pages. A zero limit
+returns immediately. For gRPC and GeoServices, read `ObjectIds` for IDs-only
+queries, `NumberMatched` for counts and `Extent` for bounds. `NumberReturned`
+counts feature rows. For OGC API Features and WFS, `IncludeGeometry = false` removes
+geometry from projected records even if the server includes it in the response.
+
 ## Full quickstart (seven steps)
 
 ## What You'll Build
@@ -155,7 +177,7 @@ Create `HonuaHost.cs`. The **umbrella** `AddHonua` registration from the `Honua.
 configures every enabled sub-package with a shared base address, auth, and retry / timeout policy.
 Defaults register the core gRPC, Admin + Catalog, Geocoding, OGC API Features, OGC API
 Processes, and COG clients; `Use*` flags opt in to the more situational ones (Wfs, Scenes, Spec,
-Studio, ConsoleShare, Stac, OgcRecords, GeoServices, Routing, ImageServer, and more). This
+ConsoleShare, Stac, OgcRecords, GeoServices, Routing, ImageServer, and more). This
 quickstart turns on OGC API Records and STAC for step 4 and WFS 2.0 for step 6.
 
 <!-- doc-run: file=HonuaHost.cs -->

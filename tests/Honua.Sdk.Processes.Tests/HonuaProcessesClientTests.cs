@@ -9,6 +9,7 @@ using Honua.Sdk.Processes.Extensions;
 using Honua.Sdk.Processes.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.Processes.Tests;
 
@@ -216,13 +217,13 @@ public sealed class HonuaProcessesClientTests
             client.SubmitJobAsync(CanonicalProcessId, CreateExecuteRequest()));
 
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
-        Assert.Equal("Invalid process plan", ex.ProblemTitle);
-        Assert.Equal("Plan step buffer has no input.", ex.ProblemDetail);
+        Assert.Equal("Invalid process plan", ex.ProblemDetails?.Title);
+        Assert.Equal("Plan step buffer has no input.", ex.ProblemDetails?.Detail);
         Assert.Contains("Plan step", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void AddHonuaProcesses_ConfiguresHttpClientTimeoutAndOptions()
+    public void AddHonuaProcesses_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(42);
         var services = new ServiceCollection();
@@ -236,7 +237,7 @@ public sealed class HonuaProcessesClientTests
         using var provider = services.BuildServiceProvider();
         var client = Assert.IsType<HonuaProcessesClient>(provider.GetRequiredService<IHonuaProcessesClient>());
 
-        Assert.Equal(timeout, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, ClientInternals.HttpClientOf(client).Timeout);
     }
 
     [Fact]
@@ -313,15 +314,6 @@ public sealed class HonuaProcessesClientTests
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
         return Task.FromResult(response);
-    }
-
-    private static HttpClient GetHttpClient(object client)
-    {
-        var field = client.GetType().GetField("_http", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        Assert.NotNull(field);
-
-        var value = field!.GetValue(client);
-        return Assert.IsType<HttpClient>(value);
     }
 
     private const string ProcessListJson = """

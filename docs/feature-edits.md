@@ -19,6 +19,7 @@ Use `IHonuaFeatureEditClient` from `Honua.Sdk.Abstractions` when application
 code should apply edits without depending directly on one protocol package.
 
 ```csharp
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 
 IHonuaFeatureEditClient edits = featureEditClients
@@ -42,9 +43,56 @@ var result = await edits.ApplyEditsAsync(new FeatureEditRequest
 }, ct);
 ```
 
-The shared response preserves per-operation add, update, and delete results,
-provider object IDs, per-feature errors, top-level batch errors, and a
-`Succeeded` helper for whole-batch checks.
+The shared response preserves individual edit results, provider object IDs,
+per-feature errors and top-level batch errors. `Succeeded` checks the reported
+results. To confirm that the provider acknowledged every edit, also compare
+the result count for each operation with the corresponding request count.
+For deletes, check that any returned IDs match the requested IDs, including
+duplicates.
+
+`FeatureEditResult.Outcome` says what is known about each edit:
+
+| Outcome | Meaning | Safe to send again |
+| --- | --- | --- |
+| `Succeeded` | The server applied the edit. | Not needed |
+| `Rejected` | The server refused the edit. | After correcting it |
+| `Unknown` | The edit was sent, but no answer shows whether it was applied. `Error.CommitUnknown` is set. | Check the server first |
+| `NotSent` | The edit never reached the server. `Error.NotSent` is set. | Yes |
+
+The WFS adapter confirms edits from matching operation receipts, matching
+inserted feature IDs or an exact transaction summary count. Missing evidence,
+duplicate operation handles and explicit unknown commit states set
+`FeatureEditError.CommitUnknown`. Check server state before resending an
+insert that may have committed. Each update result has the `ObjectId` of the edit, or the one read from its
+resource identifier when that is the type name and a number, such as `topp.parcels.12`.
+
+## Sending an Edit Again Safely
+
+The gRPC and GeoServices REST clients implement `IHonuaIdempotentFeatureEditClient`. Pass a new key for each edit to
+`ApplyIdempotentEditsAsync()` and reuse that key when you send the same edit again: the server applies it once and
+returns the first receipt. Both clients also send a keyed edit again by themselves after a transient failure, for
+example a lost reply. When no attempt gets an answer, the exception has `FailureReceipt.WriteMayHaveCommitted` set, also
+when the server refuses a later attempt. `ApplyEditsAsync()` sends no key and never sends an edit twice.
+
+## Updates Change Only What You Send
+
+An entry in `FeatureEditRequest.Updates` changes the attributes it lists, and the geometry when it has one. Everything
+else on the feature stays as it is. The rule is the same over gRPC, GeoServices REST, OGC API Features and WFS.
+
+- An attribute that is not in `Attributes` keeps its value. An attribute set to JSON null is cleared.
+- `Geometry` left unset keeps the geometry. `Geometry` set to JSON null clears it over OGC API Features and WFS.
+  gRPC and GeoServices REST have no way to clear a geometry, so that update raises `NotSupportedException` before the
+  call.
+- An attribute value that is itself a JSON object replaces the stored value. Members you leave out are gone.
+  OGC API Features merges objects, so for such an update the client first reads the stored feature and then removes the
+  members you left out. It sends the version it read as `If-Match` when the server gives one, and starts again when
+  another write came first. After three attempts the result is `Rejected` with code 412. A null inside the object cannot
+  be stored this way, so that update raises `NotSupportedException` before the call. A null inside an array can.
+- `PatchItemAsync()` on the native OGC API Features client sends your JSON Merge Patch unchanged, so there an object is
+  merged into the stored one.
+
+The shared types have no operation that replaces a whole feature. To replace one, and erase whatever the new version
+leaves out, call `IHonuaOgcFeaturesEditClient.ReplaceItemAsync()` on the native OGC API Features client.
 
 ## Current Provider Support
 
@@ -52,8 +100,8 @@ provider object IDs, per-feature errors, top-level batch errors, and a
 |----------|---------------------|---------------------|
 | gRPC | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaGrpcClient.ApplyEditsAsync()` |
 | GeoServices FeatureServer | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaFeatureServerEditClient.ApplyEditsAsync()` plus add/update/delete convenience methods |
-| WFS | Registered as unsupported via `IHonuaFeatureEditClient` | WFS-T implementation decision tracked by #35 |
-| OGC API Features | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaOgcFeaturesEditClient.CreateItemAsync()`/`UpdateItemAsync()`/`DeleteItemAsync()` and `IHonuaOgcFeaturesPatchClient.PatchItemAsync()` |
+| WFS | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaWfsTransactionClient.TransactionAsync()` |
+| OGC API Features | Yes, via `IHonuaFeatureEditClient` | Yes, via `IHonuaOgcFeaturesEditClient.CreateItemAsync()`/`ReplaceItemAsync()`/`DeleteItemAsync()` and `IHonuaOgcFeaturesPatchClient.PatchItemAsync()` |
 | Admin | Not applicable | Admin has control-plane mutations, not data-plane feature edits |
 
 Select from `IEnumerable<IHonuaFeatureEditClient>` and inspect
@@ -61,6 +109,11 @@ Select from `IEnumerable<IHonuaFeatureEditClient>` and inspect
 return `SupportsAdds`, `SupportsUpdates`, and `SupportsDeletes` as `false`,
 populate `UnsupportedReason`, and throw `NotSupportedException` from
 `ApplyEditsAsync`.
+
+Check `EditCapabilities.SupportsValidateOnly` before requesting a dry run.
+GeoServices FeatureServer, gRPC, OGC API Features and WFS-T reject shared
+requests with `ValidateOnly = true` by throwing `NotSupportedException` before
+sending any edits. This also applies to edits with an idempotency key.
 
 ## Shared Attachment Abstraction
 
@@ -70,6 +123,7 @@ metadata, downloading attachment streams, adding attachment content, updating
 attachment content or metadata, and deleting attachments.
 
 ```csharp
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 
 IHonuaFeatureAttachmentClient attachments = attachmentClients
@@ -93,7 +147,9 @@ var addResult = await attachments.AddAttachmentAsync(new FeatureAttachmentAddReq
 }, ct);
 ```
 
-Dispose downloaded `FeatureAttachmentContent.Content` streams when finished.
+Dispose downloaded `FeatureAttachmentContent.Content` streams when finished. A download returns the
+stored bytes unchanged; an error reported by the server, including one sent with HTTP 200, raises
+`HonuaFeatureServerException` with the server's code and message.
 
 | Provider | Shared attachment support | Native attachment support |
 |----------|---------------------------|---------------------------|
@@ -119,6 +175,11 @@ The gRPC shared adapter maps:
 - `DeleteObjectIds` and numeric `DeleteIds` to native delete object IDs.
 - Native per-feature edit errors to shared `FeatureEditResult.Error` values.
 
+Attribute values arrive exactly as given. JSON objects and arrays are sent as JSON text, unchanged. A number uses
+the 64-bit integer or double field when that field holds it exactly, and the decimal field otherwise. A number that
+none of them can hold, or a native attribute of an unsupported .NET type, raises `NotSupportedException` before the
+call.
+
 gRPC updates and deletes require numeric feature IDs or object IDs. Non-numeric
 IDs fail locally with `ArgumentException` before a remote call.
 
@@ -129,7 +190,10 @@ The FeatureServer shared adapter maps:
 - `FeatureEditRequest.Source.ServiceId` and `LayerId` to
   `/rest/services/{serviceId}/FeatureServer/{layerId}/applyEdits`.
 - `Adds` and `Updates` to GeoServices feature JSON payloads with `attributes`
-  and optional GeoServices JSON `geometry`.
+  and optional `geometry`. A GeoJSON geometry is converted to GeoServices JSON in
+  WGS 84 longitude and latitude. GeoServices JSON is sent unchanged. A GeoJSON
+  geometry collection raises `NotSupportedException`, and malformed GeoJSON raises
+  `ArgumentException`, before the edit is sent. The native `ApplyEditsAsync` does the same.
 - `DeleteObjectIds` and numeric `DeleteIds` to GeoServices `deletes`.
 - GeoServices per-feature edit errors to shared `FeatureEditResult.Error`
   values.
@@ -143,7 +207,9 @@ attempting writes.
 FeatureServer updates require the layer object ID field in each update
 payload. When using the shared abstraction, the SDK injects the object ID field
 from layer metadata when `FeatureEditFeature.ObjectId` or a numeric `Id` is
-provided.
+provided. If attributes already contain that field, every case variation of
+the field name must identify the same integer. A mismatch raises
+`ArgumentException` before the client submits the batch.
 
 ## OGC API Features Notes
 
@@ -152,11 +218,9 @@ The OGC API Features shared adapter maps:
 - `FeatureEditRequest.Source.CollectionId` to
   `/ogc/features/collections/{collectionId}/items`.
 - `Adds` to `POST` GeoJSON feature payloads.
-- `Updates` to `PUT` GeoJSON feature payloads at
-  `/items/{featureId}` using `FeatureEditFeature.Id` or `ObjectId`.
-- `Patches` to `PATCH /items/{featureId}` with
-  `application/merge-patch+json` RFC 7396 JSON Merge Patch payloads using
-  `FeatureEditPatch.Id` or `ObjectId`.
+- `Updates` to `PATCH /items/{featureId}` with
+  `application/merge-patch+json` RFC 7396 JSON Merge Patch payloads, using
+  `FeatureEditFeature.Id` or `ObjectId`.
 - `DeleteIds` and numeric `DeleteObjectIds` to `DELETE /items/{featureId}`.
 - OGC problem details and HTTP errors to shared `FeatureEditResult.Error`
   values.
@@ -164,3 +228,15 @@ The OGC API Features shared adapter maps:
 OGC API Features writes are item-level operations, not server-side edit
 batches. Multi-operation shared edit requests must set
 `RollbackOnFailure = false`; rollback-on-failure batches are rejected locally.
+
+The adapter sends the items one at a time. An HTTP error is recorded for its
+item and the next item is sent; 502 and 504 are recorded as `Unknown`. When the
+connection is lost, the item in flight is `Unknown`, the items after it are
+`NotSent`, and the call returns the results. If the connection cannot be opened
+for the first item, nothing was sent and the call raises the error. Cancelling
+the call raises `FeatureEditCanceledException`, an `OperationCanceledException` whose `Response` has the result of
+every edit: those already answered, `Unknown` for the item in flight and `NotSent` for the rest.
+
+A new feature gets its ID from the response body, or from the `Location` header
+when the body has none. If the server sends neither, the outcome is `Unknown`,
+because the feature exists but its ID is not known.

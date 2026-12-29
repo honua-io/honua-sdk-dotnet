@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Streaming.Exceptions;
 
 namespace Honua.Sdk.OgcFeatures.Streaming;
@@ -18,27 +19,6 @@ internal static class FeatureStreamWireTranslator
 
     public static string FormatCursor(long generation)
         => string.Concat(CursorPrefix, generation.ToString(CultureInfo.InvariantCulture));
-
-    public static bool TryParseCursor(string? cursor, out long generation)
-    {
-        generation = 0;
-        if (string.IsNullOrWhiteSpace(cursor))
-        {
-            return false;
-        }
-
-        var trimmed = cursor.Trim();
-        if (trimmed.StartsWith(CursorPrefix, StringComparison.Ordinal))
-        {
-            return long.TryParse(
-                trimmed.AsSpan(CursorPrefix.Length),
-                NumberStyles.None,
-                CultureInfo.InvariantCulture,
-                out generation);
-        }
-
-        return false;
-    }
 
     public static string? ResolveResumeCursor(string? resumeToken, long? sequenceNumber)
     {
@@ -63,7 +43,7 @@ internal static class FeatureStreamWireTranslator
             : null;
     }
 
-    public static Uri BuildWebSocketUri(Uri baseAddress, string? clientLabel, string? cursor)
+    public static Uri BuildWebSocketUri(Uri baseAddress, string? clientLabel)
     {
         var builder = new UriBuilder(baseAddress)
         {
@@ -77,7 +57,7 @@ internal static class FeatureStreamWireTranslator
             ? "/" + StreamEndpointPath
             : basePath + "/" + StreamEndpointPath;
 
-        builder.Query = BuildConnectQuery(clientLabel, cursor);
+        builder.Query = BuildConnectQuery(clientLabel);
         return builder.Uri;
     }
 
@@ -101,7 +81,7 @@ internal static class FeatureStreamWireTranslator
             Bbox = request.Bbox is null
                 ? null
                 : [request.Bbox.MinX, request.Bbox.MinY, request.Bbox.MaxX, request.Bbox.MaxY],
-            BboxCrs = string.IsNullOrWhiteSpace(request.Bbox?.Crs) ? null : request.Bbox.Crs.Trim(),
+            BboxCrs = CrsRequestText.ToShortCode(request.Bbox?.Crs),
             Filter = string.IsNullOrWhiteSpace(request.Filter) ? null : request.Filter.Trim(),
             FilterLang = filterLang,
             Datetime = FormatTimeFilter(request.TimeFilter),
@@ -143,11 +123,10 @@ internal static class FeatureStreamWireTranslator
         };
     }
 
-    private static string BuildConnectQuery(string? clientLabel, string? cursor)
+    private static string BuildConnectQuery(string? clientLabel)
     {
         var query = new StringBuilder();
         AppendQueryParam(query, "clientLabel", clientLabel);
-        AppendQueryParam(query, "cursor", cursor);
         return query.ToString();
     }
 
@@ -225,8 +204,9 @@ internal static class FeatureStreamWireTranslator
                 FeatureId = string.IsNullOrEmpty(frame.FeatureId) ? null : frame.FeatureId,
                 ObjectId = frame.ObjectId,
                 Timestamp = frame.Timestamp,
-                SequenceNumber = frame.Sequence.HasValue ? frame.Sequence.Value : frame.Cursor,
-                SequenceToken = frame.EventId,
+                EventId = frame.EventId,
+                SequenceNumber = frame.Cursor,
+                SequenceToken = resumeToken,
                 ResumeToken = resumeToken,
                 Attributes = CloneAttributes(frame.Attributes),
                 Geometry = frame.Geometry.HasValue ? frame.Geometry.Value.Clone() : null,
@@ -335,8 +315,6 @@ internal static class FeatureStreamWireTranslator
                 SubscriptionId = DefaultSubscriptionId,
                 Kind = FeatureStreamEventKind.Error,
                 Timestamp = DateTimeOffset.UtcNow,
-                ResumeToken = frame.Head,
-                SequenceNumber = TryParseCursor(frame.Head, out var head) ? head : null,
                 Error = new FeatureEditError
                 {
                     Message = $"Stream cursor reset ({frame.Reason ?? "reset"}); head cursor is {frame.Head}.",

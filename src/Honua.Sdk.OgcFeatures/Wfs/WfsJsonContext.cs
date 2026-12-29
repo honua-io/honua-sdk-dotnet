@@ -1,8 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 
 namespace Honua.Sdk.OgcFeatures.Wfs;
@@ -27,6 +29,7 @@ internal sealed class WfsGeoJsonFeatureCollection
     public JsonElement NumberMatched { get; set; }
     public int? NumberReturned { get; set; }
     public List<WfsGeoJsonFeature>? Features { get; set; }
+    public GeoJsonNamedCrs? Crs { get; set; }
 
     public WfsFeatureCollection ToPublicModel()
     {
@@ -34,21 +37,27 @@ internal sealed class WfsGeoJsonFeatureCollection
         {
             JsonValueKind.Number => NumberMatched.GetInt64(),
             JsonValueKind.String when NumberMatched.GetString() != "unknown" =>
-                long.TryParse(NumberMatched.GetString(), out var v) ? v : null,
+                long.TryParse(NumberMatched.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null,
             _ => null,
         };
 
-        var features = Features?.Select(f => f.ToPublicModel()).ToList()
-            ?? new List<WfsFeature>();
+        var features = (Features ?? throw new JsonException("WFS GeoJSON FeatureCollection is missing a 'features' array."))
+            .Select(f => f.ToPublicModel())
+            .ToList();
 
         return new WfsFeatureCollection
         {
             Features = features,
             NumberMatched = matched,
             NumberReturned = NumberReturned ?? features.Count,
+            Crs = StatedCrs.FromGeoJsonMember(Crs?.Properties?.Name),
         };
     }
 }
+
+internal sealed record GeoJsonNamedCrs(GeoJsonNamedCrsProperties? Properties);
+
+internal sealed record GeoJsonNamedCrsProperties(string? Name);
 
 /// <summary>
 /// Internal wire model for a single GeoJSON Feature from WFS.

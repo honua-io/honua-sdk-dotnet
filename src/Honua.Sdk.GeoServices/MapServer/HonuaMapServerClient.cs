@@ -2,10 +2,8 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
+using Honua.Sdk.Geometry;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -41,7 +39,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
     {
         var path = $"{BuildServiceBasePath(serviceId)}?f=json";
         var body = await GeoServicesHttp.GetStringAsync(_http, path, cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerServiceInfo, "MapServer service info");
+        return GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerServiceInfo, "MapServer service info");
     }
 
     /// <summary>Renders a map image or export metadata (<c>/rest/services/{serviceId}/MapServer/export</c>).</summary>
@@ -61,19 +59,24 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         {
             Content = new FormUrlEncodedContent(formPairs),
         };
-        using var response = await _http
-            .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        message.MarkRead();
+        using var response = await _http.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
 
         var mediaType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
-        if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(mediaType))
+        await GeoServicesBinaryResponse
+            .EnsureNoErrorAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .ConfigureAwait(false);
+        if (HonuaGeoServicesEnvelopeInspector.IsJsonResponse(response))
         {
             var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
             GeoServicesHttp.EnsureSuccess(response, body);
-            var metadata = DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerExportImageMetadata, "MapServer export");
+            var metadata = GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerExportImageMetadata, "MapServer export");
             return new MapServerExportResult { ContentType = mediaType, Metadata = metadata };
         }
 
+        await GeoServicesBinaryResponse
+            .EnsureNotMessageAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
+            .ConfigureAwait(false);
         var bytes = await ReadBoundedBytesAsync(response, cancellationToken).ConfigureAwait(false);
         return new MapServerExportResult { ImageBytes = bytes, ContentType = mediaType };
     }
@@ -95,7 +98,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
             ("f", "json"),
             ("geometry", request.Geometry),
             ("geometryType", request.GeometryType),
-            ("sr", request.Crs),
+            ("sr", CrsRequestText.ToWkidText(request.Crs)),
             ("layers", request.Layers),
             ("layerDefs", request.LayerDefinitions),
             ("tolerance", request.Tolerance.ToString(CultureInfo.InvariantCulture)),
@@ -105,7 +108,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         };
 
         var body = await GeoServicesHttp.PostFormAsync(_http, path, parameters, cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerIdentifyResponse, "MapServer identify");
+        return GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerIdentifyResponse, "MapServer identify");
     }
 
     /// <summary>Searches layer attributes for text matches (<c>/rest/services/{serviceId}/MapServer/find</c>).</summary>
@@ -131,13 +134,13 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
             ("layers", layers),
             ("searchFields", searchFields),
             ("contains", request.Contains ? "true" : "false"),
-            ("sr", request.OutputCrs),
+            ("sr", CrsRequestText.ToWkidText(request.OutputCrs)),
             ("layerDefs", request.LayerDefinitions),
             ("returnGeometry", request.IncludeGeometry ? "true" : "false"),
         };
 
         var body = await GeoServicesHttp.PostFormAsync(_http, path, parameters, cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerFindResponse, "MapServer find");
+        return GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerFindResponse, "MapServer find");
     }
 
     /// <summary>Fetches legend swatches and labels for service layers (<c>/rest/services/{serviceId}/MapServer/legend</c>).</summary>
@@ -160,7 +163,7 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         }
 
         var body = await GeoServicesHttp.GetStringAsync(_http, $"{path}?{string.Join('&', query)}", cancellationToken).ConfigureAwait(false);
-        return DeserializeOrThrow(body, MapServerJsonContext.Default.MapServerLegendResponse, "MapServer legend");
+        return GeoServicesHttp.Json.Read(body, MapServerJsonContext.Default.MapServerLegendResponse, "MapServer legend");
     }
 
     /// <summary>Fetches a cached raster map tile (<c>GET /rest/services/{serviceId}/MapServer/tile/{z}/{y}/{x}</c>).</summary>
@@ -175,45 +178,25 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         ArgumentOutOfRangeException.ThrowIfNegative(request.X);
 
         var path = $"{BuildServiceBasePath(serviceId)}/tile/{request.Z.ToString(CultureInfo.InvariantCulture)}/{request.Y.ToString(CultureInfo.InvariantCulture)}/{request.X.ToString(CultureInfo.InvariantCulture)}";
-        using var response = await _http
-            .GetAsync(GeoServicesHttp.CreateRequestUri(path), HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+        using var response = await _http.GetOrFailAsync(GeoServicesHttp.CreateRequestUri(path), cancellationToken).ConfigureAwait(false);
+
+        await GeoServicesBinaryResponse
+            .EnsureNotMessageAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
             .ConfigureAwait(false);
-
-        var mediaType = response.Content.Headers.ContentType?.MediaType ?? "image/png";
-        if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(mediaType))
-        {
-            var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            GeoServicesHttp.EnsureSuccess(response, body);
-            throw new HonuaFeatureServerException(
-                response.StatusCode,
-                $"Expected an image tile response from MapServer tile endpoint, but received '{mediaType}'.",
-                ColumnarStreamValidation.TruncateDiagnosticSnippet(body));
-        }
-
         var bytes = await ReadBoundedBytesAsync(response, cancellationToken).ConfigureAwait(false);
         return new MapServerTileResult
         {
             Data = bytes,
-            ContentType = mediaType,
+            ContentType = response.Content.Headers.ContentType?.MediaType ?? "image/png",
             ETag = response.Headers.ETag?.ToString(),
         };
     }
 
     private async Task<byte[]> ReadBoundedBytesAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var read = await BoundedHttpContentReader
-            .TryReadBytesAsync(response.Content, _maxImageBytes, cancellationToken)
+        using var buffer = await GeoServicesBinaryResponse
+            .ReadBytesWithLimitAsync(response, _maxImageBytes, cancellationToken)
             .ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            throw new HonuaFeatureServerResponseTooLargeException(
-                response.StatusCode,
-                GeoServicesHttp.RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
-                _maxImageBytes,
-                read.DeclaredContentLength);
-        }
-
-        using var buffer = read.Buffer!;
         return buffer.ToArray();
     }
 
@@ -230,8 +213,8 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
         };
 
         AddOptional(pairs, "layers", request.Layers);
-        AddOptional(pairs, "bboxSR", request.BoundingBoxCrs);
-        AddOptional(pairs, "imageSR", request.ImageCrs);
+        AddOptional(pairs, "bboxSR", CrsRequestText.ToWkidText(request.BoundingBoxCrs));
+        AddOptional(pairs, "imageSR", CrsRequestText.ToWkidText(request.ImageCrs));
         AddOptional(pairs, "bgColor", request.BackgroundColor);
         return pairs;
     }
@@ -245,12 +228,5 @@ public sealed class HonuaMapServerClient : IHonuaMapServerClient
     }
 
     private static string BuildServiceBasePath(string serviceId)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
-        return $"/rest/services/{Uri.EscapeDataString(serviceId.Trim())}/MapServer";
-    }
-
-    private static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string label)
-        => JsonSerializer.Deserialize(body, typeInfo)
-            ?? throw new InvalidDataException($"Server returned an empty {label} JSON response.");
+        => $"/rest/services/{GeoServicesHttp.EscapeServicePath(serviceId)}/MapServer";
 }

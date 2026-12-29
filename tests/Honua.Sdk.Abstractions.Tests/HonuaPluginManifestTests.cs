@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text.Json;
 using Honua.Sdk.Abstractions.Plugins;
 
 namespace Honua.Sdk.Abstractions.Tests;
@@ -38,6 +39,62 @@ public sealed class HonuaPluginManifestTests
         Assert.Equal(manifest.Extensions.Count, roundTripped.Extensions.Count);
         Assert.True(roundTripped.Validate().IsValid);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ToJson_WritesTheDocumentedNames(bool writeIndented)
+    {
+        using var document = JsonDocument.Parse(HonuaPluginManifest.ParseJson(ReadFixture("plugin-manifest.v1.json")).ToJson(writeIndented));
+
+        Assert.True(document.RootElement.TryGetProperty("pluginId", out _));
+        Assert.True(document.RootElement.GetProperty("compatibility").TryGetProperty("supportedHosts", out _));
+        Assert.True(document.RootElement.GetProperty("extensions")[0].TryGetProperty("extensionId", out _));
+    }
+
+    [Theory]
+    [InlineData("""{"key":"k","type":"string","maxLength":3}""", "\"abcd\"", false)]
+    [InlineData("""{"key":"k","type":"string","maxLength":4}""", "\"abcd\"", true)]
+    [InlineData("""{"key":"k","type":"enum","allowedValues":["a","b"]}""", "\"c\"", false)]
+    [InlineData("""{"key":"k","type":"enum","allowedValues":["a","b"]}""", "\"b\"", true)]
+    [InlineData("""{"key":"k","type":"number"}""", "\"4\"", false)]
+    [InlineData("""{"key":"k","type":"boolean"}""", "true", true)]
+    [InlineData("""{"key":"k","type":"uri"}""", "\"not a uri\"", false)]
+    public void Validate_ChecksADefaultAgainstItsField(string field, string value, bool accepted)
+        => Assert.Equal(accepted, !ValidateConfiguration($$"""{"fields":[{{field}}],"defaults":{"k":{{value}} } }""")
+            .Issues.Any(issue => issue.Code == HonuaPluginValidationCodes.InvalidDefaultValue));
+
+    [Fact]
+    public void Validate_DefaultsLargerThanTheDeclaredSize_AreRefused()
+        => Assert.Contains(
+            ValidateConfiguration("""{"maxSerializedBytes":16,"fields":[{"key":"k","type":"string"}],"defaults":{"k":"longer than sixteen"}}""").Issues,
+            issue => issue.Path == "$.configuration.defaults");
+
+    [Theory]
+    [InlineData(12, true)]
+    [InlineData(11, false)]
+    public void Validate_MeasuresTheDefaultsAsWritten(int maxSerializedBytes, bool accepted)
+        => Assert.Equal(accepted, !ValidateConfiguration(
+            $$$"""{"maxSerializedBytes":{{{maxSerializedBytes}}},"fields":[{"key":"k","type":"string"}],"defaults":{"k":"abcd"}}""").Issues
+            .Any(issue => issue.Path == "$.configuration.defaults"));
+
+    [Fact]
+    public void Validate_ReportsADefaultWithoutAValue()
+    {
+        var manifest = new HonuaPluginManifest
+        {
+            Configuration = new HonuaPluginConfigurationEnvelope
+            {
+                Fields = [new HonuaPluginConfigurationField { Key = "k", Type = HonuaPluginConfigurationTypes.Text }],
+                Defaults = new Dictionary<string, System.Text.Json.JsonElement> { ["k"] = default },
+            },
+        };
+
+        Assert.Contains(manifest.Validate().Issues, issue => issue.Code == HonuaPluginValidationCodes.InvalidDefaultValue);
+    }
+
+    private static HonuaPluginValidationResult ValidateConfiguration(string configuration)
+        => HonuaPluginManifest.ParseJson($$"""{"configuration":{{configuration}} }""").Validate();
 
     [Fact]
     public void ParseJson_MalformedJson_ThrowsFormatException()

@@ -195,8 +195,8 @@ public sealed class RouteSolveOptions
     /// <summary>Optional language code for turn-by-turn directions.</summary>
     public string? DirectionsLanguage { get; init; }
 
-    /// <summary>Direction length units sent to GeoServices-compatible NAServer endpoints.</summary>
-    public string DirectionsLengthUnits { get; init; } = "esriMeters";
+    /// <summary>Direction length units as an NAServer unit name, such as <c>esriNAUMeters</c> or <c>esriNAUMiles</c>.</summary>
+    public string DirectionsLengthUnits { get; init; } = "esriNAUMeters";
 
     /// <summary>Route line shape type sent to GeoServices-compatible NAServer endpoints.</summary>
     public string OutputLines { get; init; } = "esriNAOutputLineTrueShape";
@@ -270,8 +270,8 @@ public sealed class RouteOptimizationOptions
     /// <summary>Optional language code for turn-by-turn directions.</summary>
     public string? DirectionsLanguage { get; init; }
 
-    /// <summary>Direction length units sent to GeoServices-compatible NAServer endpoints.</summary>
-    public string DirectionsLengthUnits { get; init; } = "esriMeters";
+    /// <summary>Direction length units as an NAServer unit name, such as <c>esriNAUMeters</c> or <c>esriNAUMiles</c>.</summary>
+    public string DirectionsLengthUnits { get; init; } = "esriNAUMeters";
 
     /// <summary>Route line shape type sent to GeoServices-compatible NAServer endpoints.</summary>
     public string OutputLines { get; init; } = "esriNAOutputLineTrueShape";

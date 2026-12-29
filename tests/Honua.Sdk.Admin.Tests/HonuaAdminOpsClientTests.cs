@@ -61,6 +61,38 @@ public sealed class HonuaAdminOpsClientTests
         Assert.Equal("2026.1.0", health.Deploy?.PlatformRelease?.ReleaseVersion);
         Assert.Equal("ecs-prod", Assert.Single(health.ManagedTargets).TargetId);
         Assert.Equal(7, health.Database?.ActiveConnections);
+        Assert.Equal(0.0, health.Database?.ErrorRate);
+    }
+
+    [Fact]
+    public async Task GetOpsHealthAsync_NullDatabaseErrorRate_ReadsAsNull()
+    {
+        var payload = OpsTestPayloads.OpsHealthSnapshotJson.Replace(
+            "\"cacheHitRatio\": 0.992,\n    \"errorRate\": 0.0",
+            "\"cacheHitRatio\": 0.992,\n    \"errorRate\": null",
+            StringComparison.Ordinal);
+        Assert.NotEqual(OpsTestPayloads.OpsHealthSnapshotJson, payload);
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(OpsTestPayloads.RawJson(payload)));
+
+        var health = await client.GetOpsHealthAsync();
+
+        Assert.NotNull(health.Database);
+        Assert.Null(health.Database.ErrorRate);
+    }
+
+    [Fact]
+    public async Task GetOpsHealthHistoryAsync_NullVitalsErrorRate_ReadsAsNull()
+    {
+        var payload = OpsTestPayloads.OpsHealthHistoryJson.Replace(
+            "\"cacheHitRatio\": 0.99,\n    \"errorRate\": 0.0",
+            "\"cacheHitRatio\": 0.99,\n    \"errorRate\": null",
+            StringComparison.Ordinal);
+        Assert.NotEqual(OpsTestPayloads.OpsHealthHistoryJson, payload);
+        var client = TestHelpers.CreateClient(_ => Task.FromResult(OpsTestPayloads.RawJson(payload)));
+
+        var history = await client.GetOpsHealthHistoryAsync();
+
+        Assert.Null(Assert.Single(history.Vitals).ErrorRate);
     }
 
     [Fact]
@@ -86,6 +118,7 @@ public sealed class HonuaAdminOpsClientTests
         Assert.True(history.PerReplica);
         Assert.Equal("grpc", Assert.Single(history.Latency).Protocol);
         Assert.Equal(1, Assert.Single(history.Vitals).GpQueueTotal);
+        Assert.Equal(0.0, Assert.Single(history.Vitals).ErrorRate);
     }
 
     [Fact]

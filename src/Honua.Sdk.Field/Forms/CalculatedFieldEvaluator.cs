@@ -11,52 +11,82 @@ namespace Honua.Sdk.Field.Forms;
 /// </summary>
 public static class CalculatedFieldEvaluator
 {
-    /// <summary>
-    /// Evaluates calculated fields and writes results into the record values
-    /// dictionary, including each captured row of a repeatable section (where
-    /// expressions resolve against the row's own values).
-    /// </summary>
+    /// <summary>Evaluates calculated fields and writes results into the record and its repeat rows, whose expressions can also read the record's answers.</summary>
     public static void ApplyCalculatedFields(FormDefinition form, FieldRecord record)
+        => ApplyCalculatedFields(form, record, new ExpressionEvaluationOptions());
+
+    /// <summary>Evaluates calculated fields with the supplied clock and time zone and writes results into the record.</summary>
+    public static void ApplyCalculatedFields(FormDefinition form, FieldRecord record, ExpressionEvaluationOptions options)
     {
         ArgumentNullException.ThrowIfNull(form);
         ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(options);
 
-        foreach (var section in form.Sections)
+        var recordFields = form.Sections.Where(section => !section.Repeatable).SelectMany(section => section.Fields);
+        ApplyToScope(recordFields, (record.Values, record.Values), options);
+
+        foreach (var section in form.Sections.Where(section => section.Repeatable))
         {
-            if (section.Repeatable)
+            foreach (var row in CapturedAnswers.OfRepeatRows(section, record))
             {
-                if (record.Repeats.TryGetValue(section.SectionId, out var instances) && instances is not null)
-                {
-                    foreach (var instance in instances)
-                    {
-                        ApplyToScope(section.Fields, instance.Values);
-                    }
-                }
-
-                continue;
+                ApplyToScope(section.Fields, (row.Values, row.WithParentAnswers(section, record)), options);
             }
-
-            ApplyToScope(section.Fields, record.Values);
         }
     }
 
-    private static void ApplyToScope(IEnumerable<FormField> fields, Dictionary<string, object?> values)
+    private static void ApplyToScope(
+        IEnumerable<FormField> fields,
+        (Dictionary<string, object?> Captured, Dictionary<string, object?> Readable) answers,
+        ExpressionEvaluationOptions options)
     {
-        foreach (var field in fields)
+        foreach (var field in InOrderOfUse(fields.Where(field => !string.IsNullOrWhiteSpace(field.CalculatedExpression))))
         {
-            if (string.IsNullOrWhiteSpace(field.CalculatedExpression))
-            {
-                continue;
-            }
-
-            var result = ExpressionEvaluator.EvaluateDetailed(field.CalculatedExpression, values);
+            var result = ExpressionEvaluator.EvaluateDetailed(field.CalculatedExpression, answers.Readable, options);
 
             // A malformed or unresolvable expression must not clobber an existing
             // value with null; only write through results that actually evaluated.
             if (result.Succeeded)
             {
-                values[field.FieldId] = result.Value;
+                answers.Captured[field.FieldId] = result.Value;
+                answers.Readable[field.FieldId] = result.Value;
             }
         }
+    }
+
+    // A calculation comes after the calculations that it reads. Those that read each other keep the order of the form.
+    private static List<FormField> InOrderOfUse(IEnumerable<FormField> calculations)
+    {
+        var waiting = calculations.DistinctBy(field => field.FieldId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(field => field.FieldId, StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<FormField>(waiting.Count);
+        var stack = new Stack<(FormField Field, string[] Dependencies, int NextIndex)>();
+
+        foreach (var start in waiting.Values.ToList())
+        {
+            if (!waiting.Remove(start.FieldId))
+            {
+                continue;
+            }
+
+            stack.Push((start, [.. ExpressionEvaluator.ReadNames(start.CalculatedExpression!)], 0));
+            while (stack.Count > 0)
+            {
+                var (field, deps, nextIndex) = stack.Pop();
+                if (nextIndex < deps.Length)
+                {
+                    stack.Push((field, deps, nextIndex + 1));
+                    if (waiting.TryGetValue(deps[nextIndex], out var read) && waiting.Remove(read.FieldId))
+                    {
+                        stack.Push((read, [.. ExpressionEvaluator.ReadNames(read.CalculatedExpression!)], 0));
+                    }
+                }
+                else
+                {
+                    ordered.Add(field);
+                }
+            }
+        }
+
+        return ordered;
     }
 }

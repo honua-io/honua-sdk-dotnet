@@ -56,6 +56,9 @@ internal static class GrpcJsonSerializer
         return document.RootElement.Clone();
     }
 
+    public static void WriteValue(Utf8JsonWriter writer, object? value)
+        => WriteValue(writer, value, NullPropertyHandling.Include);
+
     private static void WriteValue(Utf8JsonWriter writer, object? value, NullPropertyHandling nullHandling)
     {
         if (value is null)
@@ -128,6 +131,31 @@ internal static class GrpcJsonSerializer
         }
     }
 
+    // JSON numbers have no NaN or infinity, so these become the names that .NET JSON serializers read.
+    public static void WriteFloatingPoint(Utf8JsonWriter writer, double value)
+    {
+        if (double.IsFinite(value))
+        {
+            writer.WriteNumberValue(value);
+        }
+        else
+        {
+            writer.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    public static void WriteFloatingPoint(Utf8JsonWriter writer, float value)
+    {
+        if (float.IsFinite(value))
+        {
+            writer.WriteNumberValue(value);
+        }
+        else
+        {
+            writer.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
     private static bool TryWriteNumber(Utf8JsonWriter writer, object value)
     {
         switch (value)
@@ -139,10 +167,10 @@ internal static class GrpcJsonSerializer
                 writer.WriteNumberValue(l);
                 return true;
             case double d:
-                writer.WriteNumberValue(d);
+                WriteFloatingPoint(writer, d);
                 return true;
             case float f:
-                writer.WriteNumberValue(f);
+                WriteFloatingPoint(writer, f);
                 return true;
             case decimal m:
                 writer.WriteNumberValue(m);

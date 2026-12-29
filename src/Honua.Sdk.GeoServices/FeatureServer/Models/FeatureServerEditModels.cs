@@ -27,6 +27,24 @@ public sealed record FeatureServerEditRequest
 
     /// <summary>Whether to use global IDs for edits on layers that advertise support.</summary>
     public bool UseGlobalIds { get; init; }
+
+    /// <summary>A key that makes the server apply this request at most once, so it can be sent again safely.</summary>
+    public string? IdempotencyKey { get; init; }
+
+    /// <summary>The name or GUID of the branch version to edit; the default version when null.</summary>
+    public string? GdbVersion { get; init; }
+}
+
+/// <summary>Options of the helpers that add, update or delete features.</summary>
+public sealed record FeatureServerEditOptions
+{
+    /// <summary>Whether the server should roll back all edits if any individual edit fails.</summary>
+    public bool RollbackOnFailure { get; init; } = true;
+
+    /// <summary>The name or GUID of the branch version to edit; the default version when null.</summary>
+    public string? GdbVersion { get; init; }
+
+    internal FeatureServerEditRequest ToRequest() => new() { RollbackOnFailure = RollbackOnFailure, GdbVersion = GdbVersion };
 }
 
 /// <summary>

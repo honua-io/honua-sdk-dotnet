@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Authentication;
+using Honua.Sdk.Extensions;
 using Honua.Sdk.Grpc;
 
 namespace Honua.Sdk;
@@ -108,12 +110,17 @@ public sealed class HonuaSdkOptions
 
     private int _maxRetryAttempts = 3;
 
-    /// <summary>
-    /// Overall request budget per call, including retry attempts. Defaults to
-    /// 100 seconds. Sub-package options classes additionally enforce
-    /// <c>10 ms &lt; Timeout &lt; 24 h</c> at registration time.
-    /// </summary>
+    /// <summary>Longest wait for the server to answer, including retries, and then for each next piece of the response (default: 100 seconds, more than 10 milliseconds and less than 24 hours).</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
+
+    /// <summary>Longest that a whole call may take, including retries and reading the complete response; at most 49 days; null, the default, sets no limit.</summary>
+    public TimeSpan? TotalTimeout
+    {
+        get => _totalTimeout;
+        set => _totalTimeout = HonuaClientOptionsValidation.RequireTotalTimeout(value);
+    }
+
+    private TimeSpan? _totalTimeout;
 
     /// <summary>
     /// When <c>true</c>, registers the gRPC FeatureService client
@@ -206,12 +213,6 @@ public sealed class HonuaSdkOptions
     public bool UseOgcRecords { get; set; }
 
     /// <summary>
-    /// When <c>true</c>, registers the Console Studio analysis-report read
-    /// client (<c>IHonuaStudioReportsClient</c>). Defaults to <c>false</c>.
-    /// </summary>
-    public bool UseStudio { get; set; }
-
-    /// <summary>
     /// When <c>true</c>, registers the Console Share access, public-link, and
     /// embed-token client (<c>IHonuaConsoleShareClient</c>). Defaults to <c>false</c>.
     /// </summary>
@@ -265,76 +266,5 @@ public sealed class HonuaSdkOptions
     /// <summary>When <c>true</c>, registers the geoprocessing feature profile (<c>IHonuaFeatureGateway</c> plus GeoServices FeatureServer for streaming attachment downloads and time/having queries); defaults to <c>false</c>.</summary>
     public bool UseGeoprocessingProfile { get; set; }
 
-    internal bool AnyModuleEnabled =>
-        UseGrpc ||
-        UseAdmin ||
-        UseGeocoding ||
-        UseOgcFeatures ||
-        UseOgcTiles ||
-        UseProcesses ||
-        UseWfs ||
-        UseWms ||
-        UseWmts ||
-        UseGeoServices ||
-        UseMapServer ||
-        UseVectorTileServer ||
-        UseVersionManagement ||
-        UsePortal ||
-        UseRouting ||
-        UseImageServer ||
-        UseScenes ||
-        UseSpec ||
-        UseStac ||
-        UseOgcRecords ||
-        UseStudio ||
-        UseConsoleShare ||
-        UseCoverages ||
-        UseWcs ||
-        UseTerrain ||
-        UseCog ||
-        UseZarr ||
-        UsePmTiles ||
-        UseFeatureStream ||
-        UseTemporal ||
-        UseStaticMap ||
-        UsePrinting ||
-        UseGeoprocessingProfile;
-
-    internal void EnableFacadeDefaults()
-    {
-        UseOgcTiles = true;
-        UseWfs = true;
-        UseWms = true;
-        UseWmts = true;
-        UseGeoServices = true;
-        UseMapServer = true;
-        UseVectorTileServer = true;
-        UseVersionManagement = true;
-        UsePortal = true;
-        UseRouting = true;
-        UseImageServer = true;
-        UseScenes = true;
-        UseSpec = true;
-        UseStac = true;
-        UseOgcRecords = true;
-        UseStudio = true;
-        UseConsoleShare = true;
-        UseCoverages = true;
-        UseWcs = true;
-        UseTerrain = true;
-        UseZarr = true;
-        UsePmTiles = true;
-        UseFeatureStream = true;
-        UseTemporal = true;
-        UseStaticMap = true;
-        UsePrinting = true;
-    }
-
-    /// <summary>
-    /// Whether the GeoServices FeatureServer client should be registered, either
-    /// because <see cref="UseGeoServices"/> is set explicitly or because the
-    /// geoprocessing profile (<see cref="UseGeoprocessingProfile"/>) requires it as
-    /// the attachment and time/having query backend.
-    /// </summary>
-    internal bool GeoServicesRequired => UseGeoServices || UseGeoprocessingProfile;
+    internal void EnableFacadeDefaults() => HonuaModuleRegistry.EnableFacadeDefaults(this);
 }

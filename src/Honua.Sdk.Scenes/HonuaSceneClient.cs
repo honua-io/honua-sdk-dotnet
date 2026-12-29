@@ -4,7 +4,6 @@
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Honua.Sdk.Abstractions.Http;
@@ -15,6 +14,7 @@ namespace Honua.Sdk.Scenes;
 public sealed partial class HonuaSceneClient : IHonuaSceneClient
 {
     private readonly HttpClient _http;
+    private readonly HonuaRestTransport _rest;
     private readonly HonuaSceneClientOptions _options;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaSceneClient"/> class.</summary>
@@ -28,6 +28,8 @@ public sealed partial class HonuaSceneClient : IHonuaSceneClient
     public HonuaSceneClient(HttpClient httpClient, HonuaSceneClientOptions options)
     {
         _http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        _rest = new HonuaRestTransport(
+            httpClient, static (response, body) => HttpProblemResponse.EnsureSuccess(response, body, "Honua scene request failed"));
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
@@ -129,7 +131,7 @@ public sealed partial class HonuaSceneClient : IHonuaSceneClient
 
         if (missing.Length > 0)
         {
-            throw new HonuaSceneException(
+            throw SceneFailures.Rejected(
                 $"Scene '{sceneId}' does not expose required capability: {string.Join(", ", missing)}.");
         }
     }
@@ -139,33 +141,8 @@ public sealed partial class HonuaSceneClient : IHonuaSceneClient
         IReadOnlyDictionary<string, string?>? query,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, BuildUri(relativePath, query));
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var raw = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HonuaSceneException(
-                response.StatusCode,
-                $"Honua scene request failed with status {(int)response.StatusCode} {response.ReasonPhrase}",
-                raw);
-        }
-
-        try
-        {
-            return JsonDocument.Parse(string.IsNullOrWhiteSpace(raw) ? "{}" : raw);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaSceneException("Honua scene request returned invalid JSON.", ex);
-        }
-    }
-
-    private static Uri BuildUri(string relativePath, IReadOnlyDictionary<string, string?>? query)
-    {
-        var path = string.IsNullOrWhiteSpace(relativePath) ? "/" : relativePath;
-        var queryString = BuildQueryString(query);
-        return new Uri($"{path}{queryString}", UriKind.RelativeOrAbsolute);
+        var raw = await _rest.GetStringAsync(relativePath + BuildQueryString(query), cancellationToken).ConfigureAwait(false);
+        return HonuaResponseReader.Default.ReadDocument(string.IsNullOrWhiteSpace(raw) ? "{}" : raw, "scene response");
     }
 
     private static string BuildQueryString(IReadOnlyDictionary<string, string?>? query)

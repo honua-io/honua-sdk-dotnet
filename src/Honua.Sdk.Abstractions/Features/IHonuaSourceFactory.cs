@@ -6,7 +6,7 @@ namespace Honua.Sdk.Abstractions.Features;
 /// <summary>Factory that constructs <see cref="IHonuaSource"/> handles backed by registered protocol clients.</summary>
 public interface IHonuaSourceFactory
 {
-    /// <summary>Creates a feature source for a Honua service layer, preferring gRPC when registered and falling back to GeoServices FeatureServer.</summary>
+    /// <summary>Opens a service layer using its zero-based service index as <paramref name="layerId"/>, preferring gRPC by default.</summary>
     IHonuaSource Layer(string serviceId, int layerId, string? protocol = null);
 
     /// <summary>Creates a feature source for an OGC API Features collection.</summary>

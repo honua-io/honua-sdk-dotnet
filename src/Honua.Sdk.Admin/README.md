@@ -1,5 +1,7 @@
 # Honua.Sdk.Admin
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 REST client for the Honua Admin API: service settings, secure database
 connections, published layers, styles, identity providers, RBAC, users,
 license, observability, deploy plans, alert rules, feature-event replay, and

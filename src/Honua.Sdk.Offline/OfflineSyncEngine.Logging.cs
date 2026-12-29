@@ -33,12 +33,14 @@ public sealed partial class OfflineSyncEngine
     [LoggerMessage(
         EventId = 1004,
         Level = LogLevel.Warning,
-        Message = "Offline sync completed with failures for package {PackageId}; push failures: {PushFailureCount}; pull failures: {PullFailureCount}.")]
+        Message = "Offline sync completed with failures for package {PackageId}; push failures: {PushFailureCount}; pull failures: {PullFailureCount}; unsent edits: {PendingChangeCount}; failed edits: {FailedChangeCount}.")]
     private static partial void LogSyncCompletedWithFailures(
         ILogger logger,
         string packageId,
         int pushFailureCount,
-        int pullFailureCount);
+        int pullFailureCount,
+        int pendingChangeCount,
+        int failedChangeCount);
 
     [LoggerMessage(
         EventId = 1005,
@@ -91,8 +93,8 @@ public sealed partial class OfflineSyncEngine
     [LoggerMessage(
         EventId = 1020,
         Level = LogLevel.Information,
-        Message = "Starting offline push for package {PackageId} with {PendingOperationCount} pending operations.")]
-    private static partial void LogPushStarted(ILogger logger, string packageId, int pendingOperationCount);
+        Message = "Starting offline push for package {PackageId}.")]
+    private static partial void LogPushStarted(ILogger logger, string packageId);
 
     [LoggerMessage(
         EventId = 1021,
@@ -161,4 +163,31 @@ public sealed partial class OfflineSyncEngine
         string sourceId,
         string operationId,
         string reason);
+
+    [LoggerMessage(
+        EventId = 1028,
+        Level = LogLevel.Warning,
+        Message = "Offline push operation {OperationId} for package {PackageId} source {SourceId} has no base feature and is sent without a check for server changes.")]
+    private static partial void LogPushOperationUnchecked(
+        ILogger logger,
+        string packageId,
+        string sourceId,
+        string operationId);
+
+    [LoggerMessage(
+        EventId = 1029,
+        Level = LogLevel.Error,
+        Message = "Offline push could not release operation {OperationId} of package {PackageId}; the journal still holds it as claimed.")]
+    private static partial void LogPushClaimNotReleased(ILogger logger, Exception exception, string packageId, string operationId);
+
+    [LoggerMessage(
+        EventId = 1030,
+        Level = LogLevel.Warning,
+        Message = "Offline push could not read whether the feature of operation {OperationId} for package {PackageId} source {SourceId} still exists.")]
+    private static partial void LogPushFeatureNotRead(
+        ILogger logger,
+        Exception exception,
+        string packageId,
+        string sourceId,
+        string operationId);
 }

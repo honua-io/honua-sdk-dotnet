@@ -124,7 +124,6 @@ _SURFACE_PROFILES: dict[str, tuple[str, str]] = {
     "processes": ("1.0", "OGC API - Processes core"),
     "scenes": ("1.0", "Honua Scenes REST"),
     "spec": ("1.0", "Honua Spec REST"),
-    "studio": ("1.0", "Honua Studio REST"),
 }
 
 
@@ -329,9 +328,8 @@ def _certification_request_url(
             "catalogs": "/stac",
             "cog": "/api/v1/cloud-rasters",
             "consoleshare": "/api/v1/console",
-            "honua-sdk": "/api/v1/capabilities/manifest",
+            "honua-sdk": "/api/v1/admin/capabilities",
             "processes": "/ogc/processes",
-            "studio": "/api/v1/studio",
         }
         path = prefixes[operation["surface"]]
 
@@ -1161,8 +1159,7 @@ def _operation_scope_complete(
 ) -> bool:
     """True only when every governed row for the tier executed and passed.
 
-    A gap, a skip, a fail, or a row with no test is not complete. Publishing the
-    fragment with --allow-nonpass does not turn those rows into a pass.
+    A gap, a skip, a fail, or a row with no test is not complete.
     """
     governed = [
         operation
@@ -1224,30 +1221,25 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
     ).encode("utf-8")).decode("ascii")
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     observations: list[dict[str, Any]] = []
-    has_nonpass = False
-    has_incomplete_execution = False
+    has_unproven_operation = False
     for operation in document["operations"]:
         if args.tier not in operation["requiredTiers"]:
             continue
         outcomes_by_test = {test: results.get(test, []) for test in operation["tests"]}
         outcomes = [outcome for test_outcomes in outcomes_by_test.values() for outcome in test_outcomes]
-        if operation["status"] == "gap":
+        if any(outcome == "Failed" for outcome in outcomes):
+            verdict = "fail"
+        elif operation["status"] == "gap":
             verdict = "gap"
         elif any(not test_outcomes for test_outcomes in outcomes_by_test.values()):
             verdict = "missing"
-        elif any(outcome == "Failed" for outcome in outcomes):
-            verdict = "fail"
         elif all(outcome == "Passed" for outcome in outcomes):
             verdict = "pass"
         elif outcomes:
             verdict = "skip"
         else:
             verdict = "missing"
-        has_incomplete_execution |= (
-            operation["status"] != "gap"
-            and (verdict == "missing" or any(outcome == "NotExecuted" for outcome in outcomes))
-        )
-        has_nonpass |= verdict != "pass"
+        has_unproven_operation |= verdict not in {"pass", "gap"}
         result = verdict if verdict in {"pass", "fail"} else "skip"
         skip_reason = None if result != "skip" else (
             operation.get("ownerIssue") or operation.get("disposition") or verdict
@@ -1282,7 +1274,7 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
                            + RC_FIXTURE_GAP_ISSUE)
             exercised_capabilities = []
             receipt_facets = {facet: "skip" for facet in scenario_facets}
-            has_nonpass = has_incomplete_execution = True
+            has_unproven_operation = True
         try:
             request_url = _certification_request_url(operation, identity)
         except ValueError:
@@ -1399,17 +1391,17 @@ def write_evidence(args: argparse.Namespace, document: dict[str, Any]) -> int:
     }
     args.evidence.parent.mkdir(parents=True, exist_ok=True)
     args.evidence.write_text(_render(evidence), encoding="utf-8")
-    if has_incomplete_execution:
-        return 1
-    return 1 if has_nonpass and not getattr(args, "allow_nonpass", False) else 0
+    return 1 if has_unproven_operation else 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def _argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tier", choices=("pr", "nightly", "release"))
     parser.add_argument("--trx", type=Path, action="append", default=[])
     parser.add_argument("--trx-exit-code", type=int, action="append", default=[])
-    parser.add_argument("--evidence", type=Path, required=True)
+    output = parser.add_mutually_exclusive_group(required=True)
+    output.add_argument("--evidence", type=Path)
+    output.add_argument("--ledger", type=Path, help="Write the source operation inventory without test observations.")
     parser.add_argument("--requirements", type=Path, help="Retained immutable full governed requirements catalog.")
     parser.add_argument("--requirements-revision", help="Independently expected governed catalog revision.")
     parser.add_argument("--started-at")
@@ -1440,14 +1432,20 @@ def main(argv: list[str] | None = None) -> int:
         "--entitlement-observation", type=Path,
         help="Retained signed release entitlement observation; without it licensed passes stay skipped.",
     )
-    parser.add_argument(
-        "--allow-nonpass",
-        action="store_true",
-        help="Publish valid fail/skip observations without failing the producer job.",
-    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _argument_parser()
     args = parser.parse_args(argv)
 
     try:
+        if args.ledger:
+            if args.trx or args.tier or args.operations_source_root:
+                parser.error("--ledger cannot be combined with evidence inputs")
+            args.ledger.parent.mkdir(parents=True, exist_ok=True)
+            args.ledger.write_text(_render(build_document()), encoding="utf-8")
+            return 0
         operations_root = args.operations_source_root
         if operations_root is not None:
             if not operations_root.is_dir() or not any(operations_root.rglob("*.cs")):

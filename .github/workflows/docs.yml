@@ -19,8 +19,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
 
 jobs:
   build-docs:
@@ -44,6 +44,9 @@ jobs:
       # that disagrees with the bundle.
       - name: Verify the GitBook table of contents is derived
         run: python3 scripts/generate-summary.py --check
+
+      - name: Verify the coding-agent index is derived
+        run: python3 scripts/generate-llms-txt.py --check
 
       - name: Cache NuGet packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -79,6 +82,9 @@ jobs:
 
       - name: Build solution
         run: dotnet build Honua.Sdk.sln --configuration Release /p:TreatWarningsAsErrors=true
+
+      - name: Compile documentation C# snippets
+        run: python3 scripts/check-doc-snippets.py --configuration Release
 
       - name: Install DocFX
         run: dotnet tool update --global docfx
@@ -121,6 +127,9 @@ jobs:
     needs: build-docs
     if: vars.DEPLOY_GITHUB_PAGES == 'true' && github.ref == 'refs/heads/trunk' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

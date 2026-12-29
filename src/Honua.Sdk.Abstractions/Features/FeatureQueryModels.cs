@@ -10,6 +10,9 @@ namespace Honua.Sdk.Abstractions.Features;
 /// </summary>
 public sealed record FeatureSource
 {
+    /// <summary>Protocol that serves this source, from <see cref="FeatureProtocolIds"/>; when <c>null</c>, it is inferred from the other identifiers.</summary>
+    public string? Protocol { get; init; }
+
     /// <summary>Honua service identifier for gRPC and GeoServices FeatureServer providers.</summary>
     public string? ServiceId { get; init; }
 
@@ -200,6 +203,18 @@ public sealed record FeatureQueryStatistic
 /// <summary>Provider-neutral feature query request for common read paths.</summary>
 public sealed record FeatureQueryRequest : FeatureQueryBase
 {
+    /// <summary>Creates a query with provider defaults.</summary>
+    public FeatureQueryRequest()
+    {
+    }
+
+    internal FeatureQueryRequest(SourceQuery query, FeatureSource source)
+        : base(query)
+    {
+        Source = source;
+        Filter = query.Where;
+    }
+
     /// <summary>Provider-specific source identifiers.</summary>
     public FeatureSource Source { get; init; } = new();
 
@@ -245,6 +260,9 @@ public sealed record FeatureQueryResult
 
     /// <summary>Matching feature extent when the provider reports an extent-only response.</summary>
     public FeatureBoundingBox? Extent { get; init; }
+
+    /// <summary>Coordinate reference system of the feature geometry, such as <c>EPSG:3857</c>, or null when the server did not state one.</summary>
+    public string? Crs { get; init; }
 
     /// <summary>Whether the provider indicates more results may be available.</summary>
     public bool HasMoreResults { get; init; }

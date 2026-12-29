@@ -161,6 +161,7 @@ public sealed class HonuaPluginManifest
             AllowTrailingCommas = true,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             PropertyNameCaseInsensitive = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             ReadCommentHandling = JsonCommentHandling.Skip,
             WriteIndented = writeIndented,
         };
@@ -693,6 +694,9 @@ public static class HonuaPluginValidationCodes
 
     /// <summary>Manifest references an unknown configuration key.</summary>
     public const string UnknownConfigurationKey = "unknown-configuration-key";
+
+    /// <summary>A default value breaks the type, length or allowed values of its field.</summary>
+    public const string InvalidDefaultValue = "invalid-default-value";
 }
 
 /// <summary>
@@ -980,6 +984,11 @@ public static class HonuaPluginManifestValidator
                     "Sensitive configuration fields must not declare default values.",
                     path);
             }
+        }
+
+        foreach (var (code, problem, path) in HonuaPluginDefaultValues.ProblemsOf(configuration))
+        {
+            AddError(issues, code, problem, path);
         }
     }
 

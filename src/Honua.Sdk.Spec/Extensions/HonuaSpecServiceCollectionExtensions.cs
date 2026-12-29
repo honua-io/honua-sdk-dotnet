@@ -35,6 +35,8 @@ public static class HonuaSpecServiceCollectionExtensions
         return services.AddHonuaSpec(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaSpecClientOptions.MaxArtifactBytes), value => options.MaxArtifactBytes = value);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaSpecClientOptions.MaxEventLength), value => options.MaxEventLength = value);
             configure?.Invoke(options);
         });
     }

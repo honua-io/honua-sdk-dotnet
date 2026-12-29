@@ -1,7 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -16,7 +16,7 @@ using Microsoft.Extensions.Options;
 namespace Honua.Sdk.OgcFeatures.OData;
 
 /// <summary>AOT-safe OData v4 HTTP client supporting queries, delta tracking, and entity CRUD.</summary>
-public sealed class HonuaODataClient : IHonuaODataClient
+public sealed partial class HonuaODataClient : IHonuaODataClient
 {
     private const string ODataVersionHeader = "OData-Version";
     private const string ODataVersionValue = "4.0";
@@ -40,6 +40,8 @@ public sealed class HonuaODataClient : IHonuaODataClient
         _options = options ?? new HonuaODataClientOptions();
         _basePath = OgcClassicClientHelpers.NormalizeBasePath(_options.BasePath);
     }
+
+    private ODataAddress Address => new(_http.BaseAddress, _basePath);
 
     /// <summary>Retrieves the OData v4 service document listing available entity sets.</summary>
     public async Task<ODataServiceDocument> GetServiceDocumentAsync(CancellationToken cancellationToken = default)
@@ -67,75 +69,86 @@ public sealed class HonuaODataClient : IHonuaODataClient
         ODataQueryOptions? query = null,
         CancellationToken cancellationToken = default)
     {
-        var uri = ODataUriBuilder.BuildCollectionUri(_basePath, entitySet, query);
-        using var request = CreateJsonRequest(HttpMethod.Get, uri);
-        if (query?.TrackChanges == true)
-        {
-            request.Headers.TryAddWithoutValidation("Prefer", TrackChangesPreferValue);
-        }
-
-        var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
-        return ODataResponseParser.ParseEntityPage(body);
+        var uri = ODataUriBuilder.BuildCollectionUri(_basePath, entitySet, ODataObjectIds.InOneRequest(query));
+        var read = query?.TrackChanges == true
+            ? ReadTrackedPageAsync(uri, cancellationToken)
+            : ReadPageAsync(uri, cancellationToken);
+        var page = await read.ConfigureAwait(false);
+        ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
+        return page;
     }
 
-    /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI.</summary>
-    public async Task<ODataEntityPage> QueryNextPageAsync(Uri nextLink, CancellationToken cancellationToken = default)
-    {
-        var resolved = ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, _basePath, nextLink);
-        using var request = CreateJsonRequest(HttpMethod.Get, resolved);
-        var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
-        return ODataResponseParser.ParseEntityPage(body);
-    }
-
-    /// <summary>Streams all entity pages for a query by following same-origin <c>@odata.nextLink</c> cursors.</summary>
-    public async IAsyncEnumerable<ODataEntityPage> QueryPagesAsync(
-        string entitySet,
-        ODataQueryOptions? query = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        var page = await QueryEntitiesAsync(entitySet, query, cancellationToken).ConfigureAwait(false);
-        yield return page;
-
-        var seenLinks = new HashSet<string>(StringComparer.Ordinal);
-        var pageCount = 1;
-        while (page.NextLink is { } nextLink)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!seenLinks.Add(nextLink.OriginalString))
-            {
-                yield break;
-            }
-
-            if (pageCount >= _options.MaxAutoPages)
-            {
-                throw new InvalidOperationException(
-                    $"OData auto-pagination safety limit reached ({_options.MaxAutoPages} pages). Use QueryNextPageAsync for manual paging.");
-            }
-
-            page = await QueryNextPageAsync(nextLink, cancellationToken).ConfigureAwait(false);
-            yield return page;
-            pageCount++;
-        }
-    }
-
-    /// <summary>Retrieves the raw matching entity count from <c>/$count</c>.</summary>
-    public async Task<long> GetCountAsync(
-        string entitySet,
+    /// <summary>Fetches the next page of entities from an <c>@odata.nextLink</c> URI. The page must have the <c>OutputCrs</c> of <paramref name="query"/>, the options of the first page.</summary>
+    public async Task<ODataEntityPage> QueryNextPageAsync(
+        Uri nextLink,
         ODataQueryOptions? query = null,
         CancellationToken cancellationToken = default)
     {
-        var uri = ODataUriBuilder.BuildCountUri(_basePath, entitySet, query);
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        request.Headers.TryAddWithoutValidation(ODataVersionHeader, ODataVersionValue);
-        request.Headers.Accept.ParseAdd("text/plain");
-        var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
-        var trimmed = body.Trim();
-        if (!long.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count))
+        var page = await ReadPageAsync(NextPageUri(nextLink), cancellationToken).ConfigureAwait(false);
+        ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
+        return page;
+    }
+
+    private async IAsyncEnumerable<ODataEntityPage> ReadPagesAsync(
+        string entitySet, ODataQueryOptions? query, int? maxPages, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var tracksChanges = query?.TrackChanges == true;
+        var rowsLeft = tracksChanges ? null : query?.Top;
+        var firstQuery = rowsLeft is >= 0 and < int.MaxValue ? query! with { Top = rowsLeft + 1 } : query;
+        var firstPage = ToAbsolute(ODataUriBuilder.BuildCollectionUri(_basePath, entitySet, firstQuery));
+        var pages = LinkPager.ReadPagesAsync<ODataEntityPage, Uri>(firstPage, ReadLinkedPageAsync, maxPages, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            throw new HonuaODataException(HttpStatusCode.OK, $"Invalid OData $count response: '{trimmed}'.", responseBody: body);
+            if (page.Entities.Count >= rowsLeft)
+            {
+                yield return EndAt(page, rowsLeft.Value);
+                yield break;
+            }
+
+            yield return page;
+            rowsLeft -= page.Entities.Count;
         }
 
-        return count;
+        async Task<LinkedPage<ODataEntityPage, Uri>> ReadLinkedPageAsync(Uri uri, CancellationToken token)
+        {
+            var read = tracksChanges && uri == firstPage ? ReadTrackedPageAsync(uri, token) : ReadPageAsync(uri, token);
+            var page = await read.ConfigureAwait(false);
+            ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
+            return new(page, page.Entities.Count, page.NextLink is { } nextLink ? () => ToAbsolute(NextPageUri(nextLink)) : null)
+            {
+                MayBeEmpty = true,
+            };
+        }
+    }
+
+    private static ODataEntityPage EndAt(ODataEntityPage page, int rowCount) => page with
+    {
+        Entities = page.Entities.Take(rowCount).ToArray(),
+        HasMoreResults = page.HasMoreResults || page.Entities.Count > rowCount,
+        NextLink = null,
+    };
+
+    private Uri ToAbsolute(Uri uri) => RequestAddress.Below(_http.BaseAddress, uri);
+
+    private Uri NextPageUri(Uri nextLink) => ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, _basePath, nextLink);
+
+    private async Task<ODataEntityPage> ReadPageAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        using var request = CreateJsonRequest(HttpMethod.Get, uri);
+        return await ReadPageAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ODataEntityPage> ReadTrackedPageAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        using var request = CreateJsonRequest(HttpMethod.Get, uri);
+        request.Headers.TryAddWithoutValidation("Prefer", TrackChangesPreferValue);
+        return await ReadPageAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ODataEntityPage> ReadPageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
+        return ODataResponseParser.ParseEntityPage(body);
     }
 
     /// <summary>Retrieves a single entity by key predicate.</summary>
@@ -144,9 +157,11 @@ public sealed class HonuaODataClient : IHonuaODataClient
         ODataQueryOptions? query = null,
         CancellationToken cancellationToken = default)
     {
-        var uri = ODataUriBuilder.BuildEntityUri(_basePath, key, query);
+        var uri = ODataUriBuilder.BuildEntityUri(_basePath, key, ODataObjectIds.InOneRequest(query));
         using var request = CreateJsonRequest(HttpMethod.Get, uri);
-        return await SendEntityRequestAsync(request, cancellationToken).ConfigureAwait(false);
+        var result = await SendEntityRequestAsync(request, cancellationToken).ConfigureAwait(false);
+        ODataGeometryCrs.EnsureRequested(result.Entity is { } entity ? [entity] : [], query?.OutputCrs);
+        return result;
     }
 
     /// <summary>Requests a change-tracked baseline or delta feed page for an entity set.</summary>
@@ -155,7 +170,7 @@ public sealed class HonuaODataClient : IHonuaODataClient
         ODataQueryOptions? query = null,
         CancellationToken cancellationToken = default)
     {
-        var uri = ODataUriBuilder.BuildCollectionUri(_basePath, entitySet, query);
+        var uri = ODataUriBuilder.BuildCollectionUri(_basePath, entitySet, ODataObjectIds.InOneRequest(query));
         using var request = CreateJsonRequest(HttpMethod.Get, uri);
         if (string.IsNullOrWhiteSpace(query?.DeltaToken))
         {
@@ -163,16 +178,23 @@ public sealed class HonuaODataClient : IHonuaODataClient
         }
 
         var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
-        return ODataResponseParser.ParseDeltaPage(body);
+        var page = ODataResponseParser.ParseDeltaPage(body);
+        ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
+        return page;
     }
 
     /// <summary>Polls or continues a delta feed using a server-issued <c>@odata.deltaLink</c> or <c>@odata.nextLink</c>.</summary>
-    public async Task<ODataDeltaPage> GetDeltaByLinkAsync(Uri deltaLink, CancellationToken cancellationToken = default)
+    public async Task<ODataDeltaPage> GetDeltaByLinkAsync(
+        Uri deltaLink,
+        ODataQueryOptions? query = null,
+        CancellationToken cancellationToken = default)
     {
         var resolved = ODataUriBuilder.ResolveContinuationUri(_http.BaseAddress, _basePath, deltaLink);
         using var request = CreateJsonRequest(HttpMethod.Get, resolved);
         var (_, body) = await SendAndReadStringAsync(request, cancellationToken).ConfigureAwait(false);
-        return ODataResponseParser.ParseDeltaPage(body);
+        var page = ODataResponseParser.ParseDeltaPage(body);
+        ODataGeometryCrs.EnsureRequested(page.Entities, query?.OutputCrs);
+        return page;
     }
 
     /// <summary>Creates a new entity in the specified entity set via HTTP POST.</summary>
@@ -267,23 +289,20 @@ public sealed class HonuaODataClient : IHonuaODataClient
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        using var response = await _http
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await ReadBoundedStringAsync(response, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw ODataResponseParser.CreateErrorException(response, body);
-        }
+        ODataResponseParser.EnsureEntitySuccess(response, body);
 
+        var entity = response.StatusCode == HttpStatusCode.NoContent
+            ? null
+            : ODataResponseParser.ParseOptionalEntity(request, body);
         return new ODataEntityResult
         {
             StatusCode = response.StatusCode,
             ETag = response.Headers.ETag?.ToString(),
-            Location = ExtractLocation(response),
-            Entity = response.StatusCode == HttpStatusCode.NoContent
-                ? null
-                : ODataResponseParser.ParseOptionalEntity(body),
+            Location = ResponseLocation.Read(response) ?? ResponseLocation.ReadHeader(response, "OData-EntityId"),
+            Crs = entity is { } value ? ODataGeometryCrs.ReadShared([value]) : null,
+            Entity = entity,
         };
     }
 
@@ -291,14 +310,9 @@ public sealed class HonuaODataClient : IHonuaODataClient
         HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        using var response = await _http
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await ReadBoundedStringAsync(response, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw ODataResponseParser.CreateErrorException(response, body);
-        }
+        ODataResponseParser.EnsureSuccess(response, body);
 
         return (response.StatusCode, body);
     }
@@ -311,33 +325,10 @@ public sealed class HonuaODataClient : IHonuaODataClient
         if (read.Exceeded)
         {
             throw new HonuaODataException(
-                response.StatusCode,
-                $"OData response exceeded maximum allowed size of {_options.MaxResponseBytes} bytes.");
+                $"OData response exceeded maximum allowed size of {BoundedHttpContentReader.InText(_options.MaxResponseBytes)} bytes.",
+                HonuaHttpFailure.ResponseTooLarge(response));
         }
 
         return read.Text ?? string.Empty;
-    }
-
-    private static Uri? ExtractLocation(HttpResponseMessage response)
-    {
-        if (response.Headers.TryGetValues("Location", out var locationValues)
-            && ODataUriBuilder.ParseRelativeOrHttpUri(locationValues.FirstOrDefault()) is { } locationUri)
-        {
-            return locationUri;
-        }
-
-        if (response.Headers.Location is { } fallbackLocation
-            && ODataUriBuilder.ParseRelativeOrHttpUri(fallbackLocation.OriginalString) is { } parsedFallback)
-        {
-            return parsedFallback;
-        }
-
-        if (response.Headers.TryGetValues("OData-EntityId", out var values)
-            && ODataUriBuilder.ParseRelativeOrHttpUri(values.FirstOrDefault()) is { } entityUri)
-        {
-            return entityUri;
-        }
-
-        return null;
     }
 }

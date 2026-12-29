@@ -24,7 +24,7 @@ public sealed class ClientOptionsTests
     }
 
     [Fact]
-    public void AddHonuaOgcFeatures_ConfiguresHttpClientTimeout()
+    public void AddHonuaOgcFeatures_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(45);
         var services = new ServiceCollection();
@@ -38,7 +38,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<HonuaOgcFeaturesClient>();
 
-        Assert.Equal(timeout, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, GetHttpClient(client).Timeout);
     }
 
     [Fact]
@@ -60,7 +60,6 @@ public sealed class ClientOptionsTests
         Assert.Equal("ogc-features", editClient.ProviderName);
         Assert.True(editClient.EditCapabilities.SupportsAdds);
         Assert.True(editClient.EditCapabilities.SupportsUpdates);
-        Assert.True(editClient.EditCapabilities.SupportsPatches);
         Assert.True(editClient.EditCapabilities.SupportsDeletes);
         Assert.False(editClient.EditCapabilities.SupportsRollbackOnFailure);
         Assert.IsType<HonuaOgcFeaturesClient>(nativeEditClient);

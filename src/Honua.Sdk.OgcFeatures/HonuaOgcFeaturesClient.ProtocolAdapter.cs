@@ -5,32 +5,77 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
 
 public sealed partial class HonuaOgcFeaturesClient
 {
+    private const int ServerMaximumIdCount = 1000;
+
     /// <summary>Executes a provider-neutral feature query against an OGC API Features collection.</summary>
     public async Task<FeatureQueryResult> QueryAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
     {
         var (collectionId, query) = BuildOgcQuery(request);
+        if (SplitLongIdList(request, collectionId, query).Length > 1)
+        {
+            return await QueryPagesAsync(request with { Limit = request.RowsPerPage(), MaxPages = null }, cancellationToken)
+                .CollectRowsAsync(ProviderName, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var response = await GetItemsAsync(collectionId, query, cancellationToken).ConfigureAwait(false);
-        return ToFeatureQueryResult(response);
+        return ToFeatureQueryResult(response, request);
     }
 
     /// <summary>Streams provider-neutral query result pages from an OGC API Features collection.</summary>
-    public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
-        FeatureQueryRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken = default)
+        => ReadQueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+
+    private async IAsyncEnumerable<FeatureQueryResult> ReadQueryPagesAsync(
+        FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var (collectionId, query) = BuildOgcQuery(request);
+        var parts = SplitLongIdList(request, collectionId, query);
+        if (parts.Length > 1)
+        {
+            await foreach (var page in LongIdList.ReadPartsAsync(request, parts, ReadQueryPagesAsync, cancellationToken).ConfigureAwait(false))
+            {
+                yield return page;
+            }
+
+            yield break;
+        }
+
         await foreach (var page in GetItemsPagesAsync(collectionId, query, cancellationToken).ConfigureAwait(false))
         {
-            yield return ToFeatureQueryResult(page);
+            yield return ToFeatureQueryResult(page, request);
         }
+    }
+
+    private FeatureQueryRequest[] SplitLongIdList(
+        FeatureQueryRequest request, string collectionId, OgcItemsParams query)
+    {
+        if (query.Ids is not { Count: > 0 } ids)
+        {
+            return [request];
+        }
+
+        var address = CreateItemsUri(collectionId, query with { Ids = null, Limit = ServerMaximumIdCount });
+        var addressLength = address.OriginalString.Length + (address.IsAbsoluteUri ? 0 : _http.BaseAddress?.OriginalString.Length ?? 0);
+        return LongIdList.Split(ids, IdListLimit.ForAddress(ServerMaximumIdCount, addressLength))
+            .Select(part => request with
+            {
+                FeatureIds = part,
+                Ids = null,
+                PageSize = Math.Min(request.PageSize ?? part.Count, part.Count),
+            })
+            .ToArray();
     }
 
     private static (string CollectionId, OgcItemsParams Query) BuildOgcQuery(FeatureQueryRequest request)
@@ -46,13 +91,13 @@ public sealed partial class HonuaOgcFeaturesClient
 
         var query = new OgcItemsParams
         {
-            Limit = request.Limit,
+            Limit = request.RowsPerPage(),
             Offset = request.Offset,
             Bbox = request.Bbox is null
                 ? null
                 : [request.Bbox.MinX, request.Bbox.MinY, request.Bbox.MaxX, request.Bbox.MaxY],
-            BboxCrs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.Bbox?.Crs),
-            Crs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.OutputCrs),
+            BboxCrs = CrsRequestText.ToLongitudeFirstOgcUri(request.Bbox?.Crs),
+            Crs = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs),
             Filter = request.Filter,
             FilterLang = !string.IsNullOrWhiteSpace(request.Filter) &&
                 request.FilterLanguage == FeatureFilterLanguage.Cql2Text
@@ -76,36 +121,7 @@ public sealed partial class HonuaOgcFeaturesClient
     }
 
     private static void EnsureSupportedSharedQueryModes(FeatureQueryRequest request)
-    {
-        if (request.ReturnDistinct is true ||
-            request.ReturnCountOnly is true ||
-            request.ReturnIdsOnly is true ||
-            request.ReturnExtentOnly is true)
-        {
-            throw new NotSupportedException(
-                "OGC API Features shared queries do not support distinct, count-only, IDs-only, or extent-only modes yet.");
-        }
-
-        if (request.OutStatistics is { Count: > 0 } ||
-            request.GroupBy is { Count: > 0 } ||
-            !string.IsNullOrWhiteSpace(request.Having))
-        {
-            throw new NotSupportedException(
-                "OGC API Features shared queries do not support provider-neutral statistics, group-by, or having clauses yet.");
-        }
-
-        if (request.SpatialFilter is not null)
-        {
-            throw new NotSupportedException(
-                "OGC API Features shared queries do not support explicit geometry spatial filters yet. Use Bbox for envelope filters.");
-        }
-
-        if (request.TimeFilter?.Relation is FeatureTimeRelation.AfterStartWithinEnd or FeatureTimeRelation.Within)
-        {
-            throw new NotSupportedException(
-                "OGC API Features shared time filters support only provider-default or overlap datetime intervals.");
-        }
-    }
+        => OgcSharedFeatureQueryGuards.EnsureSupportedModes(request, OgcSharedQueryProtocol.OgcApiFeatures);
 
     private static string? BuildOgcDatetime(FeatureTimeFilter? timeFilter)
     {
@@ -129,21 +145,18 @@ public sealed partial class HonuaOgcFeaturesClient
             $"{timeFilter.Start:O}/{end:O}");
     }
 
-    private static IReadOnlyList<string>? BuildIds(FeatureQueryRequest request)
+    private static List<string>? BuildIds(FeatureQueryRequest request)
+        => request.SelectsNoRows() ? [] : OgcSharedFeatureQueryGuards.CollectDistinctIds(request);
+
+    private FeatureQueryResult ToFeatureQueryResult(OgcFeatureCollection response, FeatureQueryRequest request)
     {
-        if (request.FeatureIds is { Count: > 0 })
+        var isNorthFirst = IsNorthFirst(response.Crs);
+        Func<JsonElement, JsonElement> readGeometry = isNorthFirst ? GeoJsonAxisOrder.WithSwappedAxes : static geometry => geometry.Clone();
+        var features = response.Features?.Select(feature => ToFeatureRecord(feature, request, readGeometry)).ToList() ?? [];
+        if (features.Exists(static row => row.Geometry is not null))
         {
-            return request.FeatureIds;
+            OgcSharedFeatureQueryGuards.EnsureKnownAxisOrder(response.Crs, request.OutputCrs);
         }
-
-        return request.Ids is { Count: > 0 }
-            ? request.Ids.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList()
-            : null;
-    }
-
-    private FeatureQueryResult ToFeatureQueryResult(OgcFeatureCollection response)
-    {
-        var features = response.Features?.Select(ToFeatureRecord).ToList() ?? [];
 
         return new FeatureQueryResult
         {
@@ -151,12 +164,16 @@ public sealed partial class HonuaOgcFeaturesClient
             Features = features,
             NumberMatched = response.NumberMatched,
             NumberReturned = response.NumberReturned ?? features.Count,
+            Crs = isNorthFirst ? CrsRequestText.Read(response.Crs)?.CrsText : response.Crs,
             HasMoreResults = response.Links?.Any(link =>
                 string.Equals(link.Rel, "next", StringComparison.OrdinalIgnoreCase)) ?? false,
         };
     }
 
-    private static FeatureRecord ToFeatureRecord(OgcFeature feature)
+    private static bool IsNorthFirst(string? crs) => CrsName.TryParse(crs, out var name) && name.IsNorthFirst;
+
+    private static FeatureRecord ToFeatureRecord(
+        OgcFeature feature, FeatureQueryRequest request, Func<JsonElement, JsonElement> readGeometry)
     {
         return new FeatureRecord
         {
@@ -164,7 +181,7 @@ public sealed partial class HonuaOgcFeaturesClient
             Attributes = feature.Properties?.ToDictionary(
                 kvp => kvp.Key,
                 kvp => kvp.Value.Clone()) ?? new Dictionary<string, JsonElement>(),
-            Geometry = feature.Geometry.HasValue ? feature.Geometry.Value.Clone() : null,
+            Geometry = request.IncludeGeometry is not false && feature.Geometry is { } geometry ? readGeometry(geometry) : null,
         };
     }
 

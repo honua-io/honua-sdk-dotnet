@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -48,9 +49,6 @@ internal static class PrintingRequestHelpers
             Url = wire.Value?.Url,
         };
 
-    internal static T DeserializeOrThrow<T>(string body, JsonTypeInfo<T> typeInfo, string label)
-        => GeoServicesHttp.DeserializeOrThrow(body, typeInfo, $"PrintingTools {label}");
-
     internal static PrintJobPollOptions ValidatePollOptions(PrintJobPollOptions? pollOptions)
     {
         var options = pollOptions ?? new PrintJobPollOptions();
@@ -74,39 +72,17 @@ internal static class PrintingRequestHelpers
 
     internal readonly record struct PrintPollProgress(string JobId, int Poll, TimeSpan Elapsed);
 
+    internal static HonuaFeatureServerException WaitExpired(string jobId, Exception? innerException = null)
+        => new(
+            $"Print job '{jobId}' did not complete within the configured polling budget. The server job may still be running.",
+            HonuaHttpFailure.JobMayStillRun(innerException));
+
     internal static void EnsureWithinPollBudget(PrintPollProgress progress, PrintJobPollOptions options)
     {
         if (progress.Elapsed >= options.Timeout || (options.MaxPolls.HasValue && progress.Poll >= options.MaxPolls.Value))
         {
-            throw new HonuaFeatureServerException(
-                HttpStatusCode.RequestTimeout,
-                $"Print job '{progress.JobId}' did not complete within the configured polling budget.");
+            throw WaitExpired(progress.JobId);
         }
-    }
-
-    internal static string EscapeServicePath(string serviceId)
-    {
-        if (string.IsNullOrWhiteSpace(serviceId))
-        {
-            throw new ArgumentException("Printing service id is required.", nameof(serviceId));
-        }
-
-        var segments = serviceId.Trim().Trim('/').Split('/');
-        if (!HonuaFeatureServerClient.AreValidServiceIdSegments(segments))
-        {
-            throw new ArgumentException(
-                "A service id must be one or more non-empty folder/name segments without '.' or '..'.",
-                nameof(serviceId));
-        }
-
-        return string.Join('/', segments.Select(Uri.EscapeDataString));
-    }
-
-    internal static string? ExtractFileName(HttpResponseMessage response)
-    {
-        var disposition = response.Content.Headers.ContentDisposition;
-        var raw = disposition?.FileNameStar ?? disposition?.FileName;
-        return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim('"');
     }
 
     private static string ResolveMapJson(PrintMapRequest request)

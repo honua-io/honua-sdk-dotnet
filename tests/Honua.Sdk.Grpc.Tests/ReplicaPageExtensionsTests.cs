@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Globalization;
 using Grpc.Core;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Grpc.Models;
 using Honua.Sdk.Processes.Models;
 
@@ -50,8 +52,36 @@ public sealed class ReplicaPageExtensionsTests
         Assert.Equal("cp-final", pages[1].Checkpoint);
         Assert.Null(requests[0].PageToken);
         Assert.Equal("page-2", requests[1].PageToken);
-        Assert.Equal("cp-0", requests[1].Checkpoint);
         Assert.Equal(100, requests[1].PageSize);
+    }
+
+    [Fact]
+    public async Task DownloadReplicaPagesAsync_ReadTwice_CountsThePagesOfEachRead()
+    {
+        var client = new StubReplicaClient(request => new DownloadReplicaPageResponse { NextPageToken = request.PageToken is null ? "page-2" : null });
+        var pages = client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 2 });
+
+        Assert.Equal(2, await pages.CountAsync());
+        Assert.Equal(2, await pages.CountAsync());
+    }
+
+    [Fact]
+    public async Task DownloadReplicaPagesAsync_HundredAndFiftyPages_ReturnsEveryRow()
+    {
+        var client = new StubReplicaClient(request =>
+        {
+            var page = request.PageToken is { } token ? int.Parse(token, CultureInfo.InvariantCulture) : 1;
+            return new DownloadReplicaPageResponse
+            {
+                Upserts = [new Feature { Id = page }],
+                NextPageToken = page < 150 ? $"{page + 1}" : null,
+            };
+        });
+
+        var ids = await client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0 })
+            .SelectMany(page => page.Upserts).Select(row => row.Id).ToListAsync();
+
+        Assert.Equal(Enumerable.Range(1, 150).Select(id => (long)id), ids);
     }
 
     [Fact]
@@ -63,7 +93,7 @@ public sealed class ReplicaPageExtensionsTests
         });
 
         var count = 0;
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(async () =>
         {
             await foreach (var _ in client.DownloadReplicaPagesAsync(new DownloadReplicaPageRequest
             {
@@ -75,30 +105,22 @@ public sealed class ReplicaPageExtensionsTests
             }
         });
 
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
         Assert.Equal(2, count);
     }
 
     [Fact]
-    public async Task DownloadReplicaPagesAsync_ExceedingMaxPages_ThrowsInvalidOperationException()
+    public async Task DownloadReplicaPagesAsync_MaxPages_EndsTheReadAndMarksTheLastPage()
     {
         var next = 0;
-        var client = new StubReplicaClient(_ => new DownloadReplicaPageResponse
-        {
-            NextPageToken = $"page-{++next}"
-        });
+        var client = new StubReplicaClient(_ => new DownloadReplicaPageResponse { NextPageToken = $"page-{++next}" });
 
-        var count = 0;
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-        {
-            await foreach (var _ in client.DownloadReplicaPagesAsync(
-                new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 3 }))
-            {
-                count++;
-            }
-        });
+        var pages = await client.DownloadReplicaPagesAsync(
+            new DownloadReplicaPageRequest { ServiceId = "parcels", LayerId = 0, MaxPages = 3 }).ToListAsync();
 
-        Assert.Equal(3, count);
-        Assert.Contains("maximum page limit of 3", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(3, pages.Count);
+        Assert.Equal((3, "page-3"), (next, pages[^1].NextPageToken));
+        Assert.True(pages[^1].HasMoreResults);
     }
 
     [Fact]
@@ -153,6 +175,19 @@ public sealed class ReplicaPageExtensionsTests
         Assert.Equal(100, terminal.Progress);
     }
 
+    [Theory]
+    [InlineData("another-job", "running")]
+    [InlineData("job-1", "sleeping")]
+    public async Task WaitForTerminalAsync_AnswerThatBreaksTheContract_IsAnInvalidResponse(string jobId, string status)
+    {
+        var client = new StubProcessGrpcClient(_ => new HonuaProcessJobStatus { JobId = jobId, Status = status });
+
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.WaitForTerminalAsync("job-1", TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureReceipt!.Kind);
+        Assert.False(failure.FailureReceipt.Retryable);
+    }
+
     [Fact]
     public async Task WaitForTerminalAsync_ThrowsHonuaGrpcException_OnFailedOrTimedOutJob()
     {
@@ -183,6 +218,7 @@ public sealed class ReplicaPageExtensionsTests
                     PollingInterval = TimeSpan.FromMilliseconds(15)
                 }));
         Assert.Equal(StatusCode.DeadlineExceeded, timeoutEx.StatusCode);
+        Assert.True(timeoutEx.FailureReceipt!.WriteMayHaveCommitted);
     }
 
     [Fact]

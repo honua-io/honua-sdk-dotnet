@@ -142,7 +142,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
     {
         ArgumentNullException.ThrowIfNull(request.NearLayer);
         var inputs = BuildManagedVectorInput(input, NearProcessId);
-        inputs["near"] = HonuaLayerDestination.SerializeString(request.NearLayer.ToOverlayUri(NearProcessId));
+        inputs["near"] = request.NearLayer.ToFeatureInput(NearProcessId);
 
         if (!string.IsNullOrWhiteSpace(request.NearIdField))
         {
@@ -151,7 +151,7 @@ public static partial class HonuaGeoprocessingFluentExtensions
 
         if (request.SearchRadius is { } radius)
         {
-            inputs["searchRadius"] = HonuaLayerDestination.SerializeString(FormatFiniteNumber(radius, nameof(request.SearchRadius)));
+            inputs["searchRadius"] = HonuaLayerDestination.SerializeString(FormatNonNegativeNumber(radius, nameof(request.SearchRadius)));
         }
 
         return (NearProcessId, inputs);
@@ -251,14 +251,11 @@ public static partial class HonuaGeoprocessingFluentExtensions
         inputs["k"] = HonuaLayerDestination.SerializeString(k.ToString(CultureInfo.InvariantCulture));
     }
 
-    private static bool IsManagedVectorInput(HonuaLayerReference reference)
-        => reference.Kind is HonuaLayerReferenceKind.InlineGeoJson or HonuaLayerReferenceKind.ArtifactRef;
-
     private static Dictionary<string, JsonElement> BuildManagedVectorInput(HonuaLayerReference input, string processId)
-        => new(StringComparer.Ordinal)
-        {
-            ["input"] = HonuaLayerDestination.SerializeString(input.ToOverlayUri(processId))
-        };
+        => input.HoldsItsOwnFeatures
+            ? BuildFeatureInput(input, processId)
+            : throw new ArgumentException(
+                $"{processId} requires an InlineGeoJson or ArtifactRef layer reference; got '{input.Kind}'.", nameof(input));
 
     internal static string FormatPositiveNumber(double value, string paramName)
     {

@@ -23,6 +23,12 @@ internal static class BoundedHttpContentReader
     public const long DefaultMaxResponseBytes = 64L * 1024 * 1024;
     public const int DefaultMaxErrorBytes = 256 * 1024;
     private const int MaxRentBytes = 64 * 1024;
+    private const long LongestString = 0x3FFFFFDF;
+
+    // A caller can set a limit that no array or string can reach; the limit in effect is then the smaller one.
+    public static long InMemory(long maxBytes) => Math.Min(maxBytes, Array.MaxLength);
+
+    public static long InText(long maxBytes) => Math.Min(maxBytes, LongestString);
 
     public static Task<string> ReadResponseStringAsync(
         HttpResponseMessage response,
@@ -31,25 +37,43 @@ internal static class BoundedHttpContentReader
     {
         ArgumentNullException.ThrowIfNull(response);
         return response.IsSuccessStatusCode
-            ? ReadBoundedStringAsync(response.Content, cancellationToken, maxBytes)
+            ? ReadSuccessStringAsync(response, maxBytes, cancellationToken)
             : ReadBoundedErrorStringAsync(response.Content, cancellationToken);
     }
 
-    public static async Task<string> ReadBoundedStringAsync(
-        HttpContent content,
-        CancellationToken cancellationToken,
-        long maxBytes = DefaultMaxResponseBytes)
+    private static async Task<string> ReadSuccessStringAsync(
+        HttpResponseMessage response,
+        long maxBytes,
+        CancellationToken cancellationToken)
     {
-        var read = await TryReadStringAsync(content, maxBytes, cancellationToken).ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            var detail = read.DeclaredContentLength is { } declared
-                ? $"HTTP response body ({declared} bytes) exceeded the maximum allowed size of {maxBytes} bytes."
-                : $"HTTP response body exceeded the maximum allowed size of {maxBytes} bytes.";
-            throw new HonuaTransportException(detail);
-        }
+        var read = await TryReadStringAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
+        return read.Exceeded ? throw TooLarge(response, read.DeclaredContentLength, InText(maxBytes)) : read.Text!;
+    }
 
-        return read.Text!;
+    public static async Task<byte[]> ReadSuccessBytesAsync(
+        HttpResponseMessage response,
+        long maxBytes,
+        CancellationToken cancellationToken)
+    {
+        using var buffer = await ReadSuccessStreamAsync(response, maxBytes, cancellationToken).ConfigureAwait(false);
+        return buffer.ToArray();
+    }
+
+    public static async Task<MemoryStream> ReadSuccessStreamAsync(
+        HttpResponseMessage response,
+        long maxBytes,
+        CancellationToken cancellationToken)
+    {
+        var read = await TryReadBytesAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
+        return read.Buffer ?? throw TooLarge(response, read.DeclaredContentLength, maxBytes);
+    }
+
+    public static HonuaHttpException TooLarge(HttpResponseMessage response, long? declared, long maxBytes)
+    {
+        var size = declared is null ? string.Empty : $" ({declared} bytes)";
+        return new HonuaHttpException(
+            $"HTTP response body{size} exceeded the maximum allowed size of {InMemory(maxBytes)} bytes.",
+            HonuaHttpFailure.ResponseTooLarge(response));
     }
 
     public static async Task<string> ReadBoundedErrorStringAsync(
@@ -93,7 +117,7 @@ internal static class BoundedHttpContentReader
         long maxBytes,
         CancellationToken cancellationToken)
     {
-        var bytesRead = await TryReadBytesAsync(content, maxBytes, cancellationToken).ConfigureAwait(false);
+        var bytesRead = await TryReadBytesAsync(content, InText(maxBytes), cancellationToken).ConfigureAwait(false);
         if (bytesRead.Exceeded)
         {
             return BoundedHttpStringRead.LimitExceeded(bytesRead.DeclaredContentLength);
@@ -114,7 +138,7 @@ internal static class BoundedHttpContentReader
         ArgumentNullException.ThrowIfNull(content);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxBytes, 0L);
 
-        if (content.Headers.ContentLength is { } declared && declared > maxBytes)
+        if (content.Headers.ContentLength is { } declared && declared > InMemory(maxBytes))
         {
             return BoundedHttpBytesRead.LimitExceeded(declared);
         }
@@ -137,14 +161,15 @@ internal static class BoundedHttpContentReader
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxBytes, 0L);
 
+        maxBytes = InMemory(maxBytes);
         var buffered = new MemoryStream();
         var buffer = ArrayPool<byte>.Shared.Rent((int)Math.Min(maxBytes, MaxRentBytes));
         try
         {
             while (true)
             {
-                var remainingPlusOne = (maxBytes - buffered.Length) + 1;
-                var toRead = (int)Math.Min(buffer.Length, remainingPlusOne);
+                var remaining = maxBytes - buffered.Length;
+                var toRead = remaining < buffer.Length ? (int)remaining + 1 : buffer.Length;
                 var read = await stream.ReadAsync(buffer.AsMemory(0, toRead), cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
@@ -170,18 +195,6 @@ internal static class BoundedHttpContentReader
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
-    }
-
-    public static CancellationTokenSource? CreateReadTimeoutSource(TimeSpan timeout, CancellationToken cancellationToken)
-    {
-        if (timeout <= TimeSpan.Zero || timeout == Timeout.InfiniteTimeSpan)
-        {
-            return null;
-        }
-
-        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        linked.CancelAfter(timeout);
-        return linked;
     }
 
     private static string DecodeString(MemoryStream buffer, string? charSet)

@@ -76,7 +76,7 @@ public sealed record VectorPayloadFeatureSet
     /// <summary>Matching object IDs for ID-only responses, when present.</summary>
     public IReadOnlyList<long> ObjectIds { get; init; } = [];
 
-    /// <summary>Provider-reported extent, when present.</summary>
+    /// <summary>Provider-reported extent, when present. One that crosses the antimeridian continues past 180 degrees.</summary>
     public Envelope? Extent { get; init; }
 
     /// <summary>Collection CRS identifier, when present.</summary>

@@ -62,6 +62,9 @@ public static class PrintJobStatuses
 
     /// <summary>Job was cancelled before completion.</summary>
     public const string Cancelled = "esriJobCancelled";
+
+    /// <summary>The server stopped the job because it ran too long.</summary>
+    public const string TimedOut = "esriJobTimedOut";
 }
 
 /// <summary>Typed map export specification serialized into the <c>Web_Map_as_JSON</c> GP parameter.</summary>

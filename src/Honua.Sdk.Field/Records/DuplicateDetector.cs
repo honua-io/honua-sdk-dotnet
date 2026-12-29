@@ -40,7 +40,7 @@ public sealed class DuplicateDetector
             }
 
             var distance = _distanceCalculator.CalculateDistanceMeters(record.Location, candidate.Location);
-            if (distance is null || distance.Value > resolvedOptions.MaxDistanceMeters)
+            if (distance is null || !(distance.Value <= resolvedOptions.MaxDistanceMeters))
             {
                 continue;
             }
@@ -49,10 +49,10 @@ public sealed class DuplicateDetector
                 .Where(fieldId =>
                     record.Values.TryGetValue(fieldId, out var existingValue) &&
                     candidate.Values.TryGetValue(fieldId, out var candidateValue) &&
-                    string.Equals(existingValue?.ToString(), candidateValue?.ToString(), StringComparison.OrdinalIgnoreCase))
+                    AnswerEquality.AreSame(existingValue, candidateValue))
                 .ToArray();
 
-            if (resolvedOptions.MatchFieldIds.Count > 0 && matchedFields.Length == 0)
+            if (matchedFields.Length < resolvedOptions.MatchFieldIds.Count)
             {
                 continue;
             }
@@ -106,7 +106,8 @@ public sealed class SphericalFieldDistanceCalculator : IFieldRecordDistanceCalcu
 
         var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
                 Math.Cos(lat1) * Math.Cos(lat2) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-        var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+        var clamped = Math.Clamp(a, 0d, 1d);
+        var c = 2 * Math.Atan2(Math.Sqrt(clamped), Math.Sqrt(1 - clamped));
 
         return radiusMeters * c;
     }

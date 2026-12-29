@@ -12,6 +12,10 @@ internal static class GeoParquetMetadataParser
     {
         using var doc = JsonDocument.Parse(geoJson);
         var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidDataException("GeoParquet metadata must be a JSON object.");
+        }
         var version = ReadJsonString(root, "version") ?? "1.0.0";
         var primaryColumn = ReadJsonString(root, "primary_column") ?? "geometry";
         var columns = new Dictionary<string, GeoParquetColumnMetadata>(StringComparer.Ordinal);
@@ -46,23 +50,6 @@ internal static class GeoParquetMetadataParser
             }
         }
 
-        Envelope? bbox = null;
-        if (colEl.TryGetProperty("bbox", out var bboxEl) && bboxEl.ValueKind == JsonValueKind.Array)
-        {
-            var values = bboxEl.EnumerateArray()
-                .Where(static e => e.ValueKind == JsonValueKind.Number)
-                .Select(static e => e.GetDouble())
-                .ToArray();
-            if (values.Length == 6)
-            {
-                bbox = new Envelope(values[0], values[3], values[1], values[4]);
-            }
-            else if (values.Length >= 4)
-            {
-                bbox = new Envelope(values[0], values[2], values[1], values[3]);
-            }
-        }
-
         var hasCrsProperty = colEl.TryGetProperty("crs", out var crsEl);
         JsonElement? rawCrs = hasCrsProperty && crsEl.ValueKind != JsonValueKind.Null
             ? crsEl.Clone()
@@ -70,17 +57,41 @@ internal static class GeoParquetMetadataParser
         var (crs, srid) = hasCrsProperty
             ? (rawCrs.HasValue ? ResolveProjJsonCrs(rawCrs.Value) : (null, null))
             : ("OGC:CRS84", 4326);
+        var crsReference = srid is > 0 ? HonuaSpatialReference.FromWkid(srid.Value) : null;
 
         return new GeoParquetColumnMetadata
         {
             Encoding = ReadJsonString(colEl, "encoding") ?? "WKB",
             GeometryTypes = geometryTypes,
-            BoundingBox = bbox,
+            BoundingBox = ReadBoundingBox(colEl, crsReference),
             Edges = ReadJsonString(colEl, "edges"),
             Orientation = ReadJsonString(colEl, "orientation"),
             Crs = crs,
             Srid = srid,
             RawCrs = rawCrs,
+        };
+    }
+
+    private static Envelope? ReadBoundingBox(JsonElement column, HonuaSpatialReference? crs)
+    {
+        if (!column.TryGetProperty("bbox", out var bounds) || bounds.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var values = bounds.EnumerateArray()
+            .Where(static value => value.ValueKind == JsonValueKind.Number)
+            .Select(static value => value.GetDouble())
+            .ToArray();
+        if (values.Any(static value => !double.IsFinite(value)))
+        {
+            return null;
+        }
+        return values.Length switch
+        {
+            6 => ExtentCorners.ToEnvelope(new Coordinate(values[0], values[1]), new Coordinate(values[3], values[4]), crs),
+            >= 4 => ExtentCorners.ToEnvelope(new Coordinate(values[0], values[1]), new Coordinate(values[2], values[3]), crs),
+            _ => null,
         };
     }
 
@@ -94,37 +105,15 @@ internal static class GeoParquetMetadataParser
         if (crsObj.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.Object)
         {
             var authority = ReadJsonString(idEl, "authority");
-            if (idEl.TryGetProperty("code", out var codeEl))
+            if (idEl.TryGetProperty("code", out var codeEl) &&
+                codeEl.ValueKind is JsonValueKind.Number or JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(codeEl.ToString()))
             {
-                return ResolveAuthorityCode(authority, codeEl);
+                return AuthorityCrs.Resolve(authority, codeEl.ToString());
             }
         }
 
         return (ReadJsonString(crsObj, "name"), null);
-    }
-
-    private static (string? Crs, int? Srid) ResolveAuthorityCode(string? authority, JsonElement codeEl)
-    {
-        if (codeEl.ValueKind == JsonValueKind.Number && codeEl.TryGetInt32(out var code))
-        {
-            var label = string.IsNullOrWhiteSpace(authority) ? $"EPSG:{code}" : $"{authority}:{code}";
-            var srid = string.IsNullOrWhiteSpace(authority) || string.Equals(authority, "EPSG", StringComparison.OrdinalIgnoreCase)
-                ? code
-                : (int?)null;
-            return (label, srid);
-        }
-
-        if (codeEl.ValueKind == JsonValueKind.String && codeEl.GetString() is { } codeText)
-        {
-            var label = string.IsNullOrWhiteSpace(authority) ? codeText : $"{authority}:{codeText}";
-            var srid = string.Equals(authority, "OGC", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(codeText, "CRS84", StringComparison.OrdinalIgnoreCase)
-                    ? 4326
-                    : (int?)null;
-            return (label, srid);
-        }
-
-        return (null, null);
     }
 
     private static string? ReadJsonString(JsonElement element, string name)

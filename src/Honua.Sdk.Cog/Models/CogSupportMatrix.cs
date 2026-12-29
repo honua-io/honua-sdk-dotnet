@@ -180,10 +180,11 @@ public static class CogSupportMatrix
 
         if (metadata.Srid != WebMercatorSrid)
         {
+            var found = metadata.Srid is { } srid ? $"EPSG:{srid}" : metadata.HasCustomCrs ? "a custom CRS" : "no CRS";
             return Unsupported(
                 CogSupportDisposition.UnsupportedCrs,
                 "COG_UNSUPPORTED_CRS",
-                $"Managed COG direct tile serving requires EPSG:3857 (found EPSG:{metadata.Srid}). Reproject via durable GDAL geoprocessing.");
+                $"Managed COG direct tile serving requires EPSG:3857 (found {found}). Reproject via durable GDAL geoprocessing.");
         }
 
         return null;

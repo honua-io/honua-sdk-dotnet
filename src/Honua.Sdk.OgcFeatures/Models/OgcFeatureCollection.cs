@@ -31,4 +31,8 @@ public sealed class OgcFeatureCollection
     /// <summary>Navigation links including "next" for paging.</summary>
     [JsonPropertyName("links")]
     public IReadOnlyList<OgcLink>? Links { get; init; }
+
+    /// <summary>Coordinate reference system of the feature geometry: the <c>Content-Crs</c> header, the GeoJSON default when the default was requested, or null when neither tells.</summary>
+    [JsonIgnore]
+    public string? Crs { get; internal set; }
 }

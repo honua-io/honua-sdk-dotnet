@@ -1,5 +1,7 @@
 # Honua.Sdk.Grpc
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 gRPC client for Honua native services. Provides typed FeatureService queries,
 server-side streaming for large result sets, apply-edits with spatial filters,
 and ProcessService job lifecycle access for native hosts. HTTPS addresses use
@@ -132,6 +134,13 @@ if (tileEndpoint?.GrpcTile is { } delivery)
     await using var tiles = scenes.OpenTileDelivery(delivery);
     var rootTile = await tiles.GetTileAsync("root", cancellationToken);
 }
+```
+
+The tile client sends the credentials of the scene client, so it only opens a delivery on the origin of `BaseAddress`.
+When another host serves the tiles, name its origin:
+
+```csharp
+options.AllowedTileOrigins = [new Uri("https://tiles.example.com")];
 ```
 
 ## Documentation

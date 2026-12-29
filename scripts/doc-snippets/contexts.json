@@ -1,0 +1,280 @@
+{
+  "_default": {
+    "usings": [],
+    "vars": [
+      "global::System.Threading.CancellationToken ct",
+      "global::System.Threading.CancellationToken cancellationToken",
+      "string[] args"
+    ]
+  },
+  "docs/admin-ops-automation.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "string apiKey",
+      "global::Honua.Sdk.Admin.IHonuaAdminAlertsClient alertsClient",
+      "global::Honua.Sdk.Admin.IHonuaAdminWebhookChannelsClient webhookClient",
+      "global::Honua.Sdk.Admin.IHonuaAdminSchedulesClient schedulesClient",
+      "global::Honua.Sdk.Admin.IHonuaAdminImportClient importClient",
+      "global::Honua.Sdk.Admin.IHonuaAdminExportClient exportClient"
+    ]
+  },
+  "docs/authentication.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "global::System.Net.Http.HttpClient httpClient",
+      "string clientSecret",
+      "global::System.Security.Cryptography.X509Certificates.X509Certificate2 clientCertificate",
+      "global::System.Func<global::System.Threading.CancellationToken, global::System.Threading.Tasks.Task<string?>> getAccessTokenAsync",
+      "global::System.Func<global::System.Threading.CancellationToken, global::System.Threading.Tasks.Task<string?>> getApiKeyAsync"
+    ]
+  },
+  "docs/branch-versioning.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "global::Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider tokenProvider",
+      "global::Honua.Sdk.GeoServices.VersionManagement.IHonuaVersionManagementClient versionClient",
+      "global::Honua.Sdk.GeoServices.VersionManagement.VersionEditSession editSession",
+      "global::Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient featureServer",
+      "global::Honua.Sdk.Abstractions.Features.IHonuaFeatureEditClient featureEdits",
+      "global::Honua.Sdk.Abstractions.Features.FeatureEditFeature update",
+      "string versionGuid"
+    ]
+  },
+  "docs/client-behavior.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "global::Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient client",
+      "global::Honua.Sdk.Grpc.HonuaGrpcClientOptions options",
+      "global::Microsoft.Extensions.Logging.ILogger logger"
+    ]
+  },
+  "docs/cloud-native-formats.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "string apiKey",
+      "global::Honua.Sdk.Cog.PmTiles.IHonuaPmTilesClient pmTilesClient",
+      "global::Honua.Sdk.Cog.Zarr.IHonuaZarrClient zarrClient"
+    ]
+  },
+  "docs/console-client-contracts.md": {
+    "vars": [
+      "global::Honua.Sdk.Processes.IHonuaProcessesClient processes"
+    ]
+  },
+  "docs/feature-edits.md": {
+    "vars": [
+      "global::System.Collections.Generic.IEnumerable<global::Honua.Sdk.Abstractions.Features.IHonuaFeatureEditClient> featureEditClients",
+      "global::System.Collections.Generic.IEnumerable<global::Honua.Sdk.Abstractions.Features.IHonuaFeatureAttachmentClient> attachmentClients"
+    ]
+  },
+  "docs/geofencing.md": {
+    "vars": [
+      "global::Honua.Sdk.Geometry.HonuaGeofenceEvaluator evaluator",
+      "global::Honua.Sdk.Abstractions.Features.IHonuaFeatureStreamClient streamClient"
+    ]
+  },
+  "docs/map-wms-wmts.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "string apiKey",
+      "global::Honua.Sdk.GeoServices.MapServer.IHonuaMapServerClient mapServerClient",
+      "global::Honua.Sdk.OgcFeatures.Wms.IHonuaWmsClient wmsClient",
+      "global::Honua.Sdk.OgcFeatures.Wmts.IHonuaWmtsClient wmtsClient"
+    ]
+  },
+  "docs/mcp-and-ai-tools.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "global::Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider tokenProvider",
+      "global::Honua.Sdk.AI.Mcp.IHonuaMcpClient mcpClient",
+      "global::Honua.Sdk.AI.HonuaAgentToolkit toolkit",
+      "global::Honua.Sdk.AI.Safety.HonuaAgentSafetyPolicy policy",
+      "global::Microsoft.Extensions.AI.AIFunction anyFunction"
+    ]
+  },
+  "docs/metadata-catalog-parity.md": {
+    "vars": [
+      "global::Honua.Sdk.Catalogs.Records.IHonuaOgcRecordsClient recordsClient",
+      "global::Honua.Sdk.Catalogs.Stac.IHonuaStacClient stacClient"
+    ]
+  },
+  "docs/migration-6.0.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder"
+    ]
+  },
+  "docs/offline-sync-core.md": {
+    "vars": [
+      "global::Honua.Sdk.Grpc.HonuaGrpcClient grpcClient",
+      "global::Honua.Sdk.OgcFeatures.Wfs.HonuaWfsClient wfsClient",
+      "global::System.Net.Http.HttpClient httpClient",
+      "global::Honua.Sdk.Offline.Abstractions.IOfflineFeatureStore featureStore",
+      "global::Honua.Sdk.Offline.Abstractions.IOfflineChangeJournal changeJournal",
+      "global::Honua.Sdk.Offline.Abstractions.IOfflineChangeJournal journal",
+      "global::Honua.Sdk.Offline.Abstractions.IOfflineSyncCheckpointStore checkpointStore",
+      "global::Honua.Sdk.Offline.Abstractions.IOfflineConflictStore conflictStore",
+      "global::Honua.Sdk.Offline.Abstractions.IOfflineSyncStateStore stateStore",
+      "global::Honua.Sdk.Offline.Abstractions.OfflinePackageManifest manifest",
+      "global::Honua.Sdk.Abstractions.Features.SourceDescriptor source",
+      "global::Honua.Sdk.Abstractions.Features.FeatureRecord storedPark",
+      "global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.Text.Json.JsonElement> editedFields",
+      "string packageId",
+      "string operationId"
+    ]
+  },
+  "docs/printing-static-temporal-h3-streaming.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "string apiKey",
+      "global::Honua.Sdk.GeoServices.Printing.IHonuaPrintingClient printingClient",
+      "global::Honua.Sdk.GeoServices.StaticMap.IHonuaStaticMapClient staticMapClient",
+      "global::Honua.Sdk.OgcFeatures.Temporal.IHonuaTemporalClient temporalClient",
+      "global::Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient featureServerClient",
+      "global::Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient ogcFeaturesClient"
+    ]
+  },
+  "docs/process-authoring.md": {
+    "usings": ["Xunit"],
+    "vars": [
+      "global::Honua.Sdk.Processes.IHonuaProcessesClient processes",
+      "global::Honua.Sdk.Processes.Authoring.HonuaProcessDefinition definition",
+      "global::Honua.Sdk.Processes.Authoring.HonuaProcessTestHarness harness"
+    ]
+  },
+  "docs/quickstart.md": {
+    "vars": [
+      "global::Honua.Sdk.IHonuaClient honua",
+      "global::Honua.Sdk.Admin.Models.PublishedLayerSummary published"
+    ]
+  },
+  "docs/scenes.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "global::Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider tokenProvider",
+      "global::Honua.Sdk.Abstractions.Scenes.IHonuaSceneClient sceneClient",
+      "string json",
+      "global::System.Collections.Generic.IReadOnlyCollection<string> availableAssetKeys"
+    ]
+  },
+  "docs/source-facade.md": {
+    "vars": [
+      "global::Honua.Sdk.Abstractions.Features.IHonuaFeatureQueryClient queryClient",
+      "global::Honua.Sdk.Abstractions.Features.IHonuaFeatureEditClient editClient",
+      "object nativeClient",
+      "global::Honua.Sdk.Abstractions.Features.IHonuaSource source"
+    ]
+  },
+  "docs/terrain-and-vector-tiles.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "string apiKey",
+      "global::Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider tokenProvider",
+      "global::Honua.Sdk.Coverages.Terrain.IHonuaTerrainClient terrainClient",
+      "global::Honua.Sdk.GeoServices.VectorTileServer.IHonuaVectorTileServerClient vectorTileClient",
+      "global::Honua.Sdk.Coverages.Terrain.TerrainTileResponse qmTile"
+    ]
+  },
+  "docs/xlsform-cli.md": {
+    "vars": [
+      "global::Honua.Sdk.Field.Forms.FormDefinition form",
+      "global::Honua.Sdk.Field.Records.FieldRecord record"
+    ]
+  },
+  "src/Honua.Sdk.AI/README.md": {
+    "vars": [
+      "global::Honua.Sdk.AI.HonuaAgentToolkit toolkit"
+    ]
+  },
+  "src/Honua.Sdk.Admin/README.md": {
+    "vars": [
+      "global::System.IServiceProvider provider",
+      "global::Honua.Sdk.Admin.IHonuaAdminClient admin",
+      "global::Honua.Sdk.Admin.IHonuaAdminApiKeysClient apiKeys",
+      "string connectionId",
+      "string runId",
+      "global::Honua.Sdk.Admin.Models.GeoservicesDiscoverRequest discovered",
+      "global::Microsoft.Extensions.DependencyInjection.IServiceCollection services"
+    ]
+  },
+  "src/Honua.Sdk.Arrow/README.md": {
+    "vars": [
+      "global::Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient ogcClient",
+      "global::Honua.Sdk.GeoServices.FeatureServer.IHonuaFeatureServerClient featureServerClient"
+    ]
+  },
+  "src/Honua.Sdk.Cog/README.md": {
+    "vars": [
+      "string apiKey"
+    ]
+  },
+  "src/Honua.Sdk.ConsoleShare/README.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "global::Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider tokenProvider",
+      "global::Honua.Sdk.ConsoleShare.IHonuaConsoleShareClient share",
+      "string itemId"
+    ]
+  },
+  "src/Honua.Sdk.Coverages/README.md": {
+    "vars": [
+      "string apiKey"
+    ]
+  },
+  "src/Honua.Sdk.Field/README.md": {
+    "vars": [
+      "global::Honua.Sdk.Field.Forms.FormDefinition form",
+      "global::System.Collections.Generic.IReadOnlyList<global::Honua.Sdk.Field.Records.FieldRecord> records"
+    ]
+  },
+  "src/Honua.Sdk.GeoServices/README.md": {
+    "vars": [
+      "global::System.IServiceProvider provider",
+      "global::System.Net.Http.HttpClient httpClient",
+      "global::Honua.Sdk.Admin.IHonuaAdminClient adminClient",
+      "global::Honua.Sdk.GeoServices.FeatureServer.HonuaFeatureServerClient source",
+      "global::Honua.Sdk.GeoServices.FeatureServer.GeoServicesServiceRoot root",
+      "global::Microsoft.Extensions.DependencyInjection.IServiceCollection services"
+    ]
+  },
+  "src/Honua.Sdk.Grpc/README.md": {
+    "vars": [
+      "global::System.IServiceProvider provider",
+      "global::Honua.Sdk.Grpc.HonuaGrpcClientOptions options"
+    ]
+  },
+  "src/Honua.Sdk.Offline/README.md": {
+    "vars": [
+      "global::System.Net.Http.HttpClient httpClient",
+      "global::Honua.Sdk.Offline.ReplicaSyncClient replicaClient",
+      "string serviceId",
+      "string replicaId",
+      "int layerId",
+      "string persistedUploadId",
+      "global::Honua.Sdk.Offline.Abstractions.ReplicaFeatureSnapshot snapshot",
+      "global::Honua.Sdk.Abstractions.Features.FeatureEditFeature editedFeature",
+      "global::System.Func<global::System.Collections.Generic.IReadOnlyList<global::Honua.Sdk.Offline.Abstractions.LayerChangeSet>, long, global::System.Threading.CancellationToken, global::System.Threading.Tasks.Task> ApplyAndCheckpointAsync"
+    ]
+  },
+  "src/Honua.Sdk.OgcFeatures/README.md": {
+    "vars": [
+      "global::Honua.Sdk.OgcFeatures.IHonuaOgcFeaturesClient client"
+    ]
+  },
+  "src/Honua.Sdk.Processes/README.md": {
+    "usings": ["Xunit"],
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "global::Honua.Sdk.Abstractions.Authentication.IHonuaAccessTokenProvider tokenProvider",
+      "global::Honua.Sdk.Processes.IHonuaProcessesClient processes",
+      "global::Honua.Sdk.Processes.Authoring.IHonuaProcessExecutor myExecutor"
+    ]
+  },
+  "src/Honua.Sdk/README.md": {
+    "vars": [
+      "global::Microsoft.Extensions.Hosting.HostApplicationBuilder builder",
+      "global::System.Uri serverUri",
+      "string apiKey",
+      "string jwt"
+    ]
+  }
+}

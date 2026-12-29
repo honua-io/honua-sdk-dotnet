@@ -119,7 +119,7 @@ internal static class PmTilesBinaryCodec
             return candidate;
         }
 
-        return tileId < candidate.TileId + candidate.RunLength ? candidate : null;
+        return tileId >= candidate.TileId && tileId - candidate.TileId < candidate.RunLength ? candidate : null;
     }
 
     internal static byte[] DecompressPayload(
@@ -215,8 +215,13 @@ internal static class PmTilesBinaryCodec
         for (var i = 0; i < count; i++)
         {
             var rawOffset = ReadVarint(span, ref offset);
-            var entryOffset = rawOffset == 0 && i > 0
-                ? entries[i - 1].Offset + entries[i - 1].Length
+            if (rawOffset == 0 && i == 0)
+            {
+                throw new InvalidDataException("PMTiles directory entry 0 cannot use contiguous offset encoding.");
+            }
+
+            var entryOffset = rawOffset == 0
+                ? checked(entries[i - 1].Offset + entries[i - 1].Length)
                 : rawOffset - 1;
             entries[i] = new PmTilesDirectoryEntry(columns.TileIds[i], entryOffset, columns.Lengths[i], columns.RunLengths[i]);
         }

@@ -171,10 +171,16 @@ public sealed class HonuaActorSessionClientTests
     }
 
     [Fact]
-    public async Task TryGetSessionAsync_HonuaTransportException_ReturnsUnavailableWithReceipt()
+    public async Task TryGetSessionAsync_TransportFailure_ReturnsUnavailableWithReceipt()
     {
         using var handler = new DelegateHandler((_, _) =>
-            throw new HonuaTransportException("Wrapped network error", new HttpRequestException("refused"), 503));
+            throw new HonuaHttpException(
+                "Wrapped network error",
+                new HonuaHttpFailure
+                {
+                    StatusCode = HttpStatusCode.ServiceUnavailable,
+                    InnerException = new HttpRequestException("refused"),
+                }));
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://gis.example.com") };
         var client = new HonuaActorSessionClient(http);
 

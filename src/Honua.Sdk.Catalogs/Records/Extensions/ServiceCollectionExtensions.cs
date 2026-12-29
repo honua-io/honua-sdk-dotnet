@@ -26,13 +26,15 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaOgcRecordsClientOptions.ValidateBaseAddress(o.BaseAddress);
-        HonuaOgcRecordsClientOptions.ValidateTimeout(o.Timeout); });
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o =>
+        {
+            HonuaOgcRecordsClientOptions.ValidateBaseAddress(o.BaseAddress);
+            HonuaOgcRecordsClientOptions.ValidateTimeout(o.Timeout);
+        });
         var httpBuilder = services.AddHttpClient<HonuaOgcRecordsClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<HonuaOgcRecordsClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaOgcRecordsClientOptions>(sp.GetRequiredService<IOptions<HonuaOgcRecordsClientOptions>>().Value, "ogc-records", HonuaOgcRecordsClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaOgcRecordsClient>(sp => sp.GetRequiredService<HonuaOgcRecordsClient>());

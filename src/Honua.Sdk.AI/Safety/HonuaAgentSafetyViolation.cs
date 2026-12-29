@@ -3,8 +3,10 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Authentication;
 
 namespace Honua.Sdk.AI.Safety;
 
@@ -151,11 +153,19 @@ public sealed record HonuaConfirmationRequest
     /// <summary>Side-effect category of the tool.</summary>
     public required HonuaToolEffect Effect { get; init; }
 
-    /// <summary>Sanitized tool arguments with sensitive credential keys removed.</summary>
+    /// <summary>Every argument of the tool call, with the values of credentials masked.</summary>
     public required IReadOnlyDictionary<string, JsonElement> Arguments { get; init; }
 
-    /// <summary>Optional host-issued confirmation token supplied with the call.</summary>
+    /// <summary>Token that came with the call, for a delegate that issues its own; accept a token for one call only.</summary>
     public string? ConfirmationToken { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("HonuaConfirmationRequest { ");
+        (this with { ConfirmationToken = HonuaAuthenticationSupport.RedactSecret(ConfirmationToken) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>Delegate invoked to approve or reject a mutating agent tool call.</summary>

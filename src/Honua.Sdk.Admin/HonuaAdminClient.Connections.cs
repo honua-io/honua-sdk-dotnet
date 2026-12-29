@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Net.Http.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
@@ -16,7 +17,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/connections/",
             HonuaAdminJsonContext.Default.ApiResponseSecureConnectionSummaryArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListConnections");
     }
 
     /// <summary>Gets detailed information for a secure database connection.</summary>
@@ -39,18 +40,16 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.CreateSecureConnectionRequest,
             HonuaAdminJsonContext.Default.ApiResponseSecureConnectionSummary,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "CreateConnection");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "CreateConnection");
     }
 
     /// <summary>Tests a draft secure database connection before saving it.</summary>
     public async Task<ConnectionTestResult> TestDraftConnectionAsync(CreateSecureConnectionRequest request, CancellationToken cancellationToken = default)
     {
-        var data = await PostAsync<ConnectionTestResult>(
+        using var post = CreateReadingPost(
             $"{ApiPrefix}/connections/test",
-            request,
-            HonuaAdminJsonContext.Default.CreateSecureConnectionRequest,
-            HonuaAdminJsonContext.Default.ApiResponseConnectionTestResult,
-            cancellationToken).ConfigureAwait(false);
+            JsonContent.Create(request, HonuaAdminJsonContext.Default.CreateSecureConnectionRequest));
+        var data = await SendEnvelopeAsync(post, HonuaAdminJsonContext.Default.ApiResponseConnectionTestResult, cancellationToken).ConfigureAwait(false);
         return data ?? throw new HonuaAdminOperationException("Server returned null test result.", "TestDraftConnection");
     }
 
@@ -64,7 +63,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateSecureConnectionRequest,
             HonuaAdminJsonContext.Default.ApiResponseSecureConnectionSummary,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null response.", "UpdateConnection");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null response.", "UpdateConnection");
     }
 
     /// <summary>Tests connectivity for an existing secure database connection.</summary>
@@ -90,10 +89,10 @@ public sealed partial class HonuaAdminClient
     /// <summary>Validates the connection encryption service.</summary>
     public async Task<EncryptionValidationResult> ValidateEncryptionAsync(CancellationToken cancellationToken = default)
     {
-        var data = await PostAsync<EncryptionValidationResult>(
+        using var post = CreateReadingPost(
             $"{ApiPrefix}/connections/encryption/validate",
-            HonuaAdminJsonContext.Default.ApiResponseEncryptionValidationResult,
-            cancellationToken).ConfigureAwait(false);
+            EmptyDocument());
+        var data = await SendEnvelopeAsync(post, HonuaAdminJsonContext.Default.ApiResponseEncryptionValidationResult, cancellationToken).ConfigureAwait(false);
         return data ?? throw new HonuaAdminOperationException("Server returned null validation result.", "ValidateEncryption");
     }
 
@@ -104,6 +103,6 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/connections/encryption/rotate-key",
             HonuaAdminJsonContext.Default.ApiResponseKeyRotationResult,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null rotation result.", "RotateEncryptionKey");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null rotation result.", "RotateEncryptionKey");
     }
 }

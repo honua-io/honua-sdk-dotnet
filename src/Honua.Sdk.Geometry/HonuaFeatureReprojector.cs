@@ -30,7 +30,7 @@ public sealed class HonuaFeatureReprojector
         ArgumentNullException.ThrowIfNull(returnedSpatialReference);
         ArgumentNullException.ThrowIfNull(targetSpatialReference);
 
-        if (AreEquivalent(returnedSpatialReference, targetSpatialReference))
+        if (returnedSpatialReference.IsEquivalentTo(targetSpatialReference))
         {
             return geometry;
         }
@@ -50,7 +50,7 @@ public sealed class HonuaFeatureReprojector
         ArgumentNullException.ThrowIfNull(returnedSpatialReference);
         ArgumentNullException.ThrowIfNull(targetSpatialReference);
 
-        if (AreEquivalent(returnedSpatialReference, targetSpatialReference))
+        if (returnedSpatialReference.IsEquivalentTo(targetSpatialReference))
         {
             return geometries.ToList();
         }
@@ -78,46 +78,6 @@ public sealed class HonuaFeatureReprojector
         }
 
         return results;
-    }
-
-    /// <summary>
-    /// Determines whether a returned spatial reference already matches the requested output CRS,
-    /// in which case no reprojection is required.
-    /// </summary>
-    public static bool AreEquivalent(
-        HonuaSpatialReference? returnedSpatialReference,
-        HonuaSpatialReference? targetSpatialReference)
-    {
-        if (returnedSpatialReference is null || targetSpatialReference is null)
-        {
-            return false;
-        }
-
-        if (returnedSpatialReference.Wkid is int sourceWkid &&
-            targetSpatialReference.Wkid is int targetWkid)
-        {
-            return sourceWkid == targetWkid;
-        }
-
-        if (returnedSpatialReference.LatestWkid is int sourceLatest &&
-            targetSpatialReference.LatestWkid is int targetLatest)
-        {
-            return sourceLatest == targetLatest;
-        }
-
-        if (!string.IsNullOrWhiteSpace(returnedSpatialReference.Wkt) &&
-            !string.IsNullOrWhiteSpace(targetSpatialReference.Wkt))
-        {
-            return string.Equals(
-                returnedSpatialReference.Wkt,
-                targetSpatialReference.Wkt,
-                StringComparison.Ordinal);
-        }
-
-        return string.Equals(
-            returnedSpatialReference.Identifier,
-            targetSpatialReference.Identifier,
-            StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class ReprojectingSequenceFilter(

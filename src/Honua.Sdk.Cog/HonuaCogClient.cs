@@ -4,11 +4,13 @@
 using System.Globalization;
 using System.Text;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Internal;
 using Honua.Sdk.Cog.Models;
+using Honua.Sdk.Geometry;
 using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.Cog;
@@ -41,7 +43,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
         SupportsHistograms = false,
         SupportsMosaicRules = false,
         SupportsTimeSlices = false,
-        SupportsNoDataMasks = false,
+        SupportsNoDataMasks = true,
         SupportsWindowReads = true,
         NativeSurface = "cloud-cog",
     };
@@ -55,13 +57,14 @@ public sealed class HonuaCogClient : IHonuaCogClient
         ArgumentNullException.ThrowIfNull(request);
         var relativePath = BuildTileRequestUri(cloudRasterId, request, _options.CloudRastersApiPath);
         using var message = new HttpRequestMessage(HttpMethod.Get, relativePath);
-        using var response = await SendAsync(message, cancellationToken).ConfigureAwait(false);
+        using var response = await _httpClient.SendOrFailAsync(message, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             throw await CogErrorParser.CreateHttpExceptionAsync(response, cancellationToken).ConfigureAwait(false);
         }
 
-        var content = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        var content = await BoundedHttpContentReader
+            .ReadSuccessBytesAsync(response, _options.MaxTileBytes, cancellationToken).ConfigureAwait(false);
         var contentType = response.Content.Headers.ContentType?.MediaType ?? MapMediaType(request.OutputFormat);
         return new CogTileResponse
         {
@@ -122,16 +125,10 @@ public sealed class HonuaCogClient : IHonuaCogClient
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Format != RasterWindowFormat.ProviderDefault)
-        {
-            throw new NotSupportedException(
-                $"COG Range sessions return raw decoded samples ({RasterWindowFormat.ProviderDefault}); " +
-                $"format '{request.Format}' is not supported by ReadWindowAsync. " +
-                "Use GetTileAsync for server-encoded PNG/JPEG/WebP tiles or promote to raster.resample.");
-        }
-
+        CogRasterRequestMapper.RejectUnsupportedOptions(request);
         var cogUri = ResolveCogUri(request.Source);
         using var session = OpenRangeSessionForAdapter(cogUri);
+        var metadata = await session.InspectAsync(cancellationToken).ConfigureAwait(false);
         var window = await session.ReadWindowAsync(
             new CogWindowRequest
             {
@@ -145,17 +142,20 @@ public sealed class HonuaCogClient : IHonuaCogClient
                 Width = request.Width,
                 Height = request.Height,
             },
+            CogRasterRequestMapper.ToSampling(request, metadata),
             cancellationToken).ConfigureAwait(false);
 
-        var stream = new MemoryStream(window.RawSamples.ToArray(), writable: false);
         return new RasterWindowReadResult(
-            stream,
+            new MemoryStream(window.RawSamples.ToArray(), writable: false),
             request.Source,
-            request.Extent,
+            string.IsNullOrWhiteSpace(request.Extent.Crs) ? request.Extent with { Crs = window.Crs } : request.Extent,
             window.Width,
             window.Height,
             "application/octet-stream",
-            window.RawSamples.Length);
+            window.RawSamples.Length)
+        {
+            ValidityMask = window.ValidityMask,
+        };
     }
 
     internal static Uri BuildTileRequestUri(long cloudRasterId, CogTileRequest request, string basePath)
@@ -203,22 +203,11 @@ public sealed class HonuaCogClient : IHonuaCogClient
                 },
             });
 
-    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await _httpClient.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new HonuaTransportException("COG tile request failed.", ex, (int?)ex.StatusCode);
-        }
-    }
-
     private HonuaCogSession OpenRangeSessionForAdapter(Uri cogUri)
         => HonuaCogSession.Open(cogUri, new HonuaCogSessionOptions
         {
             HttpClient = _httpClient,
+            Timeout = Timeout.InfiniteTimeSpan,
             Limits = _options.TransferLimits,
         });
 
@@ -291,7 +280,9 @@ public sealed class HonuaCogClient : IHonuaCogClient
                     Name = $"band_{i}",
                     PixelType = pixelType,
                     DataType = metadata.PixelType,
-                    NoDataValue = double.TryParse(metadata.NoData, NumberStyles.Float, CultureInfo.InvariantCulture, out var nd) ? nd : null,
+                    NoDataValue = pixelType != RasterPixelType.Unknown
+                        ? CogSampleType.For(metadata.PixelType).ParseNoData(metadata.NoData)
+                        : null,
                 })
                 .ToArray()
             : [];
@@ -300,7 +291,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
         {
             Source = request.Source,
             DatasetId = request.Source.DatasetId ?? request.Source.RasterId ?? "cog",
-            SpatialReference = metadata.Srid is { } srid ? $"EPSG:{srid}" : null,
+            SpatialReference = HonuaSpatialReference.LabelFor(metadata.Srid),
             Extent = metadata.Bounds is { } b
                 ? new FeatureBoundingBox
                 {
@@ -308,7 +299,7 @@ public sealed class HonuaCogClient : IHonuaCogClient
                     MinY = b.MinY,
                     MaxX = b.MaxX,
                     MaxY = b.MaxY,
-                    Crs = metadata.Srid is { } crsSrid ? $"EPSG:{crsSrid}" : null,
+                    Crs = HonuaSpatialReference.LabelFor(metadata.Srid),
                 }
                 : null,
             CellSizeX = metadata.GeoTransform is { } gx ? Math.Abs(gx.PixelWidth) : null,

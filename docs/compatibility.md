@@ -19,7 +19,7 @@ and additive-facet interface rule, see
 
 | SDK package baseline | Honua Server baseline | Release channel policy | Admin API major | Admin API base path |
 |----------------------|-----------------------|--------------------------|-----------------|---------------------|
-| `1.x` | `2026.1.0-0` or newer | Advisory only | `1` | `/api/v1/admin` |
+| `7.x` | `2026.1.0-0` or newer | Advisory only | `1` | `/api/v1/admin` |
 
 The server baseline is derived, not chosen. `release/sdk-capability-baseline.json`
 declares `minimumServerVersion: first-release`, and the honua-release
@@ -36,6 +36,12 @@ A server is unsupported when it omits compatibility metadata, reports a lower
 server version, changes the control-plane
 API major, changes the admin base path, or marks the advertised control-plane
 API as deprecated.
+
+Batch geocoding matches each answer to its address by the `OBJECTID` it was sent
+with, as candidate `2026.1.0-rc.2` and every later server return it. Earlier
+builds count their results from zero. `HonuaGeocodingClient` accepts that when
+every record is answered and the numbers run from zero without a gap. It refuses
+any other reply instead of returning the coordinates of another address.
 
 Release channels such as `nightly`, `dev`, `alpha`, `preview`, `beta`, `rc`,
 `stable`, and `lts` describe the server build. They are advisory: neither an
@@ -77,15 +83,25 @@ with target `2026.1.x` (founder decision D6, 2026-10-26).
 
 ## Package API Compatibility Gate
 
-CI validates public package API compatibility by packing the baseline ref and
-the current checkout, then comparing the resulting `.nupkg` files with
-`Microsoft.DotNet.ApiCompat.Tool`.
+CI packs the last stable release and the current checkout, then compares the
+packages with `Microsoft.DotNet.ApiCompat.Tool`. Breaking changes that are
+already on `trunk` are listed but do not fail the check. A breaking change that
+the pull request introduces fails it, unless the pull request title carries the
+breaking-change mark:
+
+```text
+fix(ai)!: validate the origin of each client
+```
+
+The run attaches the full list as the `api-differences` artifact. There are no
+suppression files; the check fails if `eng/api-compat` exists.
 
 The gate runs for:
 
-- Pull requests and pushes in `.github/workflows/ci.yml`.
+- Pull requests and pushes in `.github/workflows/api-compat.yml`.
 - Package publish dry runs and tag publishes in
-  `.github/workflows/publish-dotnet-sdk.yml`.
+  `.github/workflows/publish-dotnet-sdk.yml`. A release tag with breaking changes
+  must have a higher major version than the last stable release.
 
 Run the same check locally with:
 
@@ -93,7 +109,9 @@ Run the same check locally with:
 scripts/validate-api-compat.sh origin/trunk
 ```
 
-Breaking public API changes should be avoided for the current `1.x` package
-line unless the release plan explicitly accepts the break. When the server
+Locally, the commit messages since `origin/trunk` declare the change. The list is
+written to `artifacts/api-compat/differences.md`.
+
+Avoid breaking public API changes unless the release plan accepts them. When the server
 compatibility baseline changes, update `HonuaAdminCompatibility`, the
 compatibility matrix tests, and this document in the same pull request.

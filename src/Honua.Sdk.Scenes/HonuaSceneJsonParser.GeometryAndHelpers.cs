@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
@@ -183,9 +183,39 @@ internal static partial class HonuaSceneJsonParser
             return null;
         }
 
-        return Uri.TryCreate(value, UriKind.RelativeOrAbsolute, out var uri)
-            ? uri
-            : throw new FormatException($"Invalid scene URL: {value}");
+        var trimmed = value.Trim();
+        if (trimmed.StartsWith("//", StringComparison.Ordinal) ||
+            trimmed[0] == '\\' ||
+            !Uri.TryCreate(trimmed, UriKind.RelativeOrAbsolute, out var uri))
+        {
+            throw new FormatException($"Invalid scene URL: {value}");
+        }
+
+        if (uri.IsAbsoluteUri)
+        {
+            var isHttp = string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+            if (!isHttp || !string.IsNullOrEmpty(uri.UserInfo) || HasAuthorityUserInfo(trimmed))
+            {
+                throw new FormatException("Unsafe scene URL scheme or credentials.");
+            }
+        }
+
+        return uri;
+    }
+
+    private static bool HasAuthorityUserInfo(string raw)
+    {
+        var schemeSep = raw.IndexOf("://", StringComparison.Ordinal);
+        if (schemeSep < 0)
+        {
+            return false;
+        }
+
+        var start = schemeSep + 3;
+        var end = raw.AsSpan(start).IndexOfAny(['/', '?', '#']);
+        var authority = end < 0 ? raw.AsSpan(start) : raw.AsSpan(start, end);
+        return authority.Contains('@');
     }
 
     private static bool? GetBool(JsonElement element, params string[] propertyNames)
@@ -303,6 +333,6 @@ internal static partial class HonuaSceneJsonParser
         };
     }
 
-    private static HonuaSceneException Malformed(Exception ex)
-        => new("Honua scene response was malformed.", ex);
+    private static HonuaHttpException Malformed(Exception ex)
+        => SceneFailures.Invalid("Honua scene response was malformed.", ex);
 }

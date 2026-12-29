@@ -22,11 +22,31 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   DOTNET_NOLOGO: true
 
+permissions:
+  contents: read
+
 concurrency:
   group: publish-dotnet-sdk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  publication-gate:
+    # Runs for a dry run too, so a dry run shows whether publishing would be refused.
+    name: Publication Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require a green commit and a fresh, green nightly run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/publication_gate.py --commit "${GITHUB_SHA}"
+
   release-smoke:
     name: Release Smoke
     runs-on: ubuntu-latest
@@ -207,14 +227,13 @@ jobs:
             "tests/Honua.Sdk.Catalogs.RecordsTests/Honua.Sdk.Catalogs.RecordsTests.csproj"
             "tests/Honua.Sdk.Catalogs.StacTests/Honua.Sdk.Catalogs.StacTests.csproj"
             "tests/Honua.Sdk.Offline.Tests/Honua.Sdk.Offline.Tests.csproj"
-            "tests/Honua.Sdk.Studio.Tests/Honua.Sdk.Studio.Tests.csproj"
             "tests/Honua.Sdk.ConsoleShare.Tests/Honua.Sdk.ConsoleShare.Tests.csproj"
             "tests/Honua.Sdk.Cli.Tests/Honua.Sdk.Cli.Tests.csproj"
             "tests/Honua.Sdk.MetaSmoke.Tests/Honua.Sdk.MetaSmoke.Tests.csproj"
           )
 
           for project in "${projects[@]}"; do
-            dotnet test "${project}" --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+            scripts/run-tests.sh "${project}" --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
           done
 
       - name: Build canonical sample
@@ -222,9 +241,6 @@ jobs:
 
       - name: Build spec plan apply sample
         run: dotnet build examples/SpecPlanApplyConsole/SpecPlanApplyConsole.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
-
-      - name: Build studio analysis report sample
-        run: dotnet build examples/StudioAnalysisReportConsole/StudioAnalysisReportConsole.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Build realtime worker sample
         run: dotnet build examples/RealtimeWorker/RealtimeWorker.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
@@ -236,33 +252,13 @@ jobs:
         run: dotnet build examples/FieldDataCollection/FieldDataCollection.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Test canonical sample workflow
-        run: dotnet test tests/AdminBootstrapConsole.Tests/AdminBootstrapConsole.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+        run: scripts/run-tests.sh tests/AdminBootstrapConsole.Tests/AdminBootstrapConsole.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Test deterministic demo suite
-        run: dotnet test tests/DemoSuite.Tests/DemoSuite.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+        run: scripts/run-tests.sh tests/DemoSuite.Tests/DemoSuite.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Validate package API compatibility
-        shell: bash
-        run: |
-          baseline_ref="HEAD~1"
-          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
-            baseline_ref="$(git describe --tags --abbrev=0 --match 'dotnet-sdk-v*' "${GITHUB_SHA}^" 2>/dev/null || true)"
-            if [[ -z "${baseline_ref}" ]]; then
-              echo "No previous dotnet-sdk-v* tag found; using HEAD~1 as the API compatibility baseline."
-              baseline_ref="HEAD~1"
-            fi
-          elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            tag_ref="$(git tag --points-at "${GITHUB_SHA}" --list 'dotnet-sdk-v*' | head -n1)"
-            if [[ -n "${tag_ref}" ]]; then
-              baseline_ref="$(git describe --tags --abbrev=0 --match 'dotnet-sdk-v*' "${tag_ref}^" 2>/dev/null || true)"
-              if [[ -z "${baseline_ref}" ]]; then
-                echo "No previous dotnet-sdk-v* tag found for ${tag_ref}; using HEAD~1 as baseline."
-                baseline_ref="HEAD~1"
-              fi
-            fi
-          fi
-
-          scripts/validate-api-compat.sh "${baseline_ref}"
+        run: scripts/validate-api-compat.sh HEAD~1
 
       - name: Security audit (NuGet dependencies)
         shell: bash
@@ -439,8 +435,6 @@ jobs:
           using Honua.Sdk.OgcFeatures.Wfs;
           using Honua.Sdk.OgcFeatures.Wfs.Extensions;
           using Honua.Sdk.OgcFeatures.Wfs.Models;
-          using Honua.Sdk.Studio;
-          using Honua.Sdk.Studio.Extensions;
           using Honua.Sdk.ConsoleShare;
           using Honua.Sdk.ConsoleShare.Extensions;
           using Microsoft.Extensions.DependencyInjection;
@@ -478,7 +472,6 @@ jobs:
           builder.Services.AddHonuaOgcFeatures(options => options.BaseAddress = baseUri);
           builder.Services.AddHonuaOgcRecords(options => options.BaseAddress = baseUri);
           builder.Services.AddHonuaStac(options => options.BaseAddress = baseUri);
-          builder.Services.AddHonuaStudio(options => options.BaseAddress = baseUri);
           builder.Services.AddHonuaConsoleShare(options => options.BaseAddress = baseUri);
 
           using var host = builder.Build();
@@ -494,7 +487,6 @@ jobs:
           _ = host.Services.GetRequiredService<IHonuaOgcFeaturesClient>();
           _ = host.Services.GetRequiredService<IHonuaOgcRecordsClient>();
           _ = host.Services.GetRequiredService<IHonuaStacClient>();
-          _ = host.Services.GetRequiredService<IHonuaStudioReportsClient>();
           _ = host.Services.GetRequiredService<IHonuaConsoleShareClient>();
           _ = host.Services.GetServices<IHonuaFeatureQueryClient>().ToArray();
           _ = HonuaSpatialReference.Wgs84;
@@ -700,12 +692,14 @@ jobs:
   publish-dotnet-packages:
     name: Publish Packages
     needs:
+      - publication-gate
       - release-smoke
       - release-staging-integration
     if: >-
       ${{
         always() &&
         startsWith(github.ref, 'refs/tags/dotnet-sdk-v') &&
+        needs.publication-gate.result == 'success' &&
         needs.release-smoke.result == 'success' &&
         needs.release-staging-integration.result == 'success' &&
         !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true')

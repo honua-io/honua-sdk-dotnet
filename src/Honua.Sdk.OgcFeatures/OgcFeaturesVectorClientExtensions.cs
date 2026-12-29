@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Geometry.Vector;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.Abstractions.Http;
@@ -38,15 +39,13 @@ public static class OgcFeaturesVectorClientExtensions
             cancellationToken).ConfigureAwait(false);
 
         // Route failures through the package error mapper so a non-Honua client surfaces the same
-        // HonuaOgcFeaturesException (with RFC 7807 Problem Details) as the concrete client, instead
+        // HonuaHttpException (with RFC 7807 Problem Details) as the concrete client, instead
         // of a generic HttpRequestException that would escape a catch(HonuaException) handler.
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            HonuaOgcFeaturesClient.EnsureSuccess(response, errorBody);
-        }
+        await HonuaOgcFeaturesClient.EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
-        using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        return await VectorPayloadReaders.ReadAsync(stream, vectorFormat, cancellationToken: cancellationToken).ConfigureAwait(false);
+        using var stream = await BoundedHttpContentReader
+            .ReadSuccessStreamAsync(response, client.MaxResponseBytes, cancellationToken).ConfigureAwait(false);
+        return await VectorPayloadReaders.ReadAsync(
+            stream, vectorFormat, OgcFeaturesVectorFormats.ReadOptionsFor(response, query, client.MaxResponseBytes), cancellationToken).ConfigureAwait(false);
     }
 }

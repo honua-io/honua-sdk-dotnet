@@ -4,8 +4,8 @@
 using System.Net;
 using System.Text.Json.Serialization;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Abstractions.Scenes;
-using Honua.Sdk.Scenes.Exceptions;
 
 namespace Honua.Sdk.Scenes;
 
@@ -13,16 +13,14 @@ namespace Honua.Sdk.Scenes;
 [JsonConverter(typeof(HonuaSceneAssetSessionJsonConverter))]
 public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IAsyncDisposable
 {
-    private const int ServerErrorStatusThreshold = 500;
-
     private readonly Func<SceneAccessEnvelopeRequest, CancellationToken, Task<SceneAccessEnvelopeState>> _acquireEnvelope;
     private readonly HonuaSceneAccessSessionAffordance _affordance;
     private readonly HonuaSceneAssetSessionOptions _options;
     private readonly HonuaSceneAssetDispatcher _dispatcher;
+    private readonly RequestTimeouts _timeouts;
     private readonly TimeProvider _timeProvider;
     private readonly HttpMessageHandler? _ownedHandler;
     private readonly HttpMessageInvoker _defaultInvoker;
-    private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private readonly Lock _stateLock = new();
 
     private SceneAccessEnvelopeState? _activeEnvelope;
@@ -33,7 +31,8 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
 
     internal HonuaSceneAssetSession(
         SceneAccessEnvelopeRequest binding,
-        Func<SceneAccessEnvelopeRequest, CancellationToken, Task<SceneAccessEnvelopeState>> acquireEnvelope)
+        Func<SceneAccessEnvelopeRequest, CancellationToken, Task<SceneAccessEnvelopeState>> acquireEnvelope,
+        RequestTimeouts timeouts)
     {
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(acquireEnvelope);
@@ -45,6 +44,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
         _affordance = binding.Affordance;
         _options = binding.Options;
         _dispatcher = new HonuaSceneAssetDispatcher(SceneId, binding.Options);
+        _timeouts = timeouts;
         _timeProvider = binding.Options.TimeProvider ?? TimeProvider.System;
         _acquireEnvelope = acquireEnvelope;
 
@@ -92,7 +92,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
 
         return Uri.TryCreate(EndpointUrl, relativeAssetPath.Trim(), out var resolved)
             ? resolved
-            : throw new HonuaSceneException($"Invalid nested scene asset reference '{relativeAssetPath}'.");
+            : throw SceneFailures.Rejected("The nested scene asset reference is not a valid address.");
     }
 
     /// <summary>Ensures an active, unexpired access envelope is loaded in host memory.</summary>
@@ -159,7 +159,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
     /// <summary>Disposes the session, clears in-memory credentials, and releases owned resources.</summary>
     public void Dispose()
     {
-        HonuaSceneAssetSessionSnapshot? snapshotToNotify;
+        HonuaSceneAssetSessionSnapshot snapshotToNotify;
         lock (_stateLock)
         {
             if (_disposed)
@@ -171,9 +171,11 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
             _activeEnvelope = null;
             _status = HonuaSceneAssetSessionStatus.Disposed;
             snapshotToNotify = BuildSnapshotLocked();
-            _refreshLock.Dispose();
         }
 
+        _refresh?.Fail(Disposed());
+        _refresh?.Cancel();
+        _refresh?.Dispose();
         NotifySnapshot(snapshotToNotify);
         _defaultInvoker.Dispose();
         _ownedHandler?.Dispose();
@@ -204,13 +206,15 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
         cancellationToken.ThrowIfCancellationRequested();
 
         var initialTarget = ResolveRequestUri(request.RequestUri);
+        using var described = new HttpRequestMessage(request.Method, EndpointUrl);
+        var limits = new RequestLimits(described, _timeouts);
         var bufferedContent = await HonuaSceneAssetDispatcher.BufferContentAsync(request.Content, cancellationToken)
             .ConfigureAwait(false);
         var envelope = await AcquireOrReuseEnvelopeAsync(RefreshMode.Proactive, expectedGeneration: null, cancellationToken)
             .ConfigureAwait(false);
 
         var firstAttempt = await _dispatcher.ExecuteWithRedirectsAsync(
-            new AssetDispatchContext(request, initialTarget, bufferedContent, envelope, invoker),
+            new AssetDispatchContext(request, initialTarget, bufferedContent, envelope, invoker, new AssetLimits(described, limits)),
             EnsureNotDisposed,
             cancellationToken).ConfigureAwait(false);
 
@@ -224,7 +228,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
         var refreshed = await AcquireOrReuseEnvelopeAsync(RefreshMode.Forced, envelope.Generation, cancellationToken)
             .ConfigureAwait(false);
         var retryAttempt = await _dispatcher.ExecuteWithRedirectsAsync(
-            new AssetDispatchContext(request, initialTarget, bufferedContent, refreshed, invoker),
+            new AssetDispatchContext(request, initialTarget, bufferedContent, refreshed, invoker, new AssetLimits(described, limits)),
             EnsureNotDisposed,
             cancellationToken).ConfigureAwait(false);
 
@@ -238,7 +242,7 @@ public sealed partial class HonuaSceneAssetSession : IHonuaSceneAssetSession, IA
         {
             if (current is SocketsHttpHandler { AllowAutoRedirect: true } or HttpClientHandler { AllowAutoRedirect: true })
             {
-                throw new HonuaSceneException(
+                throw SceneFailures.Misconfigured(
                     "Supplied scene asset HTTP handlers must disable AllowAutoRedirect so redirects cannot bypass credential scope validation.");
             }
 

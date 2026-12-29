@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Geometry;
 using Proto = Geospatial.V1;
 
@@ -24,7 +25,7 @@ internal static partial class ProtoAdapter
         {
             ServiceId = request.ServiceId,
             LayerId = request.LayerId,
-            Where = request.Where ?? "1=1",
+            Where = EmptySelection.IsEmpty(request.Ids, request.GlobalIds) ? EmptySelection.SqlWhere : request.Where ?? "1=1",
             ReturnGeometry = request.IncludeGeometry,
             ResultOffsetLong = request.Offset,
             ResultRecordCountLong = request.Limit ?? 0,
@@ -246,7 +247,7 @@ internal static partial class ProtoAdapter
                 attr.DatetimeValue = new DateTimeOffset(AsUtcWhenUnspecified(dateTime)).ToUnixTimeMilliseconds();
                 break;
             case DateTimeOffset dateTimeOffset:
-                attr.DatetimeValue = dateTimeOffset.ToUnixTimeMilliseconds();
+                attr.TimestampOffsetValue = new Models.TimestampOffsetValue(dateTimeOffset).ToRfc3339String();
                 break;
             case DateOnly dateOnly:
                 attr.DateValue = dateOnly.ToString("yyyy'-'MM'-'dd", CultureInfo.InvariantCulture);
@@ -264,11 +265,33 @@ internal static partial class ProtoAdapter
                 attr.BytesValue = Google.Protobuf.ByteString.CopyFrom(bytes);
                 break;
             default:
-                attr.StringValue = value.ToString() ?? string.Empty;
+                SetIntegerOrGuid(attr, value);
                 break;
         }
 
         return attr;
+    }
+
+    private static void SetIntegerOrGuid(Proto.AttributeValue attr, object value)
+    {
+        switch (value)
+        {
+            case sbyte or byte or short or ushort:
+                attr.Int32Value = Convert.ToInt32(value, CultureInfo.InvariantCulture);
+                break;
+            case uint or ulong and <= long.MaxValue:
+                attr.Int64Value = Convert.ToInt64(value, CultureInfo.InvariantCulture);
+                break;
+            case ulong unsignedLong:
+                attr.DecimalValue = unsignedLong.ToString(CultureInfo.InvariantCulture);
+                break;
+            case Guid guid:
+                attr.StringValue = guid.ToString("D");
+                break;
+            default:
+                throw new NotSupportedException(
+                    $"gRPC feature edits cannot send an attribute value of type '{value.GetType()}'. Pass JSON objects and arrays as JsonElement or JsonNode.");
+        }
     }
 
     private static string? ToJsonValueText(object? value) => value switch
@@ -377,12 +400,12 @@ internal static partial class ProtoAdapter
             Proto.AttributeValue.ValueOneofCase.DoubleValue => attr.DoubleValue,
             Proto.AttributeValue.ValueOneofCase.FloatValue => (double)attr.FloatValue,
             Proto.AttributeValue.ValueOneofCase.BoolValue => attr.BoolValue,
-            Proto.AttributeValue.ValueOneofCase.DatetimeValue => DateTimeOffset.FromUnixTimeMilliseconds(attr.DatetimeValue).UtcDateTime,
+            Proto.AttributeValue.ValueOneofCase.DatetimeValue => ReadInstant(attr.DatetimeValue),
             Proto.AttributeValue.ValueOneofCase.BytesValue => attr.BytesValue.ToByteArray(),
-            Proto.AttributeValue.ValueOneofCase.DateValue => DateOnly.ParseExact(attr.DateValue, "yyyy'-'MM'-'dd", CultureInfo.InvariantCulture),
-            Proto.AttributeValue.ValueOneofCase.TimeValue => TimeOnly.Parse(attr.TimeValue, CultureInfo.InvariantCulture),
-            Proto.AttributeValue.ValueOneofCase.TimestampOffsetValue => DateTimeOffset.Parse(attr.TimestampOffsetValue, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-            Proto.AttributeValue.ValueOneofCase.DecimalValue => decimal.Parse(attr.DecimalValue, NumberStyles.Number, CultureInfo.InvariantCulture),
+            Proto.AttributeValue.ValueOneofCase.DateValue => ReadDate(attr.DateValue),
+            Proto.AttributeValue.ValueOneofCase.TimeValue => ReadTime(attr.TimeValue),
+            Proto.AttributeValue.ValueOneofCase.TimestampOffsetValue => ReadTimestampOffset(attr.TimestampOffsetValue),
+            Proto.AttributeValue.ValueOneofCase.DecimalValue => ReadDecimal(attr.DecimalValue),
             Proto.AttributeValue.ValueOneofCase.JsonValue => ReadJsonValue(attr.JsonValue),
             Proto.AttributeValue.ValueOneofCase.NullValue => null,
             Proto.AttributeValue.ValueOneofCase.None => null,

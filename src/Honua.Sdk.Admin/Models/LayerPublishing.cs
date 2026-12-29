@@ -3,6 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Admin.Models;
 
@@ -221,7 +222,7 @@ public sealed record LayerPublishAcceptedJob
 
     /// <summary>Job state when accepted.</summary>
     [JsonPropertyName("status")]
-    public LayerPublishJobState Status { get; init; }
+    public LayerPublishJobState Status { get; init; } = LayerPublishJobState.Unknown;
 }
 
 /// <summary>Progress and outcome of a background layer publish job.</summary>
@@ -233,7 +234,7 @@ public sealed record LayerPublishJobStatus
 
     /// <summary>Current job state.</summary>
     [JsonPropertyName("status")]
-    public LayerPublishJobState Status { get; init; }
+    public LayerPublishJobState Status { get; init; } = LayerPublishJobState.Unknown;
 
     /// <summary>Rows copied so far.</summary>
     [JsonPropertyName("rowsMaterialized")]
@@ -257,9 +258,12 @@ public sealed record LayerPublishJobStatus
 }
 
 /// <summary>State of a background layer publish job.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<LayerPublishJobState>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<LayerPublishJobState>))]
 public enum LayerPublishJobState
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown = -1,
+
     /// <summary>Waiting to run.</summary>
     Queued = 0,
 

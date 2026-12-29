@@ -49,6 +49,9 @@ public sealed record QueryFeaturesRequest
     /// <summary>When <see langword="true"/>, return only the aggregate extent of matches.</summary>
     public bool ReturnExtentOnly { get; init; }
 
+    /// <summary>The name or GUID of the branch version to read; the default version when null.</summary>
+    public string? GdbVersion { get; init; }
+
     /// <summary>Response format selector. Defaults to <c>json</c>.</summary>
     public string ResponseFormat { get; init; } = "json";
 }
@@ -87,6 +90,9 @@ public sealed record ApplyEditsRequest
 
     /// <summary>When <see langword="true"/>, bypass server-side conflict checks.</summary>
     public bool ForceWrite { get; init; }
+
+    /// <summary>The name or GUID of the branch version to edit; the default version when null.</summary>
+    public string? GdbVersion { get; init; }
 
     /// <summary>Response format selector. Defaults to <c>json</c>.</summary>
     public string ResponseFormat { get; init; } = "json";

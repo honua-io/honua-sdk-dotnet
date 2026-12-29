@@ -67,7 +67,8 @@ public sealed class GeoServicesSourceResponseLimitTests
         Assert.Equal(0, body.BytesRead);
         Assert.Equal(Limit, ex.MaxResponseBytes);
         Assert.Equal(Limit + 1, ex.DeclaredContentLength);
-        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Equal(new Uri("https://gis.example.com/gis/rest/services/Hydrants/FeatureServer/0?f=json"), ex.RequestUri);
         Assert.IsAssignableFrom<HonuaException>(ex);
         Assert.True(body.Disposed);
@@ -168,6 +169,24 @@ public sealed class GeoServicesSourceResponseLimitTests
             () => client.AddAttachmentAsync(new FeatureAttachmentAddRequest { Source = source, ObjectId = 1, Content = upload, Name = "a.bin", ContentType = "application/octet-stream" }));
         await Assert.ThrowsAsync<HonuaFeatureServerResponseTooLargeException>(
             () => client.QueryVectorAsync("Hydrants", 0, new FeatureServerQueryParams(), Honua.Sdk.Geometry.Vector.VectorPayloadFormat.GeoJson));
+    }
+
+    [Fact]
+    public async Task AttachmentWithAnInvalidContentType_IsRefusedBeforeItIsSent()
+    {
+        var client = CreateClient(_ => throw new InvalidOperationException("The attachment was sent."));
+        using var upload = new MemoryStream([1]);
+
+        var failure = await Assert.ThrowsAsync<ArgumentException>(() => client.AddAttachmentAsync(new FeatureAttachmentAddRequest
+        {
+            Source = new FeatureSource { ServiceId = "Hydrants", LayerId = 0 },
+            ObjectId = 1,
+            Content = upload,
+            Name = "a.png",
+            ContentType = "png",
+        }));
+
+        Assert.Contains("'png'", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -305,7 +324,8 @@ public sealed class GeoServicesSourceResponseLimitTests
 
         var ex = await Assert.ThrowsAsync<HonuaFeatureServerException>(() => client.QueryAttachmentsAsync("Hydrants", 0, [1]));
 
-        Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
+        Assert.Equal(400, ex.GeoServicesErrorCode);
     }
 
     // ── helpers ─────────────────────────────────────────────────────

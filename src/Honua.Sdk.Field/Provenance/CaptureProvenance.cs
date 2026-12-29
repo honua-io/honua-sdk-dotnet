@@ -36,6 +36,7 @@ public sealed record CaptureProvenance
     /// <summary>Produces the canonical deterministic UTF-8 byte encoding signed and verified across platforms.</summary>
     public byte[] ToCanonicalBytes()
     {
+        CanonicalText.RequireOneLine(ContentSha256, CapturingUserId, DeviceId);
         var builder = new StringBuilder();
         builder.Append(Version).Append('\n');
         builder.Append("content=").Append(ContentSha256).Append('\n');
@@ -45,7 +46,7 @@ public sealed record CaptureProvenance
         builder.Append("lat=").Append(Format(Latitude)).Append('\n');
         builder.Append("lon=").Append(Format(Longitude)).Append('\n');
         builder.Append("acc=").Append(Format(AccuracyMeters));
-        return Encoding.UTF8.GetBytes(builder.ToString());
+        return CanonicalText.Encode(builder);
     }
 
     private static string Format(double? value)

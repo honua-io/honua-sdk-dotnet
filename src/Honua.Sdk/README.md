@@ -1,11 +1,13 @@
 # Honua.Sdk
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 Umbrella / meta package for the Honua .NET SDK.
 
-Installing this one package brings in every other `Honua.Sdk.*` package and
-exposes a single `AddHonua(o => o.BaseAddress = ...)` DI extension that fans
-the shared cross-cutting configuration (base address, authentication, retry /
-timeout, primary HTTP handler) out across every enabled sub-package.
+Installing `Honua.Sdk` brings in 15 libraries. The `AddHonua(o => o.BaseAddress = ...)`
+DI extension configures the base address, authentication, retry, timeout and
+primary HTTP handler for all enabled clients. Install `Honua.Sdk.AI` and
+`Honua.Sdk.Arrow` separately. `Honua.Sdk.Cli` is a separate .NET tool.
 
 Stable releases are on [nuget.org](https://www.nuget.org/packages/Honua.Sdk/) and install anonymously. An unversioned add resolves to the newest stable release (the current SDK version is in the [repo README](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/README.md#status)). Prereleases stay on the authenticated GitHub Packages feed; see [INSTALL.md](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/INSTALL.md).
 
@@ -28,10 +30,31 @@ After that, the common default clients (`IHonuaGrpcClient`,
 `IHonuaProcessGrpcClient`, `IHonuaAdminClient`, `IHonuaCatalogClient`,
 `IHonuaOgcFeaturesClient`, `IHonuaProcessesClient`, `IHonuaCogClient`,
 `IHonuaGeocodingClient`, plus the shared `IHonuaFeatureQueryClient` /
-`IHonuaFeatureEditClient` / `IHonuaFeatureAttachmentClient` abstractions) are
-available for injection. Opt-in modules such as WFS, FeatureStream, Temporal,
-StaticMap, Printing, Studio, and ConsoleShare are available after enabling their
+`IHonuaFeatureEditClient` / `IHonuaFeatureAttachmentClient` abstractions) and
+the unified `IHonuaClient` facade are available for injection. Use
+`AddHonuaClient(...)` when you want the composable `IHonuaBuilder` return
+value, or `HonuaClient.Create(...)` in console apps and tools without a DI host.
+Opt-in modules such as WFS, FeatureStream, Temporal,
+StaticMap, Printing, and ConsoleShare are available after enabling their
 `Use*` flag or chaining their `IHonuaBuilder` extension.
+
+```csharp
+using Honua.Sdk;
+using Microsoft.Extensions.DependencyInjection;
+
+// Option 1: DI with composable IHonuaBuilder and IHonuaClient facade
+builder.Services.AddHonuaClient(new Uri("https://your-honua-server"), o =>
+{
+    o.ApiKey = apiKey;
+});
+
+// Option 2: standalone disposable client without a DI host
+await using HonuaClient client = HonuaClient.Create(new Uri("https://your-honua-server"), o =>
+{
+    o.ApiKey = apiKey;
+});
+IHonuaClient facade = client;
+```
 
 ## Module opt-in flags
 
@@ -61,7 +84,6 @@ situational sub-packages or to opt out of any default module:
 | `UseSpec` | `false` | `IHonuaSpecClient` (validate / plan / apply / artifacts) |
 | `UseStac` | `false` | `IHonuaStacClient` |
 | `UseOgcRecords` | `false` | `IHonuaOgcRecordsClient` |
-| `UseStudio` | `false` | `IHonuaStudioReportsClient` (analysis report retrieve / render) |
 | `UseConsoleShare` | `false` | `IHonuaConsoleShareClient` (share detail and access policy) |
 | `UseCoverages` | `false` | `IHonuaOgcCoveragesClient` + `IHonuaRasterDataClient` (OGC API Coverages) |
 | `UseWcs` | `false` | `IHonuaWcsClient` + `IHonuaRasterDataClient` (OGC WCS 2.0.1) |
@@ -80,7 +102,10 @@ Enable `UseGeoprocessingProfile` to register the unified `IHonuaFeatureGateway`
 (plus the GeoServices FeatureServer client it needs). The gateway routes each
 operation to a capable provider: attachments resolve over GeoServices even when
 features stream over gRPC, and temporal / `having` queries transparently fall
-back from gRPC to a time/having-capable provider. Every feature query client also
+back from gRPC to a time/having-capable provider. Only clients that match the
+source's identifiers are used. When `FeatureSource.Protocol` is set, every request for
+that source goes to that protocol: a missing client throws `HonuaConfigurationException`
+and a missing capability throws `NotSupportedException`. Every feature query client also
 exposes `QueryCapabilities` (`SupportsTimeFilter`, `SupportsHaving`,
 `SupportsStatistics`, `SupportsGroupBy`) so a tool can pick a provider up front
 instead of relying on routing.
@@ -107,7 +132,6 @@ builder.Services.AddHonua(o =>
     o.UseStac       = true;
     o.UseOgcRecords = true;
     o.UseScenes     = true;
-    o.UseStudio     = true;
     o.UseConsoleShare = true;
 
     // Or trim a default off if the app does not need it:
@@ -129,16 +153,20 @@ dotnet add package Honua.Sdk.Grpc --source honua
 dotnet add package Honua.Sdk.Admin --source honua
 dotnet add package Honua.Sdk.OgcFeatures --source honua
 dotnet add package Honua.Sdk.Processes --source honua
-dotnet add package Honua.Sdk.Studio --source honua
 dotnet add package Honua.Sdk.ConsoleShare --source honua
 ```
 
 ```csharp
+using Honua.Sdk.Admin.Extensions;
+using Honua.Sdk.ConsoleShare.Extensions;
+using Honua.Sdk.Grpc.Extensions;
+using Honua.Sdk.OgcFeatures.Extensions;
+using Honua.Sdk.Processes.Extensions;
+
 builder.Services.AddHonuaGrpc       (o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaAdmin      (o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaOgcFeatures(o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaProcesses  (o => o.BaseAddress = serverUri);
-builder.Services.AddHonuaStudio     (o => o.BaseAddress = serverUri);
 builder.Services.AddHonuaConsoleShare(o => o.BaseAddress = serverUri);
 ```
 

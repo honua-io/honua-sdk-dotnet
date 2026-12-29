@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Honua.Sdk.Abstractions.Data;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.Extensions;
@@ -66,7 +67,7 @@ public sealed class HonuaImageServerRasterDataClientTests
         Assert.Equal(-160.3, metadata.Extent!.MinX, precision: 4);
         Assert.Equal("4326", metadata.SpatialReference);
         Assert.Single(metadata.Bands);
-        Assert.Equal(0, metadata.Bands[0].BandIndex);
+        Assert.Equal(1, metadata.Bands[0].BandIndex);
         Assert.Equal(0.0, metadata.Bands[0].Minimum);
         Assert.Equal(4207.5, metadata.Bands[0].Maximum);
         Assert.Contains("Histograms", metadata.Capabilities);
@@ -107,7 +108,6 @@ public sealed class HonuaImageServerRasterDataClientTests
         {
             Source = new SpatialDataSource { ServiceId = "Elevation" },
             Extent = new FeatureBoundingBox { MinX = -158, MinY = 21, MaxX = -157, MaxY = 22, Crs = "4326" },
-            CellSize = 30,
         });
 
         Assert.Equal(
@@ -116,13 +116,12 @@ public sealed class HonuaImageServerRasterDataClientTests
         Assert.NotNull(form);
         Assert.Equal("json", form!["f"]);
         Assert.Equal("esriGeometryEnvelope", form["geometryType"]);
-        Assert.Equal("30,30", form["pixelSize"]);
         using var geometry = JsonDocument.Parse(form["geometry"]);
         Assert.Equal(-158, geometry.RootElement.GetProperty("xmin").GetDouble(), precision: 4);
         Assert.Equal(4326, geometry.RootElement.GetProperty("spatialReference").GetProperty("wkid").GetInt32());
 
         var band = Assert.Single(response.Bands);
-        Assert.Equal(0, band.BandIndex);
+        Assert.Equal(1, band.BandIndex);
         Assert.Equal(1.0, band.Minimum);
         Assert.Equal(9.0, band.Maximum);
         Assert.Equal(5.0, band.Mean);
@@ -160,7 +159,7 @@ public sealed class HonuaImageServerRasterDataClientTests
             Width = 512,
             Height = 256,
             Format = RasterWindowFormat.GeoTiff,
-            BandIndexes = [0, 1, 2],
+            BandIndexes = [1, 2, 3],
             ResamplingMethod = RasterResamplingMethod.Bilinear,
         });
 
@@ -199,6 +198,147 @@ public sealed class HonuaImageServerRasterDataClientTests
                 Height = 256,
             }));
     }
+
+    [Fact]
+    public async Task ReadWindowAsync_BandZero_ThrowsBecauseBandsStartAtOne()
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse("{}")));
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            client.ReadWindowAsync(new RasterWindowReadRequest
+            {
+                Source = new SpatialDataSource { ServiceId = "Elevation" },
+                Extent = new FeatureBoundingBox { MinX = 0, MinY = 0, MaxX = 1, MaxY = 1 },
+                Width = 1,
+                Height = 1,
+                BandIndexes = [0],
+            }));
+    }
+
+    [Fact]
+    public async Task GetCoverageStatisticsAsync_BandsAreSelected_ReturnsTheStatisticsOfThoseBands()
+    {
+        var client = CreateThreeBandStatisticsClient();
+
+        var response = await client.GetCoverageStatisticsAsync(SelectBands(3, 1));
+
+        Assert.Equal([(3, 30.0), (1, 10.0)], response.Bands.Select(band => (band.BandIndex, band.Mean!.Value)));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public async Task GetCoverageStatisticsAsync_BandDoesNotExist_Throws(int band)
+        => await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => CreateThreeBandStatisticsClient().GetCoverageStatisticsAsync(SelectBands(band)));
+
+    [Fact]
+    public async Task GetCoverageStatisticsAsync_BandZeroOfAServiceWithoutStatistics_Throws()
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse("""{ "statistics": [] }""")));
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.GetCoverageStatisticsAsync(SelectBands(0)));
+    }
+
+    [Theory]
+    [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]]}""", "EPSG:3857", "esriGeometryPolygon", 3857)]
+    [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]],"spatialReference":{"wkid":26904}}""", "EPSG:3857", "esriGeometryPolygon", 26904)]
+    [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]],"spatialReference":null}""", "EPSG:3857", "esriGeometryPolygon", 3857)]
+    [InlineData("""{"rings":[[[0,0],[10,0],[0,10],[0,0]]],"spatialReference":{}}""", "EPSG:3857", "esriGeometryPolygon", 3857)]
+    [InlineData("""{"xmin":0,"ymin":0,"xmax":10,"ymax":10}""", null, "esriGeometryEnvelope", null)]
+    public async Task GetCoverageStatisticsAsync_AreaOfInterest_IsSent(string area, string? crs, string geometryType, int? wkid)
+    {
+        Dictionary<string, string>? form = null;
+        var client = CreateClient(async (request, cancellationToken) =>
+        {
+            form = await ReadFormAsync(request, cancellationToken);
+            return JsonResponse("""{ "statistics": [{ "mean": 10.0 }] }""");
+        });
+
+        await client.GetCoverageStatisticsAsync(Statistics() with { AreaOfInterest = AreaOf(area) with { Crs = crs } });
+
+        Assert.Equal(geometryType, form!["geometryType"]);
+        var sent = JsonNode.Parse(form["geometry"])!.AsObject();
+        Assert.Equal(wkid, sent["spatialReference"]?["wkid"]!.GetValue<int>());
+        Assert.All(
+            JsonNode.Parse(area)!.AsObject().Where(member => member.Key != "spatialReference"),
+            member => Assert.True(JsonNode.DeepEquals(member.Value, sent[member.Key])));
+    }
+
+    public static TheoryData<string, RasterCoverageStatisticsRequest> RefusedStatistics() => new()
+    {
+        { "Filter", Statistics() with { Filter = "value > 3" } },
+        { "CellSize", Statistics() with { CellSize = 30 } },
+        { "Percentiles", Statistics() with { Percentiles = [95] } },
+        { "ResamplingMethod", Statistics() with { ResamplingMethod = RasterResamplingMethod.Nearest } },
+        { "'Median'", Statistics() with { StatisticTypes = [SpatialDataStatisticType.Mean, SpatialDataStatisticType.Median] } },
+        { "not both", Statistics() with { Extent = new FeatureBoundingBox { MinX = 0, MinY = 0, MaxX = 1, MaxY = 1 }, AreaOfInterest = AreaOf("""{"rings":[]}""") } },
+        { "esriGeometryPoint", Statistics() with { AreaOfInterest = AreaOf("""{"x":1,"y":2}""") } },
+        { "'Contains'", Statistics() with { AreaOfInterest = AreaOf("""{"rings":[]}""") with { Relationship = FeatureSpatialRelationship.Contains } } },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedStatistics), DisableDiscoveryEnumeration = true)]
+    public async Task GetCoverageStatisticsAsync_OptionTheServiceDoesNotHave_IsRefusedByName(string name, RasterCoverageStatisticsRequest request)
+    {
+        var client = CreateClient((_, _) => throw new InvalidOperationException("No request must be sent."));
+
+        var refusal = await Assert.ThrowsAsync<NotSupportedException>(() => client.GetCoverageStatisticsAsync(request));
+
+        Assert.Contains(name, refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetCoverageStatisticsAsync_StatisticsThatTheServiceReturns_AreAccepted()
+    {
+        var response = await CreateThreeBandStatisticsClient().GetCoverageStatisticsAsync(
+            Statistics() with { StatisticTypes = [SpatialDataStatisticType.Mean, SpatialDataStatisticType.StandardDeviation] });
+
+        Assert.Equal(3, response.Bands.Count);
+    }
+
+    [Fact]
+    public async Task GetCoverageStatisticsAsync_ReturnsTheHistogramOfTheSelectedBand()
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse(
+            """{"statistics":[{"mean":1},{"mean":2}],"histograms":[{"size":2,"min":0,"max":4,"counts":[9,9]},{"size":3,"min":-0.5,"max":2.5,"counts":[1,0,7]}]}""")));
+
+        var histogram = Assert.Single((await client.GetCoverageStatisticsAsync(SelectBands(2))).Bands).Histogram!;
+
+        Assert.Equal((-0.5, 2.5), (histogram.Minimum, histogram.Maximum));
+        Assert.Equal([1L, 0L, 7L], histogram.Counts);
+    }
+
+    [Fact]
+    public async Task ReadWindowAsync_ResamplingMethodTheServiceDoesNotHave_IsRefused()
+    {
+        var client = CreateClient((_, _) => throw new InvalidOperationException("No request expected."));
+
+        var refusal = await Assert.ThrowsAsync<NotSupportedException>(() => client.ReadWindowAsync(new RasterWindowReadRequest
+        {
+            Source = new SpatialDataSource { ServiceId = "Elevation" },
+            Extent = new FeatureBoundingBox { MinX = 0, MinY = 0, MaxX = 1, MaxY = 1 },
+            Width = 1,
+            Height = 1,
+            ResamplingMethod = RasterResamplingMethod.Average,
+        }));
+
+        Assert.Contains("Average", refusal.Message, StringComparison.Ordinal);
+    }
+
+    private static RasterCoverageStatisticsRequest Statistics() => new() { Source = new SpatialDataSource { ServiceId = "Elevation" } };
+
+    private static FeatureSpatialFilter AreaOf(string geometry) => new() { Geometry = JsonElement.Parse(geometry) };
+
+    private static RasterCoverageStatisticsRequest SelectBands(params int[] bands) => new()
+    {
+        Source = new SpatialDataSource { ServiceId = "Elevation" },
+        BandIndexes = bands,
+    };
+
+    private static HonuaImageServerRasterDataClient CreateThreeBandStatisticsClient()
+        => CreateClient((_, _) => Task.FromResult(JsonResponse(
+            """{ "statistics": [{ "mean": 10.0 }, { "mean": 20.0 }, { "mean": 30.0 }] }""")));
 
     private static HonuaImageServerRasterDataClient CreateClient(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)

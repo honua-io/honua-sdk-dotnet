@@ -172,6 +172,9 @@ if (rollbackPlan.State == "Supported")
 }
 ```
 
+`QueryAsOfAsync` returns at most `Limit` feature states: 1,000 when you set none, and never more than 10,000. The server
+has no next page for it, so check `MayBeIncomplete` before you treat a result as the whole layer.
+
 ## H3 Hexagonal Spatial Aggregation (`QueryH3Async`)
 
 H3 cell aggregation is available on both OGC API Features (`IHonuaOgcFeaturesClient.QueryH3Async`)
@@ -201,7 +204,7 @@ var fsCells = await featureServerClient.QueryH3Async(
 ```
 
 When a FeatureServer H3 query URL exceeds the GET length threshold, the client falls back to a POST
-form request automatically.
+form request automatically. The aggregation always reads the default version: Honua Server refuses `gdbVersion` on `queryH3`.
 
 ## WebSocket Feature Streams (`HonuaFeatureStreamClient`)
 
@@ -220,27 +223,55 @@ await using var streamClient = new HonuaFeatureStreamClient(new HonuaFeatureStre
     ApiKey = apiKey,
 });
 
-var connection = await streamClient.ConnectAsync(
-    new FeatureStreamConnectRequest
-    {
-        ClientId = "ops-worker-1",
-        Subscriptions =
-        [
-            new FeatureStreamSubscribeRequest
-            {
-                SubscriptionId = "open-parcels",
-                Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
-                Filter = "status = 'open'",
-            },
-        ],
-    },
+var openParcels = new FeatureStreamSubscribeRequest
+{
+    SubscriptionId = "open-parcels",
+    Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
+    Filter = "status = 'open'",
+};
+
+await streamClient.ConnectAsync(
+    new FeatureStreamConnectRequest { ClientId = "ops-worker-1", Subscriptions = [openParcels] },
     cancellationToken);
 
-await foreach (var featureEvent in streamClient.ReadEventsAsync(cancellationToken))
+await foreach (var featureEvent in streamClient.SubscribeAsync(openParcels, cancellationToken))
 {
     Console.WriteLine($"#{featureEvent.SequenceNumber} {featureEvent.Kind} {featureEvent.FeatureId}");
 }
 ```
+
+A subscription passed to `ConnectAsync` or `ReconnectAsync` starts at once. Its events are kept until `SubscribeAsync`
+is called with the same `SubscriptionId`, so read every subscription you pass: with the default `Wait` mode, one that
+nobody reads holds up the others once its buffer is full.
+
+`FeatureStreamBackpressureOptions.Mode` decides what happens when events arrive faster than you read them:
+
+| Mode | When the buffer is full |
+| --- | --- |
+| `Wait` (default) | The connection stops reading until there is room. |
+| `Reject` | The subscription fails with the error code `buffer-overflow` after its buffered events. Resume from the last `ResumeToken`. |
+| `DropOldest`, `DropNewest` | An event is dropped, and the next one you read has the count in `DroppedEventCount`. |
+
+The client asks a quiet server for a heartbeat after half of `HeartbeatTimeout`, or after
+`FeatureStreamConnectRequest.HeartbeatInterval` when that is shorter. A server that sends nothing for
+`HeartbeatTimeout` fails the connection with the error code `heartbeat-timeout`, and subscriptions then reconnect and
+resume as after any lost connection.
+
+`SequenceNumber` and `SequenceToken` name a stored change and rise across reconnects. To start again after the last
+change you processed, pass either one as `StartAfterSequenceNumber` or `StartAfterSequenceToken`. `EventId` is for logs only.
+Without either, a stream starts at the newest change, also when the connection is lost before the first change arrives.
+
+When the server can no longer replay from that place, it sends an `Error` event with the details `retention` and then the
+current rows as `Insert` events without a sequence. Call `Reset` on a duplicate filter that you keep, because a restored
+database can continue with lower sequence numbers. A connection lost before the last row makes the client ask for all rows again.
+The server cannot send the current rows to a subscription with a `Filter`, `Bbox` or `TimeFilter`, or to a user who may read only some rows: it sends an `Error` event with the
+details `invalid-subscription` and no changes. Read the layer again and start a subscription without a stored place.
+
+`ConnectAsync` and `ReconnectAsync` replace the current connection. Running readers subscribe again on the new one and
+continue after their last change. `Heartbeat.ResumeToken` and the token of the connection never pass a change that a reader
+has received and not taken yet. They are empty while a reader has unread rows of a snapshot, because only a new
+snapshot brings those back. One token cannot name the places of several subscriptions: when they start at different
+places, store the `ResumeToken` of the last change of each one and pass it as its `StartAfterSequenceToken`. The resume token of `ReconnectAsync` applies only to the `Subscriptions` in the same request.
 
 Pair `HonuaFeatureStreamClient` with `FeatureStreamEventBuffer` (in `Honua.Sdk.Abstractions`) to
 reject duplicate or stale sequences and persist the latest resume token for `ReconnectAsync`.

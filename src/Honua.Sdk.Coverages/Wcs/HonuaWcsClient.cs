@@ -105,9 +105,9 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
         var descriptions = await DescribeCoverageAsync([coverageId], serviceId, cancellationToken).ConfigureAwait(false);
         if (descriptions.Count == 0)
         {
-            throw new HonuaWcsException(
-                HttpStatusCode.NotFound,
-                $"WCS DescribeCoverage returned no description for coverage '{coverageId}'.");
+            throw new HonuaOwsException(
+                $"WCS DescribeCoverage returned no description for coverage '{coverageId}'.",
+                HonuaHttpFailure.FromClient(HonuaFailureKind.NotFound, "coverage_not_described"));
         }
 
         return descriptions[0];
@@ -158,9 +158,8 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
         }
 
         var url = ResolveEndpointPath(request.ServiceId) + WcsQueryBuilder.BuildGetCoverageQuery(request);
-        var response = await _http.GetAsync(
+        var response = await _http.GetOrFailAsync(
             CreateRequestUri(url),
-            HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
@@ -220,78 +219,34 @@ public sealed partial class HonuaWcsClient : IHonuaWcsClient, IHonuaRasterDataCl
 
     private async Task<string> GetXmlStringAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
 
-        if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode, body))
-        {
-            throw CoverageErrorHelper.CreateBudgetException(response, body);
-        }
-
-        var report = WcsXmlParser.TryParseExceptionReport(body);
-        if (report is not null)
-        {
-            throw CreateWcsException(response, report, body);
-        }
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HonuaWcsException(
-                response.StatusCode,
-                $"WCS request failed with status {(int)response.StatusCode}.",
-                new HonuaWcsErrorDetails
-                {
-                    ResponseBody = body,
-                    FailureReceipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body),
-                });
-        }
-
+        EnsureNoFailure(response, body);
         return body;
     }
 
     private static void ThrowForFailure(HttpResponseMessage response, string body, string? expectedFormat)
+    {
+        EnsureNoFailure(response, body);
+        var actual = response.Content.Headers.ContentType?.MediaType ?? "unknown";
+        throw OwsFailures.Reader.Invalid($"Expected coverage format '{expectedFormat}' but received '{actual}'.", body);
+    }
+
+    private static void EnsureNoFailure(HttpResponseMessage response, string body)
     {
         if (CoverageErrorHelper.IsBudgetExceeded(response.StatusCode, body))
         {
             throw CoverageErrorHelper.CreateBudgetException(response, body);
         }
 
-        var report = WcsXmlParser.TryParseExceptionReport(body);
-        if (report is not null)
+        if (WcsXmlParser.TryParseExceptionReport(body) is { } report)
         {
-            throw CreateWcsException(response, report, body);
+            throw OwsFailures.Reported(response, body, new OwsReport(report.ExceptionCode, report.ExceptionText, report.Locator));
         }
 
-        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
-        if (expectedFormat is not null)
-        {
-            var actual = response.Content.Headers.ContentType?.MediaType ?? "unknown";
-            throw new HonuaWcsException(
-                response.StatusCode,
-                $"Expected coverage format '{expectedFormat}' but received '{actual}'.",
-                new HonuaWcsErrorDetails { ResponseBody = body, FailureReceipt = receipt });
-        }
-
-        throw new HonuaWcsException(
-            response.StatusCode,
-            $"WCS request failed with status {(int)response.StatusCode}.",
-            new HonuaWcsErrorDetails { ResponseBody = body, FailureReceipt = receipt });
+        OwsFailures.EnsureSuccess(response, body, "WCS");
     }
-
-    private static HonuaWcsException CreateWcsException(
-        HttpResponseMessage response,
-        WcsExceptionReport report,
-        string body)
-        => new(
-            response.StatusCode,
-            report.ExceptionText ?? $"WCS exception: {report.ExceptionCode}",
-            new HonuaWcsErrorDetails
-            {
-                ResponseBody = body,
-                ExceptionCode = report.ExceptionCode,
-                Locator = report.Locator,
-                FailureReceipt = HonuaFailureReceiptFactory.FromOwsResponse(response, body, report.ExceptionCode),
-            });
 
     private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 

@@ -23,7 +23,7 @@ public sealed partial class HonuaFeatureServerClient
         var basePath = $"{ServicePath(serviceId)}/{layerId}/queryH3";
         var url = basePath + BuildQueryString(parameters);
         var body = url.Length > PostFallbackThreshold
-            ? await PostFormAsync(basePath, parameters, cancellationToken).ConfigureAwait(false)
+            ? await PostQueryAsync(basePath, parameters, cancellationToken).ConfigureAwait(false)
             : await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
         return DeserializeQueryResponse(body);

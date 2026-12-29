@@ -45,11 +45,7 @@ internal static class XlsFormCells
             var tokens = Tokenizer.Tokenize(expression);
             var parser = new Parser(tokens, ValidateFunction,
                 name => throw new ExpressionEvaluationException($"Field reference '{name}' must use ${{name}} syntax."));
-            var tree = parser.ParseExpression();
-            if (tree.TreeDepth > ExpressionEvaluator.MaxDepth)
-            {
-                throw new ExpressionEvaluationException("Expression evaluation tree is too deep.");
-            }
+            parser.ParseExpression();
             parser.ExpectEnd();
         }
         catch (ExpressionEvaluationException ex)

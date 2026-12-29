@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Authentication;
 
 namespace Honua.Sdk.Admin.Models;
 
@@ -111,6 +113,14 @@ public sealed record CreateOidcProviderRequest
     /// </summary>
     [JsonPropertyName("enabled")]
     public bool Enabled { get; init; } = true;
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("CreateOidcProviderRequest { ");
+        (this with { ClientSecret = HonuaAuthenticationSupport.RedactSecret(ClientSecret) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>
@@ -147,6 +157,14 @@ public sealed record UpdateOidcProviderRequest
     /// </summary>
     [JsonPropertyName("enabled")]
     public bool? Enabled { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("UpdateOidcProviderRequest { ");
+        (this with { ClientSecret = HonuaAuthenticationSupport.RedactSecret(ClientSecret) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>

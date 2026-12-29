@@ -64,6 +64,115 @@ public sealed class FlatGeobufReaderTests
         Assert.Equal("Indexed Park", set.Features[0].Attributes["name"].GetString());
     }
 
+    [Fact]
+    public async Task Query_ComparesADateTimeColumnAsTimes()
+    {
+        using var file = new MemoryStream();
+        file.Write([0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62, 0x00]);
+        WriteLengthPrefixed(file, BuildFlatGeobufHeaderMessage(indexNodeSize: 0, FlatGeobufColumnType.DateTime));
+        WriteLengthPrefixed(file, BuildFlatGeobufPointFeatureMessage(-122, 37, 1, "2026-01-01T05:00:00+05:00"));
+        WriteLengthPrefixed(file, BuildFlatGeobufPointFeatureMessage(-122, 37, 2, "2026-01-01T01:00:00Z"));
+        file.Position = 0;
+
+        var rows = await VectorPayloadReaders.ReadAsync(
+            file, VectorPayloadFormat.FlatGeobuf, new VectorPayloadReadOptions { Query = new VectorPayloadQuery { OrderBy = "name" } });
+
+        Assert.Equal([1, 2], rows.Features.Select(row => row.Attributes["id"].GetInt32()));
+    }
+
+    [Theory]
+    [InlineData(64)]
+    [InlineData(10)]
+    public async Task ReadAsync_CollectionsInsideCollections_AreRead(int depth)
+    {
+        var geometry = await ReadGeometryAsync(builder => NestCollections(builder, depth));
+
+        Assert.Equal(new Coordinate(1, 2), Assert.Single(geometry!.Coordinates));
+    }
+
+    [Fact]
+    public async Task ReadAsync_CollectionsNestedTooDeep_AreRefused()
+        => await Assert.ThrowsAsync<NotSupportedException>(() => ReadGeometryAsync(static builder => NestCollections(builder, 70)));
+
+    [Fact]
+    public async Task ReadAsync_PartsThatAreReadAgainAndAgain_AreInvalid()
+        => await Assert.ThrowsAsync<InvalidDataException>(() => ReadGeometryAsync(static builder =>
+        {
+            var geometry = CreatePoint(builder);
+            for (var level = 0; level < 40; level++)
+            {
+                var twice = builder.CreateOffsetVector([geometry, geometry]);
+                geometry = builder.CreateTable(8, [Field.Offset(7, twice), Field.Byte(6, (byte)FlatGeobufGeometryType.GeometryCollection)]);
+            }
+
+            return geometry;
+        }));
+
+    [Theory]
+    [InlineData(FlatGeobufGeometryType.MultiPolygon)]
+    [InlineData(FlatGeobufGeometryType.CurvePolygon)]
+    public async Task ReadAsync_PositionsWithoutTheParts_AreInvalid(FlatGeobufGeometryType type)
+        => await Assert.ThrowsAsync<InvalidDataException>(() => ReadGeometryAsync(builder => builder.CreateTable(
+            8, [Field.Offset(1, builder.CreateDoubleVector([0, 0, 1, 0, 1, 1, 0, 0])), Field.Byte(6, (byte)type)])));
+
+    [Fact]
+    public async Task FileCutBetweenFeatures_IsInvalid()
+    {
+        using var file = new MemoryStream();
+        file.Write([0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62, 0x00]);
+        WriteLengthPrefixed(file, BuildFlatGeobufHeaderMessage(indexNodeSize: 0));
+
+        file.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => FlatGeobufVectorPayloadReader.Instance.ReadAsync(file));
+        file.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(async () =>
+        {
+            await foreach (var feature in FlatGeobufVectorPayloadReader.ReadStreamingAsync(file))
+            {
+                Assert.Fail($"The file holds no feature, but {feature.Id} was read.");
+            }
+        });
+    }
+
+    [Fact]
+    public async Task ReadAsync_PartOfAnotherType_IsInvalid()
+        => await Assert.ThrowsAsync<InvalidDataException>(() => ReadGeometryAsync(
+            static builder => CreateParent(builder, FlatGeobufGeometryType.MultiCurve, CreatePoint(builder))));
+
+    [Fact]
+    public async Task ReadAsync_PartsOfAnUnknownType_AreRefused()
+        => await Assert.ThrowsAsync<NotSupportedException>(() => ReadGeometryAsync(
+            static builder => CreateParent(builder, (FlatGeobufGeometryType)200, CreatePoint(builder))));
+
+    private static async Task<NetTopologySuite.Geometries.Geometry?> ReadGeometryAsync(Func<BackwardFlatBufferBuilder, int> createGeometry)
+    {
+        var builder = new BackwardFlatBufferBuilder();
+        var feature = builder.Finish(builder.CreateTable(2, [Field.Offset(0, createGeometry(builder))]));
+        using var file = new MemoryStream();
+        file.Write([0x66, 0x67, 0x62, 0x03, 0x66, 0x67, 0x62, 0x00]);
+        WriteLengthPrefixed(file, BuildFlatGeobufHeaderMessage(indexNodeSize: 0));
+        WriteLengthPrefixed(file, feature);
+        file.Position = 0;
+        return Assert.Single((await FlatGeobufVectorPayloadReader.Instance.ReadAsync(file)).Features).Geometry;
+    }
+
+    private static int NestCollections(BackwardFlatBufferBuilder builder, int depth)
+    {
+        var geometry = CreatePoint(builder);
+        for (var level = 0; level < depth; level++)
+        {
+            geometry = CreateParent(builder, FlatGeobufGeometryType.GeometryCollection, geometry);
+        }
+
+        return geometry;
+    }
+
+    private static int CreatePoint(BackwardFlatBufferBuilder builder)
+        => builder.CreateTable(8, [Field.Offset(1, builder.CreateDoubleVector([1, 2])), Field.Byte(6, (byte)FlatGeobufGeometryType.Point)]);
+
+    private static int CreateParent(BackwardFlatBufferBuilder builder, FlatGeobufGeometryType type, int part)
+        => builder.CreateTable(8, [Field.Offset(7, builder.CreateOffsetVector([part])), Field.Byte(6, (byte)type)]);
+
     private static byte[] BuildSyntheticFlatGeobuf()
     {
         using var output = new MemoryStream();
@@ -73,13 +182,14 @@ public sealed class FlatGeobufReaderTests
         return output.ToArray();
     }
 
-    private static byte[] BuildFlatGeobufHeaderMessage(ushort indexNodeSize)
+    private static byte[] BuildFlatGeobufHeaderMessage(
+        ushort indexNodeSize, FlatGeobufColumnType nameType = FlatGeobufColumnType.Utf8String)
     {
         var b = new BackwardFlatBufferBuilder();
         var col0Name = b.CreateString("id");
         var col0 = b.CreateTable(2, [Field.Offset(0, col0Name), Field.Byte(1, (byte)FlatGeobufColumnType.Int32)]);
         var col1Name = b.CreateString("name");
-        var col1 = b.CreateTable(2, [Field.Offset(0, col1Name), Field.Byte(1, (byte)FlatGeobufColumnType.Utf8String)]);
+        var col1 = b.CreateTable(2, [Field.Offset(0, col1Name), Field.Byte(1, (byte)nameType)]);
         var columnsVec = b.CreateOffsetVector([col0, col1]);
 
         var orgStr = b.CreateString("EPSG");

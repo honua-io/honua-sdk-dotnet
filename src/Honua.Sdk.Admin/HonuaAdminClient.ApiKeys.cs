@@ -20,18 +20,18 @@ public sealed partial class HonuaAdminClient
         ArgumentNullException.ThrowIfNull(request);
         return await PostAsync($"{ApiPrefix}/api-keys/", request, HonuaAdminJsonContext.Default.CreateAdminApiKeyRequest,
             HonuaAdminJsonContext.Default.ApiResponseAdminApiKeySecretResponse, cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned no created API key.", "CreateApiKey");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned no created API key.", "CreateApiKey");
     }
 
     /// <summary>Rotates an API key and returns its new secret once.</summary>
     public async Task<AdminApiKeySecretResponse> RotateApiKeyAsync(Guid id, CancellationToken cancellationToken = default)
         => await PostAsync($"{ApiPrefix}/api-keys/{id:D}/rotate", HonuaAdminJsonContext.Default.ApiResponseAdminApiKeySecretResponse, cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned no rotated API key.", "RotateApiKey");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned no rotated API key.", "RotateApiKey");
 
     /// <summary>Revokes an API key.</summary>
     public async Task<AdminApiKeyResponse> RevokeApiKeyAsync(Guid id, CancellationToken cancellationToken = default)
         => await PostAsync($"{ApiPrefix}/api-keys/{id:D}/revoke", HonuaAdminJsonContext.Default.ApiResponseAdminApiKeyResponse, cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned no revoked API key.", "RevokeApiKey");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned no revoked API key.", "RevokeApiKey");
 
     /// <summary>Replaces an API key's referrer and IP restrictions; an omitted or empty list clears that restriction.</summary>
     public async Task<AdminApiKeyResponse> UpdateApiKeyRestrictionsAsync(
@@ -43,7 +43,7 @@ public sealed partial class HonuaAdminClient
             Content = JsonContent.Create(restrictions, HonuaAdminJsonContext.Default.UpdateAdminApiKeyRestrictionsRequest)
         };
         return await SendEnvelopeAsync(request, HonuaAdminJsonContext.Default.ApiResponseAdminApiKeyResponse, cancellationToken).ConfigureAwait(false)
-            ?? throw new HonuaAdminOperationException("Server returned no updated API key.", "UpdateApiKeyRestrictions");
+            ?? throw HonuaAdminOperationException.ForWrite("Server returned no updated API key.", "UpdateApiKeyRestrictions");
     }
 
     /// <summary>Gets the kind, permissions and authentication state the server applies to an API key.</summary>

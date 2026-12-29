@@ -49,7 +49,8 @@ SERVER_REPOSITORY = "ghcr.io/honua-io/honua-server"
 NUGET_ORG = "https://api.nuget.org/v3/index.json"
 RELEASE_MANIFEST = "repos/honua-io/honua-release/contents/platform-manifest.yaml?ref=trunk"
 FIXTURE_PATH = "tests/seed/base-schema.sql"
-CANONICAL_QUERY_MAJOR_VERSION = 6
+OLDEST_CERTIFIABLE_MAJOR_VERSION = 6
+PIN_DOCUMENTATION = ROOT / "conformance" / "PINS.md"
 PIN_FIELDS = (
     "sdkPackageId",
     "sdkPackageVersion",
@@ -145,11 +146,13 @@ def validate_identity(args: argparse.Namespace, pins: dict[str, Any]) -> None:
             raise ValueError("release fixture revision does not match the candidate pin")
 
 
-def _consumer_define_constants(pins: dict[str, Any]) -> str:
-    major_version = int(pins["sdkPackageVersion"].split(".", 1)[0])
-    if major_version < CANONICAL_QUERY_MAJOR_VERSION:
-        return "\n    <DefineConstants>$(DefineConstants);HONUA_SDK_PRE_6_0</DefineConstants>"
-    return ""
+def require_certifiable_package(pins: dict[str, Any]) -> None:
+    """Refuse a package whose public API the certification tests cannot compile against."""
+    version = pins["sdkPackageVersion"]
+    if int(version.split(".", 1)[0]) < OLDEST_CERTIFIABLE_MAJOR_VERSION:
+        raise ValueError(
+            f"{pins['sdkPackageId']} {version} predates the query API these tests use; "
+            f"certify version {OLDEST_CERTIFIABLE_MAJOR_VERSION}.0.0 or later")
 
 
 def _write_consumer(directory: Path, pins: dict[str, Any]) -> Path:
@@ -167,7 +170,6 @@ def _write_consumer(directory: Path, pins: dict[str, Any]) -> Path:
         f'    <Compile Include="{source}/*.cs" Link="{source.name}/%(Filename)%(Extension)" />'
         for source in sources
     )
-    define_constants = _consumer_define_constants(pins)
     project.write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -175,7 +177,7 @@ def _write_consumer(directory: Path, pins: dict[str, Any]) -> Path:
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <NoWarn>CS1591</NoWarn>{define_constants}
+    <NoWarn>CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="{pins['sdkPackageId']}" Version="[{pins['sdkPackageVersion']}]" />
@@ -272,6 +274,7 @@ def restore_failure_message(output: str, package_present: bool, server_sha: str)
 
 def prepare(args: argparse.Namespace, pins: dict[str, Any]) -> dict[str, str]:
     validate_identity(args, pins)
+    require_certifiable_package(pins)
     project = _write_consumer(args.output, pins)
     packages = args.output / "packages"
     command = [
@@ -782,6 +785,14 @@ def write_pins(path: Path, pins: dict[str, Any]) -> None:
     path.write_text(json.dumps(ordered, indent=2) + "\n", encoding="utf-8")
 
 
+def update_pin_documentation(path: Path, previous: dict[str, Any], updated: dict[str, Any]) -> None:
+    """Keep the server named in the pin documentation equal to the pin file."""
+    text = path.read_text(encoding="utf-8")
+    for field in ("serverImageDigest", "serverSourceSha"):
+        text = text.replace(previous[field], updated[field])
+    path.write_text(text, encoding="utf-8")
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--pins", type=Path, default=DEFAULT_PINS)
@@ -841,6 +852,7 @@ def main(argv: list[str] | None = None) -> int:
             updated, changed = follow_release_manifest(pins, LiveSources())
             if changed:
                 write_pins(args.pins, updated)
+                update_pin_documentation(PIN_DOCUMENTATION, pins, updated)
                 print(
                     f"updated {args.pins} to {updated['sdkPackageId']} {updated['sdkPackageVersion']} "
                     f"{updated['sdkPackageDigest']} {updated['sdkSourceSha']}"

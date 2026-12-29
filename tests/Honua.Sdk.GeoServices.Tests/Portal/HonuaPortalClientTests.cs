@@ -78,6 +78,40 @@ public sealed class HonuaPortalClientTests
     }
 
     [Fact]
+    public async Task Request_ThatStillWaitsForAToken_IsASignInFailure()
+    {
+        var origin = new Uri("https://honua.example");
+        var options = new HonuaPortalClientOptions
+        {
+            BaseAddress = origin,
+            BearerTokenProvider = _ => throw new HttpRequestException("The identity provider is down."),
+        };
+        using var http = new HttpClient(new HonuaPortalAuthHandler(options, origin, new MockHttpHandler(_ => throw new InvalidOperationException())))
+        {
+            BaseAddress = origin,
+        };
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => new HonuaPortalClient(http).SearchAsync(new() { Query = "parks" }));
+
+        Assert.Equal(("sign_in_failed", false), (failure.MachineCode, failure.WriteMayHaveCommitted));
+    }
+
+    [Fact]
+    public async Task GenerateTokenAsync_UnreadableAnswer_IsNotKeptOnTheException()
+    {
+        using var handler = new MockHttpHandler(_ => Task.FromResult(JsonResponse("""{"token":"tok-123","expires":""")));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example") };
+        var client = new HonuaPortalClient(http);
+
+        var failure = await Assert.ThrowsAsync<HonuaPortalException>(() =>
+            client.GenerateTokenAsync(new PortalGenerateTokenRequest { Username = "alice", Password = "secret" }));
+
+        Assert.Null(failure.ResponseBody);
+        Assert.Null(failure.InnerException);
+        Assert.Equal("The Portal generateToken response is not readable.", failure.Message);
+    }
+
+    [Fact]
     public async Task GenerateTokenAsync_RefererBinding_UsesExplicitOrDefaultOriginReferer()
     {
         var bodies = new List<string>();
@@ -302,7 +336,9 @@ public sealed class HonuaPortalClientTests
             Timeout = TimeSpan.FromMilliseconds(50),
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetInfoAsync());
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetInfoAsync());
+        Assert.Equal(HonuaFailureKind.Timeout, failure.FailureKind);
+        Assert.Contains("client option Timeout (50 ms)", failure.Message, StringComparison.Ordinal);
     }
 
     private sealed class StalledBodyHttpContent : HttpContent

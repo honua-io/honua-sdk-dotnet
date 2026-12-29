@@ -39,7 +39,6 @@ internal static class GeoServicesNamedClientRegistration
         {
             var options = GetOptions(sp, name);
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaGeoServicesClientOptions>(
             GetOptions(sp, name), "geoservices", HonuaGeoServicesClientOptions.ValidateBaseAddress));
@@ -49,7 +48,7 @@ internal static class GeoServicesNamedClientRegistration
 
         httpBuilder.ConfigureNamedHonuaRestHttpClient(
             name,
-            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, ConfigureRetry));
+            new HonuaNamedHttpOptions<HonuaGeoServicesClientOptions>(snapshot, new(ConfigureRetry, GeoServicesRetryPolicy.IsRetryableRequest)));
         return services;
     }
 

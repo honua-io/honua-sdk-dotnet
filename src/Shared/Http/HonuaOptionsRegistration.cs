@@ -99,6 +99,7 @@ internal static class HonuaOptionsRegistration
 
         TryReadUri(section, nameof(HonuaClientOptionsBase.BaseAddress), uri => target.BaseAddress = uri);
         TryReadTimeSpan(section, nameof(HonuaClientOptionsBase.Timeout), value => target.Timeout = value);
+        TryReadTimeSpan(section, nameof(HonuaClientOptionsBase.TotalTimeout), value => target.TotalTimeout = value);
         TryReadBool(section, nameof(HonuaClientOptionsBase.EnableRetry), value => target.EnableRetry = value);
         TryReadInt(section, nameof(HonuaClientOptionsBase.MaxRetryAttempts), value => target.MaxRetryAttempts = value);
         TryReadInt(section, nameof(HonuaClientOptionsBase.RetryCount), value => target.RetryCount = value);
@@ -242,7 +243,7 @@ internal static class HonuaOptionsRegistration
         return string.IsNullOrWhiteSpace(raw) ? null : raw;
     }
 
-    private static void TryReadUri(IConfigurationSection section, string key, Action<Uri> assign)
+    public static void TryReadUri(IConfigurationSection section, string key, Action<Uri> assign)
     {
         var raw = section[key];
         if (string.IsNullOrWhiteSpace(raw))
@@ -258,7 +259,19 @@ internal static class HonuaOptionsRegistration
         assign(uri);
     }
 
-    private static void TryReadBool(IConfigurationSection section, string key, Action<bool> assign)
+    public static Uri[] ReadUris(IConfigurationSection section, string key)
+    {
+        var uris = new List<Uri>();
+        var values = section.GetSection(key);
+        foreach (var child in values.GetChildren())
+        {
+            TryReadUri(values, child.Key, uris.Add);
+        }
+
+        return uris.ToArray();
+    }
+
+    public static void TryReadBool(IConfigurationSection section, string key, Action<bool> assign)
     {
         var raw = section[key];
         if (string.IsNullOrWhiteSpace(raw))
@@ -314,7 +327,7 @@ internal static class HonuaOptionsRegistration
         assign(parsed);
     }
 
-    private static void TryReadTimeSpan(IConfigurationSection section, string key, Action<TimeSpan> assign)
+    public static void TryReadTimeSpan(IConfigurationSection section, string key, Action<TimeSpan> assign)
     {
         var raw = section[key];
         if (string.IsNullOrWhiteSpace(raw))
@@ -330,7 +343,7 @@ internal static class HonuaOptionsRegistration
         assign(parsed);
     }
 
-    private static string[]? ReadScopes(IConfigurationSection section)
+    public static string[]? ReadScopes(IConfigurationSection section)
     {
         var scopesSection = section.GetSection(nameof(IHonuaAuthenticationOptions.AuthenticationScopes));
         if (!scopesSection.Exists())

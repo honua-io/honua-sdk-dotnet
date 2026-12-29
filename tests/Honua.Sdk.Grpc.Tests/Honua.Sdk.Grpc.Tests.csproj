@@ -30,4 +30,9 @@
     <None Include="Fixtures\Json\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\ExpectedFailure.cs" Link="Fixtures\ExpectedFailure.cs" />
+    <Compile Include="..\Shared\CrsSpellingTable.cs" Link="Fixtures\CrsSpellingTable.cs" />
+  </ItemGroup>
+
 </Project>

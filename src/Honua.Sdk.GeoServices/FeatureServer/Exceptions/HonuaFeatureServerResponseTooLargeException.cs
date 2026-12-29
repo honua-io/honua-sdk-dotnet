@@ -1,7 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
+
+using Honua.Sdk.Abstractions;
 
 namespace Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 
@@ -10,7 +11,7 @@ namespace Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 /// <see cref="HonuaFeatureServerClientOptions.MaxResponseBytes"/>. The body is abandoned once the ceiling is
 /// crossed, or before any byte is read when <c>Content-Length</c> already declares a larger body.
 /// </summary>
-public sealed class HonuaFeatureServerResponseTooLargeException : Honua.Sdk.Abstractions.HonuaException
+public sealed class HonuaFeatureServerResponseTooLargeException : HonuaHttpException
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="HonuaFeatureServerResponseTooLargeException"/> class.
@@ -37,32 +38,18 @@ public sealed class HonuaFeatureServerResponseTooLargeException : Honua.Sdk.Abst
     }
 
     internal HonuaFeatureServerResponseTooLargeException(
-        HttpStatusCode statusCode,
+        HonuaHttpFailure failure,
         Uri? requestUri,
         long maxResponseBytes,
         long? declaredContentLength)
         : base(declaredContentLength is { } declared
             ? $"FeatureServer response declares {declared} bytes, exceeding the {maxResponseBytes}-byte limit."
-            : $"FeatureServer response exceeded the {maxResponseBytes}-byte limit.")
+            : $"FeatureServer response exceeded the {maxResponseBytes}-byte limit.", failure)
     {
-        StatusCode = statusCode;
         RequestUri = requestUri;
         MaxResponseBytes = maxResponseBytes;
         DeclaredContentLength = declaredContentLength;
     }
-
-    /// <summary>HTTP status code of the oversized response.</summary>
-    public HttpStatusCode StatusCode { get; }
-
-    /// <inheritdoc />
-    public override int? HttpStatus => StatusCode == default ? null : (int)StatusCode;
-
-    /// <summary>Normalized failure receipt classifying this oversized response refusal.</summary>
-    public override Honua.Sdk.Abstractions.HonuaFailureReceipt? FailureReceipt =>
-        Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromClientFailure(
-            Honua.Sdk.Abstractions.HonuaFailureKind.Validation,
-            "response_too_large",
-            HttpStatus);
 
     /// <summary>The request URI whose response was refused, when known.</summary>
     public Uri? RequestUri { get; }

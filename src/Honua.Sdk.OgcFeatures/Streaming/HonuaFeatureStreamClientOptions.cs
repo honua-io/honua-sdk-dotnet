@@ -24,8 +24,8 @@ public sealed class HonuaFeatureStreamClientOptions : Honua.Sdk.Abstractions.Hon
     /// <summary>Whether active subscriptions automatically reconnect and resume from the last cursor after transport drops.</summary>
     public bool AutoReconnect { get; set; } = true;
 
-    /// <summary>Maximum consecutive reconnect attempts before surfacing a stream error.</summary>
-    public int MaxReconnectAttempts { get; set; } = 5;
+    /// <summary>Maximum consecutive reconnect attempts that deliver no change and no heartbeat before surfacing a stream error.</summary>
+    public int MaxReconnectAttempts { get; set; } = 6;
 
     /// <summary>Initial delay before the first automatic reconnect attempt.</summary>
     public TimeSpan ReconnectBaseDelay { get; set; } = TimeSpan.FromMilliseconds(250);
@@ -35,6 +35,8 @@ public sealed class HonuaFeatureStreamClientOptions : Honua.Sdk.Abstractions.Hon
 
     /// <summary>Maximum time to wait for a server heartbeat acknowledgment.</summary>
     public TimeSpan HeartbeatTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
 
     internal static void Validate(HonuaFeatureStreamClientOptions options)
     {

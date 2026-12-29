@@ -30,6 +30,43 @@ public sealed class HonuaVersionManagementEdgeCaseTests
     }
 
     [Fact]
+    public async Task FailedJob_IsReturnedWithItsError()
+    {
+        var client = CreateClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(
+            """{"success":true,"jobId":"j1","kind":"post","status":"failed","error":"The version changed since the reconcile."}""")));
+
+        var job = await client.GetJobStatusAsync(new VersionTarget("parcels", VersionGuid), "j1");
+
+        Assert.Equal((true, "failed", "The version changed since the reconcile."), (job.IsTerminal, job.Status, job.Error));
+    }
+
+    [Fact]
+    public async Task SessionThatTheServerDoesNotStart_IsReported()
+    {
+        var client = CreateClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""{"success":false,"moment":0}""")));
+
+        await Assert.ThrowsAsync<HonuaFeatureServerException>(() => client.BeginEditSessionAsync("parcels", VersionGuid));
+        await Assert.ThrowsAsync<HonuaFeatureServerException>(() => client.BeginReadSessionAsync("parcels", VersionGuid));
+    }
+
+    [Theory]
+    [InlineData("", "f=json&description=")]
+    [InlineData(null, "f=json")]
+    public async Task AlterVersion_ClearsTheDescriptionOnlyWhenItIsEmpty(string? description, string expected)
+    {
+        string? sent = null;
+        var client = CreateClient(async request =>
+        {
+            sent = await request.Content!.ReadAsStringAsync();
+            return TestHelpers.CreateRawJsonResponse("""{"success":true,"moment":1}""");
+        });
+
+        await client.AlterVersionAsync(new VersionTarget("parcels", VersionGuid), new AlterVersionRequest { Description = description });
+
+        Assert.Equal(expected, sent);
+    }
+
+    [Fact]
     public async Task HttpStatusFailuresAndMalformedJson_ThrowHonuaFeatureServerException()
     {
         var unauthClient = CreateClient(_ => Task.FromResult(

@@ -465,6 +465,7 @@ public class RequestConvertersTests
     [InlineData("GEOJSON", FeatureServerFormat.GeoJson)]
     [InlineData("pbf", FeatureServerFormat.Pbf)]
     [InlineData("flatgeobuf", FeatureServerFormat.FlatGeobuf)]
+    [InlineData("fgb", FeatureServerFormat.FlatGeobuf)]
     [InlineData("parquet", FeatureServerFormat.Parquet)]
     public void ToFeatureServerQueryParams_MapsFormat(string? format, FeatureServerFormat expected)
     {

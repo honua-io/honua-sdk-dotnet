@@ -7,11 +7,130 @@ using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
 
 public sealed partial class HonuaFeatureServerClient
 {
+    private const int MaxDiscoveryFolders = 256;
+
+    /// <summary>Lists folders and services published under the GeoServices REST services directory without requiring an admin key.</summary>
+    public async Task<FeatureServerServiceDirectory> ListServicesAsync(string? folder = null, CancellationToken cancellationToken = default)
+    {
+        var path = ServicesDirectoryPath(folder);
+        var body = await GetStringAsync($"{path}?f=json", cancellationToken).ConfigureAwait(false);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerServiceDirectory, "service directory");
+    }
+
+    /// <summary>Walks folders under the GeoServices REST services directory and returns discovered layers matching this client's service type.</summary>
+    public async Task<IReadOnlyList<FeatureServerDiscoveredLayer>> ListLayersAsync(CancellationToken cancellationToken = default)
+    {
+        var layers = new List<FeatureServerDiscoveredLayer>();
+        var pending = new Queue<string?>();
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        pending.Enqueue(null);
+        visited.Add(string.Empty);
+
+        while (pending.Count > 0)
+        {
+            var folder = pending.Dequeue();
+            var directory = await ListServicesAsync(folder, cancellationToken).ConfigureAwait(false);
+            EnqueueSubfolders(directory.Folders, folder, pending, visited);
+            await CollectFolderLayersAsync(directory.Services, layers, cancellationToken).ConfigureAwait(false);
+        }
+
+        return layers;
+    }
+
+    private string ServicesDirectoryPath(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return _servicesPath;
+        }
+
+        var segments = folder.Split('/');
+        if (!AreValidServiceIdSegments(segments))
+        {
+            throw new ArgumentException("A folder path must use non-empty segments without '.' or '..'.", nameof(folder));
+        }
+
+        var escaped = string.Join('/', segments.Select(segment => Honua.Sdk.Abstractions.HonuaPathSegment.Escape(segment, nameof(folder))));
+        return _servicesPath.Length == 0 ? escaped : $"{_servicesPath}/{escaped}";
+    }
+
+    private static void EnqueueSubfolders(
+        IReadOnlyList<string>? folders,
+        string? parent,
+        Queue<string?> pending,
+        HashSet<string> visited)
+    {
+        if (folders is null)
+        {
+            return;
+        }
+
+        foreach (var child in folders)
+        {
+            if (string.IsNullOrWhiteSpace(child) || !AreValidServiceIdSegments(child.Split('/')) || visited.Count >= MaxDiscoveryFolders)
+            {
+                continue;
+            }
+
+            var fullPath = string.IsNullOrEmpty(parent) ? child : $"{parent}/{child}";
+            if (visited.Add(fullPath))
+            {
+                pending.Enqueue(fullPath);
+            }
+        }
+    }
+
+    private async Task CollectFolderLayersAsync(
+        IReadOnlyList<FeatureServerServiceSummary>? services,
+        List<FeatureServerDiscoveredLayer> target,
+        CancellationToken cancellationToken)
+    {
+        if (services is null)
+        {
+            return;
+        }
+
+        foreach (var service in services)
+        {
+            if (!string.Equals(service.Type, _serviceTypeSegment, StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(service.Name))
+            {
+                continue;
+            }
+
+            var info = await GetServiceInfoAsync(service.Name, cancellationToken).ConfigureAwait(false);
+            if (info.Layers is null)
+            {
+                continue;
+            }
+
+            foreach (var layer in info.Layers)
+            {
+                string? geometryType = null;
+                if (layer.AdditionalProperties is not null &&
+                    layer.AdditionalProperties.TryGetValue("geometryType", out var el) &&
+                    el.ValueKind == JsonValueKind.String)
+                {
+                    geometryType = el.GetString();
+                }
+
+                target.Add(new FeatureServerDiscoveredLayer
+                {
+                    ServiceId = service.Name,
+                    ServiceType = service.Type,
+                    LayerId = layer.Id,
+                    Name = layer.Name,
+                    GeometryType = geometryType,
+                });
+            }
+        }
+    }
+
     /// <summary>Gets typed service metadata for the specified FeatureServer service.</summary>
     public async Task<FeatureServerServiceInfo> GetServiceInfoAsync(string serviceId, CancellationToken cancellationToken = default)
     {
@@ -19,8 +138,7 @@ public sealed partial class HonuaFeatureServerClient
         var url = $"{ServicePath(serviceId)}?f=json";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerServiceInfo)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize service info.", body);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerServiceInfo, "service info");
     }
 
     /// <summary>Gets typed layer or table metadata for the specified FeatureServer layer.</summary>
@@ -30,8 +148,7 @@ public sealed partial class HonuaFeatureServerClient
         var url = $"{ServicePath(serviceId)}/{layerId}?f=json";
 
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerLayerInfo)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize layer info.", body);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerLayerInfo, "layer info");
     }
 
     /// <summary>Reads raw service metadata as a JSON document without projecting it into typed models.</summary>
@@ -81,7 +198,7 @@ public sealed partial class HonuaFeatureServerClient
     {
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        return JsonDocument.Parse(body);
+        return GeoServicesHttp.Json.ReadDocument(body, "FeatureServer metadata response");
     }
 
     private static List<string> BuildDiscoveredCapabilities(FeatureServerLayerInfo layer)
@@ -140,9 +257,14 @@ public sealed partial class HonuaFeatureServerClient
             capabilities.Remove(FeatureCapabilities.ApplyEdits);
         }
 
-        if (layer.HasAttachments)
+        if (!layer.HasAttachments)
         {
-            capabilities.Add(FeatureCapabilities.Attachments);
+            capabilities.Remove(FeatureCapabilities.Attachments);
+        }
+
+        if (layer.Relationships is not { ValueKind: JsonValueKind.Array } relationships || relationships.GetArrayLength() == 0)
+        {
+            capabilities.Remove(FeatureCapabilities.QueryRelated);
         }
 
         if (advertised.Contains("Sync"))
@@ -153,7 +275,7 @@ public sealed partial class HonuaFeatureServerClient
 
     private static SourceSchema BuildSourceSchema(FeatureServerLayerInfo layer)
     {
-        var spatialReference = FormatSpatialReference(layer.SpatialReference);
+        var spatialReference = HonuaSpatialReference.LabelFor(layer.SpatialReference?.Wkid);
         return new SourceSchema
         {
             Fields = layer.Fields?.Select(ToSourceField).ToList() ?? [],
@@ -187,10 +309,10 @@ public sealed partial class HonuaFeatureServerClient
             Name = field.Name,
             Alias = field.Alias,
             Type = field.Type,
-            Nullable = field.Nullable,
+            Nullable = field.IsNullable,
             Length = field.Length,
-            Editable = field.Editable,
-            Required = !field.Nullable,
+            Editable = field.IsEditable,
+            Required = field.IsNullable is false,
             DefaultValue = CloneJsonElement(field.DefaultValue),
             Domain = CloneJsonElement(field.Domain),
         };
@@ -198,15 +320,16 @@ public sealed partial class HonuaFeatureServerClient
     private static FeatureEditCapabilities BuildLayerEditCapabilities(FeatureServerLayerInfo layer)
     {
         var advertised = SplitCapabilities(layer.Capabilities);
-        var hasAdvertised = advertised.Count > 0;
         var supportsAnyEdit = LayerSupportsEdits(advertised);
+        var supportsEveryEdit = advertised.Contains("Editing");
 
         return new FeatureEditCapabilities
         {
-            SupportsAdds = supportsAnyEdit && (!hasAdvertised || advertised.Contains("Create") || advertised.Contains("Editing")),
-            SupportsUpdates = supportsAnyEdit && (!hasAdvertised || advertised.Contains("Update") || advertised.Contains("Editing")),
-            SupportsDeletes = supportsAnyEdit && (!hasAdvertised || advertised.Contains("Delete") || advertised.Contains("Editing")),
+            SupportsAdds = supportsEveryEdit || advertised.Contains("Create"),
+            SupportsUpdates = supportsEveryEdit || advertised.Contains("Update"),
+            SupportsDeletes = supportsEveryEdit || advertised.Contains("Delete"),
             SupportsRollbackOnFailure = supportsAnyEdit,
+            SupportsVersionedEditSessions = supportsAnyEdit && layer.IsDataBranchVersioned is true,
             NativeSurface = ProviderEditCapabilities.NativeSurface,
             UnsupportedReason = supportsAnyEdit ? null : "GeoServices FeatureServer layer does not advertise edit capabilities.",
         };
@@ -214,13 +337,14 @@ public sealed partial class HonuaFeatureServerClient
 
     private static FeatureAttachmentCapabilities BuildLayerAttachmentCapabilities(FeatureServerLayerInfo layer)
     {
+        var edits = BuildLayerEditCapabilities(layer);
         return new FeatureAttachmentCapabilities
         {
             SupportsList = layer.HasAttachments,
             SupportsDownload = layer.HasAttachments,
-            SupportsAdd = layer.HasAttachments,
-            SupportsUpdate = layer.HasAttachments,
-            SupportsDelete = layer.HasAttachments,
+            SupportsAdd = layer.HasAttachments && edits.SupportsAdds,
+            SupportsUpdate = layer.HasAttachments && edits.SupportsUpdates,
+            SupportsDelete = layer.HasAttachments && edits.SupportsDeletes,
             NativeSurface = ProviderAttachmentCapabilities.NativeSurface,
             UnsupportedReason = layer.HasAttachments
                 ? null
@@ -246,8 +370,7 @@ public sealed partial class HonuaFeatureServerClient
     }
 
     private static bool LayerSupportsEdits(HashSet<string> advertised)
-        => advertised.Count == 0 ||
-           advertised.Contains("Create") ||
+        => advertised.Contains("Create") ||
            advertised.Contains("Update") ||
            advertised.Contains("Delete") ||
            advertised.Contains("Editing");
@@ -283,14 +406,9 @@ public sealed partial class HonuaFeatureServerClient
             MinY = extent.Ymin,
             MaxX = extent.Xmax,
             MaxY = extent.Ymax,
-            Crs = FormatSpatialReference(extent.SpatialReference) ?? fallbackCrs,
+            Crs = HonuaSpatialReference.LabelFor(extent.SpatialReference?.Wkid) ?? fallbackCrs,
         };
     }
-
-    private static string? FormatSpatialReference(FeatureServerSpatialReference? spatialReference)
-        => spatialReference?.Wkid > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"EPSG:{spatialReference.Wkid}")
-            : null;
 
     private static JsonElement? CloneJsonElement(JsonElement? element)
         => element.HasValue ? element.Value.Clone() : null;

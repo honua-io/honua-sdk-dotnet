@@ -82,6 +82,36 @@ public enum FlatGeobufGeometryType
 
     /// <summary>Heterogeneous geometry collection.</summary>
     GeometryCollection = 7,
+
+    /// <summary>String of circular arcs, read as a line string.</summary>
+    CircularString = 8,
+
+    /// <summary>Curve of straight and circular parts, read as a line string.</summary>
+    CompoundCurve = 9,
+
+    /// <summary>Polygon with curved rings, read as a polygon.</summary>
+    CurvePolygon = 10,
+
+    /// <summary>Collection of curves, read as a multi line string.</summary>
+    MultiCurve = 11,
+
+    /// <summary>Collection of polygons with curved rings, read as a multi polygon.</summary>
+    MultiSurface = 12,
+
+    /// <summary>Curve of an unstated kind, which the reader refuses.</summary>
+    Curve = 13,
+
+    /// <summary>Surface of an unstated kind, which the reader refuses.</summary>
+    Surface = 14,
+
+    /// <summary>Surface of polygons, read as a multi polygon.</summary>
+    PolyhedralSurface = 15,
+
+    /// <summary>Surface of triangles, read as a multi polygon.</summary>
+    Tin = 16,
+
+    /// <summary>Single triangle, read as a polygon.</summary>
+    Triangle = 17,
 }
 
 /// <summary>Column definition declared in a FlatGeobuf header or feature.</summary>

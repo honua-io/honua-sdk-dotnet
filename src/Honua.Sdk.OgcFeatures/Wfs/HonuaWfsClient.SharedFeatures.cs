@@ -1,11 +1,12 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Geometry;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
 
@@ -13,6 +14,8 @@ namespace Honua.Sdk.OgcFeatures.Wfs;
 
 public sealed partial class HonuaWfsClient
 {
+    private const int ServerMaximumIdCount = 1000;
+
     /// <summary>Discovers WFS schema and capabilities for a feature source descriptor.</summary>
     public async Task<SourceDescriptor> GetDescriptorAsync(SourceDescriptor descriptor, CancellationToken cancellationToken = default)
     {
@@ -30,10 +33,14 @@ public sealed partial class HonuaWfsClient
             candidate => string.Equals(candidate.Name, descriptor.Locator.TypeName, StringComparison.Ordinal));
         var schema = await DescribeFeatureTypeAsync(descriptor.Locator.TypeName, cancellationToken).ConfigureAwait(false);
 
+        var edits = capabilities.Operations.Contains("Transaction", StringComparer.Ordinal) ? WfsEditCapabilities : UndeclaredEditCapabilities;
         return descriptor with
         {
-            Capabilities = BuildDiscoveredCapabilities(),
-            Schema = BuildSourceSchema(featureType, schema),
+            Capabilities = BuildDiscoveredCapabilities(edits),
+            Schema = BuildSourceSchema(featureType, schema) with
+            {
+                EditCapabilities = edits,
+            },
         };
     }
 
@@ -41,48 +48,56 @@ public sealed partial class HonuaWfsClient
     public async Task<FeatureQueryResult> QueryAsync(
         FeatureQueryRequest request, CancellationToken cancellationToken = default)
     {
-        var response = await GetFeaturesAsync(BuildWfsQuery(request), cancellationToken).ConfigureAwait(false);
-        return ToFeatureQueryResult(response);
+        var query = BuildWfsQuery(request);
+        if (request.SelectsNoRows())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return NoRows();
+        }
+
+        if (SplitLongIdList(request, query).Length > 1)
+        {
+            return await QueryPagesAsync(request with { Limit = request.RowsPerPage(), MaxPages = null }, cancellationToken)
+                .CollectRowsAsync(ProviderName, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        var response = await GetFeaturesAsync(query, cancellationToken).ConfigureAwait(false);
+        return ToFeatureQueryResult(response, request);
     }
 
     /// <summary>Executes a provider-neutral feature query and streams pages over WFS.</summary>
-    public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
-        FeatureQueryRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken = default)
+        => ReadQueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+
+    private FeatureQueryResult NoRows() => new() { ProviderName = ProviderName, NumberMatched = 0, NumberReturned = 0 };
+
+    private async IAsyncEnumerable<FeatureQueryResult> ReadQueryPagesAsync(
+        FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var current = request;
-        var startIndex = request.Offset ?? 0;
-        var pageCount = 0;
-
-        while (pageCount < MaxAutoPages)
+        var query = BuildWfsQuery(request);
+        if (request.SelectsNoRows())
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var page = await GetFeaturesAsync(BuildWfsQuery(current), cancellationToken).ConfigureAwait(false);
-            yield return ToFeatureQueryResult(page);
-
-            // Advance by the actual features returned rather than server-reported numberReturned.
-            var returnedCount = page.Features.Count;
-            if (returnedCount == 0)
-            {
-                yield break;
-            }
-
-            startIndex += returnedCount;
-            if (page.NumberMatched.HasValue && startIndex >= page.NumberMatched.Value)
-            {
-                yield break;
-            }
-
-            pageCount++;
-            current = request with { Offset = startIndex };
+            yield return NoRows();
+            yield break;
         }
 
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use protocol-specific manual paging for larger result sets.");
+        var parts = SplitLongIdList(request, query);
+        if (parts.Length > 1)
+        {
+            await foreach (var page in LongIdList.ReadPartsAsync(request, parts, ReadQueryPagesAsync, cancellationToken).ConfigureAwait(false))
+            {
+                yield return page;
+            }
+
+            yield break;
+        }
+
+        await foreach (var page in GetFeaturePagesAsync(query, cancellationToken).ConfigureAwait(false))
+        {
+            yield return ToFeatureQueryResult(page, request);
+        }
     }
 
     /// <summary>Applies provider-neutral feature edits as a WFS-T 2.0 transaction.</summary>
@@ -122,16 +137,11 @@ public sealed partial class HonuaWfsClient
         CancellationToken cancellationToken = default)
         => ThrowUnsupportedAttachmentAsync<FeatureAttachmentResult>(request, cancellationToken);
 
-    private static List<string> BuildDiscoveredCapabilities()
-    {
-        var capabilities = new HashSet<string>(
-            FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.Wfs),
-            StringComparer.Ordinal);
-
-        return FeatureCapabilities.All
-            .Where(capabilities.Contains)
+    private static List<string> BuildDiscoveredCapabilities(FeatureEditCapabilities edits)
+        => FeatureCapabilities.All
+            .Where(FeatureProtocolCapabilities.DefaultsFor(FeatureProtocolIds.Wfs).Contains)
+            .Where(capability => edits.SupportsAdds || capability != FeatureCapabilities.ApplyEdits)
             .ToList();
-    }
 
     private static SourceSchema BuildSourceSchema(WfsFeatureType? featureType, WfsFeatureTypeSchema schema)
     {
@@ -149,7 +159,6 @@ public sealed partial class HonuaWfsClient
             GeometryType = geometryType,
             Extent = ToFeatureBoundingBox(featureType),
             SpatialReference = featureType?.DefaultCrs,
-            EditCapabilities = WfsEditCapabilities,
             AttachmentCapabilities = UnsupportedAttachmentCapabilities,
         };
     }
@@ -218,7 +227,7 @@ public sealed partial class HonuaWfsClient
             MinY = lower.Y,
             MaxX = upper.X,
             MaxY = upper.Y,
-            Crs = LatitudeFirstGeographicCrs.Crs84Uri,
+            Crs = CrsName.Crs84Uri,
         };
     }
 
@@ -236,7 +245,7 @@ public sealed partial class HonuaWfsClient
         return new GetFeaturesRequest
         {
             TypeNames = request.Source.TypeName,
-            Count = request.Limit,
+            Count = request.RowsPerPage(),
             StartIndex = request.Offset,
             SortBy = request.OrderBy,
             Filter = request.Filter,
@@ -248,11 +257,11 @@ public sealed partial class HonuaWfsClient
                     MinY = request.Bbox.MinY,
                     MaxX = request.Bbox.MaxX,
                     MaxY = request.Bbox.MaxY,
-                    Crs = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.Bbox.Crs)
+                    Crs = request.Bbox.Crs
                 },
-            ResourceId = BuildResourceId(request),
+            ResourceId = ResourceIds(request) is { Length: > 0 } ids ? OgcIdList.Format(ids) : null,
             PropertyName = request.Fields is { Count: > 0 } ? string.Join(",", request.Fields) : null,
-            SrsName = LatitudeFirstGeographicCrs.ToLongitudeFirstRequestCrs(request.OutputCrs),
+            SrsName = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputCrs),
         };
     }
 
@@ -265,52 +274,40 @@ public sealed partial class HonuaWfsClient
     }
 
     private static void EnsureSupportedSharedQueryModes(FeatureQueryRequest request)
+        => OgcSharedFeatureQueryGuards.EnsureSupportedModes(request, OgcSharedQueryProtocol.Wfs);
+
+    private FeatureQueryRequest[] SplitLongIdList(FeatureQueryRequest request, GetFeaturesRequest query)
     {
-        if (request.ReturnDistinct is true ||
-            request.ReturnCountOnly is true ||
-            request.ReturnIdsOnly is true ||
-            request.ReturnExtentOnly is true)
+        if (ResourceIds(request) is not { Length: > 0 } ids)
         {
-            throw new NotSupportedException(
-                "WFS shared queries do not support distinct, count-only, IDs-only, or extent-only modes yet.");
+            return [request];
         }
 
-        if (request.TimeFilter is not null ||
-            request.OutStatistics is { Count: > 0 } ||
-            request.GroupBy is { Count: > 0 } ||
-            !string.IsNullOrWhiteSpace(request.Having))
-        {
-            throw new NotSupportedException(
-                "WFS shared queries do not support provider-neutral time filters, statistics, group-by, or having clauses yet.");
-        }
-
-        if (request.SpatialFilter is not null)
-        {
-            throw new NotSupportedException(
-                "WFS shared queries do not support explicit geometry spatial filters yet. Use Bbox for envelope filters.");
-        }
+        var address = _rest.AddressOf(BuildGetFeatureUrl(
+            query with { ResourceId = null, Count = ServerMaximumIdCount, StartIndex = ServerMaximumIdCount }, DefaultGeoJsonHandler.MediaType));
+        return LongIdList.Split(ids, IdListLimit.ForAddress(ServerMaximumIdCount, address.OriginalString.Length))
+            .Select(part => request with { FeatureIds = part, Ids = null })
+            .ToArray();
     }
 
-    private static string? BuildResourceId(FeatureQueryRequest request)
+    private static string[]? ResourceIds(FeatureQueryRequest request)
+        => OgcSharedFeatureQueryGuards.CollectDistinctIds(request)?.ToArray();
+
+    private FeatureQueryResult ToFeatureQueryResult(WfsFeatureCollection response, FeatureQueryRequest request)
     {
-        if (request.FeatureIds is { Count: > 0 })
+        if (response.Features.Any(static feature => feature.Geometry is not null))
         {
-            return string.Join(",", request.FeatureIds);
+            OgcSharedFeatureQueryGuards.EnsureKnownAxisOrder(response.Crs, request.OutputCrs);
         }
 
-        return request.Ids is { Count: > 0 }
-            ? string.Join(",", request.Ids.Select(id => id.ToString(CultureInfo.InvariantCulture)))
-            : null;
-    }
-
-    private FeatureQueryResult ToFeatureQueryResult(WfsFeatureCollection response)
-    {
+        var records = response.Features.Select(ToFeatureRecord);
         return new FeatureQueryResult
         {
             ProviderName = ProviderName,
-            Features = response.Features.Select(ToFeatureRecord).ToList(),
+            Features = request.IncludeGeometry is false ? records.Select(record => record with { Geometry = null }).ToList() : records.ToList(),
             NumberMatched = response.NumberMatched,
             NumberReturned = response.NumberReturned,
+            Crs = response.Crs,
             HasMoreResults = response.HasMoreResults,
         };
     }

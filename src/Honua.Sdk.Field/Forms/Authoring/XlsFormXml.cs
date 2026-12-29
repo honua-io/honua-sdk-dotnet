@@ -40,7 +40,8 @@ internal static class XlsFormXml
         using var stream = entry.Open();
         using var reader = XmlReader.Create(stream, new XmlReaderSettings
         {
-            DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null,
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
             MaxCharactersInDocument = 16 * 1024 * 1024
         });
         return XDocument.Load(reader);
@@ -63,7 +64,7 @@ internal static class XlsFormXml
             index = index * 26 + c - 'A' + 1;
         }
 
-        return letters > 0 && index <= MaxColumns && Number(reference[letters..]) == rowNumber ? index - 1 : -1;
+        return rowNumber > 0 && letters > 0 && index <= MaxColumns && Number(reference[letters..]) == rowNumber ? index - 1 : -1;
     }
 
     public static string Reference(int column, int row)

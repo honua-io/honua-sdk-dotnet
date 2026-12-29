@@ -25,7 +25,7 @@ public sealed class AttachmentDescriptor
     /// <summary>Server-assigned attachment identifier.</summary>
     public long AttachmentId { get; init; }
 
-    /// <summary>Display file name.</summary>
+    /// <summary>Display file name without a path. It is empty when the server sent no plain name.</summary>
     public string Name { get; init; } = string.Empty;
 
     /// <summary>Validated MIME content type.</summary>

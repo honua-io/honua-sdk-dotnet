@@ -29,8 +29,6 @@ internal static class FeatureStreamSnapshotTranslator
                 FeatureId = frame.FeatureId,
                 ObjectId = frame.ObjectId,
                 Timestamp = DateTimeOffset.UtcNow,
-                SequenceNumber = frame.Sequence,
-                ResumeToken = FeatureStreamWireTranslator.FormatCursor(frame.Cursor),
                 Attributes = FeatureStreamWireTranslator.CloneAttributes(frame.Attributes),
                 Geometry = frame.Geometry.HasValue ? frame.Geometry.Value.Clone() : null,
             },
@@ -49,8 +47,7 @@ internal static class FeatureStreamSnapshotTranslator
         [
             CreateIncompleteSnapshotError(
                 frame.SubscriptionId ?? FeatureStreamWireTranslator.DefaultSubscriptionId,
-                connectionId,
-                frame.Sequence),
+                connectionId),
         ];
     }
 
@@ -75,8 +72,7 @@ internal static class FeatureStreamSnapshotTranslator
         {
             var error = CreateIncompleteSnapshotError(
                 frame.SubscriptionId ?? FeatureStreamWireTranslator.DefaultSubscriptionId,
-                connectionId,
-                sequence: null);
+                connectionId);
             events.Add(frame.Timestamp == default ? error : error with { Timestamp = frame.Timestamp });
         }
 
@@ -89,9 +85,9 @@ internal static class FeatureStreamSnapshotTranslator
         string? connectionId)
     {
         var item = frame.Features![index];
-        var isSingleFeature = frame.Features.Length == 1;
+        var completesSnapshot = frame.Complete && index == frame.Features.Length - 1;
         var snapshotId = string.IsNullOrWhiteSpace(frame.SnapshotId) ? "snapshot" : frame.SnapshotId;
-        var sequenceToken = string.Concat(
+        var eventId = string.Concat(
             snapshotId,
             ":",
             frame.Sequence.ToString(CultureInfo.InvariantCulture),
@@ -110,9 +106,8 @@ internal static class FeatureStreamSnapshotTranslator
                 ? oid
                 : null,
             Timestamp = frame.Timestamp == default ? DateTimeOffset.UtcNow : frame.Timestamp,
-            SequenceNumber = isSingleFeature ? frame.Sequence : null,
-            SequenceToken = sequenceToken,
-            ResumeToken = frame.ResumeCursor ?? (frame.Complete ? FeatureStreamWireTranslator.FormatCursor(frame.Cursor) : null),
+            EventId = eventId,
+            ResumeToken = completesSnapshot ? frame.ResumeCursor ?? FeatureStreamWireTranslator.FormatCursor(frame.Cursor) : null,
             Attributes = FeatureStreamWireTranslator.CloneAttributes(item.Feature?.Properties),
             Geometry = item.Feature?.Geometry is { } geom && geom.ValueKind != JsonValueKind.Null
                 ? geom.Clone()
@@ -122,8 +117,7 @@ internal static class FeatureStreamSnapshotTranslator
 
     private static FeatureStreamEvent CreateIncompleteSnapshotError(
         string subscriptionId,
-        string? connectionId,
-        long? sequence)
+        string? connectionId)
         => new()
         {
             ProviderName = FeatureStreamWireTranslator.ProviderName,
@@ -131,7 +125,6 @@ internal static class FeatureStreamSnapshotTranslator
             SubscriptionId = subscriptionId,
             Kind = FeatureStreamEventKind.Error,
             Timestamp = DateTimeOffset.UtcNow,
-            SequenceNumber = sequence,
             Error = new FeatureEditError
             {
                 Message = "Baseline snapshot was truncated before completion.",

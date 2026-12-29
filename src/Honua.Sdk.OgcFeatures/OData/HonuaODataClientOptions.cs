@@ -14,17 +14,14 @@ public sealed class HonuaODataClientOptions : HonuaAuthenticatedClientOptionsBas
     /// <summary>Default OData service root path prefix (<c>/odata</c>).</summary>
     public const string DefaultBasePath = "/odata";
 
-    /// <summary>Default maximum pages fetched during auto-pagination.</summary>
-    public const int DefaultMaxAutoPages = 100;
-
-    /// <summary>Route path prefix for the OData v4 service root.</summary>
+    /// <summary>Path of the OData v4 service root below the path of the base address.</summary>
     public string BasePath { get; set; } = DefaultBasePath;
 
     /// <summary>Maximum allowed response size in bytes.</summary>
     public long MaxResponseBytes { get; set; } = DefaultMaxResponseBytes;
 
-    /// <summary>Maximum number of pages returned by <see cref="IHonuaODataClient.QueryPagesAsync"/>.</summary>
-    public int MaxAutoPages { get; set; } = DefaultMaxAutoPages;
+    /// <summary>Number of pages <see cref="IHonuaODataClient.QueryPagesAsync"/> reads at most; every page when null.</summary>
+    public int? MaxAutoPages { get; set; }
 
     internal static void Validate(HonuaODataClientOptions options)
     {

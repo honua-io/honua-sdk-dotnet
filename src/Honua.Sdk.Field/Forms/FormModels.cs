@@ -316,5 +316,20 @@ public enum ComparisonOperator
     LessThan,
 
     /// <summary>Actual value must contain the match value.</summary>
-    Contains
+    Contains,
+
+    /// <summary>Actual value must be greater than or equal to the match value.</summary>
+    GreaterThanOrEqual,
+
+    /// <summary>Actual value must be less than or equal to the match value.</summary>
+    LessThanOrEqual,
+
+    /// <summary>The field must have no answer.</summary>
+    IsEmpty,
+
+    /// <summary>The field must have an answer.</summary>
+    IsNotEmpty,
+
+    /// <summary>Actual value must be one of the values in the match value, which is a list.</summary>
+    In
 }

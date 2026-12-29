@@ -62,7 +62,7 @@ catch (BootstrapCompatibilityException ex)
 }
 catch (HonuaAdminApiException ex)
 {
-    PrintError("Admin API", $"{(int)ex.StatusCode} {ex.StatusCode}: {ex.Message}");
+    PrintError("Admin API", $"{ex.FailureKind} ({ex.HttpStatus}): {ex.Message}");
     return (int)BootstrapExitCode.AdminFailure;
 }
 catch (HonuaAdminOperationException ex)

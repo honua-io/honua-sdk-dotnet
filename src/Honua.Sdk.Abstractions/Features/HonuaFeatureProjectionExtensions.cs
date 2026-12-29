@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Buffers;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -23,8 +24,14 @@ public sealed record FeatureQueryResult<T>
     /// <summary>Number of features returned in this page.</summary>
     public int NumberReturned { get; init; }
 
+    /// <summary>Matching object IDs when the provider reports an IDs-only response.</summary>
+    public IReadOnlyList<long> ObjectIds { get; init; } = [];
+
     /// <summary>Matching feature extent when the provider reports an extent-only response.</summary>
     public FeatureBoundingBox? Extent { get; init; }
+
+    /// <summary>Coordinate reference system of the feature geometry, such as <c>EPSG:3857</c>, or null when the server did not state one.</summary>
+    public string? Crs { get; init; }
 
     /// <summary>Whether the provider indicates more results may be available.</summary>
     public bool HasMoreResults { get; init; }
@@ -70,7 +77,9 @@ public static class HonuaFeatureProjectionExtensions
             Features = projected,
             NumberMatched = result.NumberMatched,
             NumberReturned = result.NumberReturned,
+            ObjectIds = result.ObjectIds,
             Extent = result.Extent,
+            Crs = result.Crs,
             HasMoreResults = result.HasMoreResults,
             ObjectIdFieldName = result.ObjectIdFieldName
         };
@@ -117,6 +126,42 @@ public static class HonuaFeatureProjectionExtensions
         await foreach (var page in source.QueryPagesAsync(query, cancellationToken).ConfigureAwait(false))
         {
             yield return page.Project(jsonTypeInfo);
+        }
+    }
+
+    /// <summary>Executes a feature query and streams individual <see cref="FeatureRecord"/> items across pages.</summary>
+    public static async IAsyncEnumerable<FeatureRecord> QueryFeaturesAsync(
+        this IHonuaSource source,
+        SourceQuery? query = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        await foreach (var page in source.QueryPagesAsync(query, cancellationToken).ConfigureAwait(false))
+        {
+            foreach (var feature in page.Features)
+            {
+                yield return feature;
+            }
+        }
+    }
+
+    /// <summary>Executes a feature query and streams individual strongly typed features across pages.</summary>
+    public static async IAsyncEnumerable<T> QueryFeaturesAsync<T>(
+        this IHonuaSource source,
+        JsonTypeInfo<T> jsonTypeInfo,
+        SourceQuery? query = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+
+        await foreach (var page in source.QueryPagesAsync(query, cancellationToken).ConfigureAwait(false))
+        {
+            foreach (var feature in page.Features)
+            {
+                yield return feature.Deserialize(jsonTypeInfo);
+            }
         }
     }
 
@@ -169,10 +214,25 @@ public static class HonuaFeatureProjectionExtensions
         }
 
         var propertyName = FindTargetPropertyName(jsonTypeInfo, "id");
-        if (propertyName is not null)
+        if (propertyName is null)
         {
-            writer.WriteString(propertyName, feature.Id);
+            return;
         }
+
+        if (IsNumeric(jsonTypeInfo, propertyName) &&
+            long.TryParse(feature.Id, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var numericId))
+        {
+            writer.WriteNumber(propertyName, numericId);
+            return;
+        }
+
+        writer.WriteString(propertyName, feature.Id);
+    }
+
+    private static bool IsNumeric(JsonTypeInfo jsonTypeInfo, string propertyName)
+    {
+        var type = jsonTypeInfo.Properties.First(property => property.Name == propertyName).PropertyType;
+        return Type.GetTypeCode(Nullable.GetUnderlyingType(type) ?? type) is >= TypeCode.SByte and <= TypeCode.Decimal && !type.IsEnum;
     }
 
     private static void WriteSyntheticGeometry<T>(

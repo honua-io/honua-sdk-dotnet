@@ -47,7 +47,7 @@ public sealed record FeatureAttachmentInfo
     /// <summary>Provider global ID, when available.</summary>
     public string? GlobalId { get; init; }
 
-    /// <summary>Attachment file name.</summary>
+    /// <summary>Attachment file name without a path. It is null or empty when the server sent no plain name.</summary>
     public string? Name { get; init; }
 
     /// <summary>Attachment content type.</summary>

@@ -17,7 +17,7 @@ public sealed record QueryFeaturesRequest
     /// <summary>SQL-like where clause. <see langword="null"/> defers to the server default (typically <c>1=1</c>).</summary>
     public string? Where { get; init; }
 
-    /// <summary>Specific object IDs to return.</summary>
+    /// <summary>Specific object IDs to return. An empty list selects no rows.</summary>
     public IReadOnlyList<long>? Ids { get; init; }
 
     /// <summary>Fields to include in results.</summary>
@@ -65,7 +65,7 @@ public sealed record QueryFeaturesRequest
     /// <summary>Optional spatial filter for geometry-constrained queries.</summary>
     public SpatialFilter? SpatialFilter { get; init; }
 
-    /// <summary>Specific global UUIDs to return; mutually exclusive with <see cref="Ids"/>.</summary>
+    /// <summary>Specific global UUIDs to return; mutually exclusive with <see cref="Ids"/>. An empty list selects no rows.</summary>
     public IReadOnlyList<string>? GlobalIds { get; init; }
 
     /// <summary>Optional explicit datum transformation WKID when reprojecting via <see cref="OutputCrs"/>.</summary>

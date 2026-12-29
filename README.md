@@ -18,7 +18,7 @@ sharing one options/auth/resilience pattern.
 
 > **New here? Pick your path:**
 > - Just want to call the server in 5 minutes → [docs/quickstart.md](docs/quickstart.md)
-> - Want a map of the 19 packages and the separate CLI tool before you choose → [docs/architecture.md](docs/architecture.md)
+> - Want a map of the 18 packages and the separate CLI tool before you choose → [docs/architecture.md](docs/architecture.md)
 > - Want to browse the public docs → [docs/README.md](docs/README.md)
 > - Want to install public stable packages or configure the prerelease feed → [INSTALL.md](INSTALL.md)
 > - Hit a problem → [docs/troubleshooting.md](docs/troubleshooting.md)
@@ -42,15 +42,14 @@ registered with `AddHonuaOgcTiles` or `UseOgcTiles = true`); for the pinned 2026
 
 | Package | Description |
 |---------|-------------|
-| **Honua.Sdk** | **Umbrella / meta package -- recommended starting point.** One install + one `AddHonua(o => o.BaseAddress = ...)` registers every enabled sub-package. Pick the narrower packages directly if you want fewer transitive dependencies. |
+| **Honua.Sdk** | **Umbrella / meta package -- recommended starting point.** One install + `AddHonua(o => ...)`, `AddHonuaClient(o => ...)` (returns composable `IHonuaBuilder`), or standalone `HonuaClient.Create(uri, o => ...)` exposes the unified `IHonuaClient` facade and registers every enabled sub-package. Pick the narrower packages directly if you want fewer transitive dependencies. |
 | **Honua.Sdk.Abstractions** | Shared feature query/edit/stream abstractions, source facades, Console shell/route/environment contracts, host-neutral plugin manifests, and browser-safe offline sync contracts (manifests, sync state, checkpoints, conflicts, storage) |
 | **Honua.Sdk.Offline** | Provider-neutral offline push/pull planner and sync engine over the shared feature abstractions |
 | **Honua.Sdk.Grpc** | gRPC client for `FeatureService` and native `ProcessService` jobs -- typed queries, feature streaming, edits, spatial filters, job lifecycle |
 | **Honua.Sdk.Admin** | Admin REST client -- services, layers, connections, styles, metadata, RBAC/users, alerts, observability, feature-event replay, streaming operations |
 | **Honua.Sdk.Processes** | Browser-safe OGC API Processes REST client -- process discovery, async jobs, polling, dismissal, results, shared job models |
 | **Honua.Sdk.Spec** | Spec workspace REST/SSE client -- validate, plan, apply stream, cancel, cached artifact retrieval |
-| **Honua.Sdk.Studio** | **Preview.** Console Studio analysis-report read client -- retrieve the structured report envelope and render Markdown/HTML for completed jobs. Studio is not a 2026.1 GA surface. |
-| **Honua.Sdk.ConsoleShare** | Console Share clients -- read share detail, update access, validate dependency closure, manage public-link / embed-token lifecycle, drive scheduled exports and traffic, and publish open-data (DCAT / STAC) |
+| **Honua.Sdk.ConsoleShare** | Console Share clients -- read share detail, update access, check dependencies, manage public links, issue embed tokens, drive scheduled exports and traffic, and publish open-data (DCAT / STAC) |
 | **Honua.Sdk.Coverages** | OGC API Coverages and WCS 2.0.1 raster coverage clients -- landing page, conformance, collections, schema, streaming GeoTIFF/PNG coverage subsetting & scaling, WCS GetCapabilities/DescribeCoverage/GetCoverage, and `IHonuaRasterDataClient` |
 | **Honua.Sdk.Arrow** | Opt-in Apache Arrow columnar streaming extensions over OGC API Features (`f=arrow`) and GeoServices FeatureServer (`f=arrow`) returning `IAsyncEnumerable<RecordBatch>` |
 | **Honua.Sdk.Cog** | Cloud-Optimized GeoTIFF (COG) managed tile client (`IHonuaCogClient`), bounded HTTP Range session (`HonuaCogSession`), support-matrix evaluator, promotion/budget exceptions, and `IHonuaRasterDataClient` |
@@ -59,7 +58,7 @@ registered with `AddHonuaOgcTiles` or `UseOgcTiles = true`); for the pinned 2026
 | **Honua.Sdk.Geometry** | NTS/ProjNet-backed geometry conversion, spatial references, projection, planar analysis, and geofence evaluation |
 | **Honua.Sdk.GeoServices** | GeoServices FeatureServer read/query/edit client -- service/layer metadata, query, count, IDs, extent, statistics, apply-edits -- plus NAServer routing and the ImageServer raster client (`IHonuaRasterDataClient`: raster metadata, coverage statistics, windowed reads) |
 | **Honua.Sdk.Scenes** | Scene metadata client -- list/detail/resolve scene endpoints plus offline scene package contracts |
-| **Honua.Sdk.OgcFeatures** | OGC API Features, OGC API Tiles (`HonuaOgcTilesClient`), OGC API Styles, and WFS 2.0 client -- landing page, conformance, collections, queryables, items, vector/raster tiles, plus WFS GetCapabilities / GetFeature (GeoJSON) / DescribeFeatureType |
+| **Honua.Sdk.OgcFeatures** | OGC API Features, OGC API Tiles (`HonuaOgcTilesClient`), OGC API Styles, and WFS 2.0 client -- landing page, conformance, collections, queryables, items, vector/raster tiles, plus WFS GetCapabilities / GetFeature (GeoJSON) / DescribeFeatureType and typed or raw WFS-T transactions |
 | **Honua.Sdk.Catalogs** | OGC API Records + STAC catalog client -- landing pages, conformance, collections, item / record pages, GET/POST search with paging, raw JSON |
 | **Honua.Sdk.Cli** | `honua doctor` .NET tool -- schema-pinned sanitized diagnostic bundles, anonymous capability probe, and bounded read-only replay |
 | *Geocoding* (in Admin) | Forward/reverse geocoding and autocomplete via `IHonuaGeocodingClient` |
@@ -93,7 +92,6 @@ dotnet add package Honua.Sdk.Grpc
 dotnet add package Honua.Sdk.Admin
 dotnet add package Honua.Sdk.Processes
 dotnet add package Honua.Sdk.Spec
-dotnet add package Honua.Sdk.Studio
 dotnet add package Honua.Sdk.ConsoleShare
 dotnet add package Honua.Sdk.Coverages
 dotnet add package Honua.Sdk.Arrow
@@ -161,7 +159,7 @@ builder.Logging.SetMinimumLevel(LogLevel.Warning);   // keep per-request logs ou
 // One call registers every enabled Honua SDK client. Set GrpcBaseAddress when
 // honua-server serves HTTP and gRPC (HTTP/2 cleartext) on separate ports; an HTTPS
 // deployment uses one URL for both and the SDK reaches it over gRPC-Web.
-// Flip the situational Use* flags to opt in to OgcTiles, Scenes, Spec, Studio,
+// Flip the situational Use* flags to opt in to OgcTiles, Scenes, Spec,
 // ConsoleShare, Stac, OgcRecords, GeoServices, Routing, or ImageServer (raster).
 builder.Services.AddHonua(o =>
 {
@@ -217,7 +215,6 @@ using Honua.Sdk.Admin.Extensions;
 using Honua.Sdk.OgcFeatures.Wfs.Extensions;
 using Honua.Sdk.OgcFeatures.Extensions;
 using Honua.Sdk.Processes.Extensions;
-using Honua.Sdk.Studio.Extensions;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
@@ -231,7 +228,6 @@ builder.Services.AddHonuaGeocoding  (o => { o.BaseAddress = serverUri; o.ApiKey 
 builder.Services.AddHonuaWfs        (o => { o.BaseAddress = serverUri; o.ApiKey = apiKey; });
 builder.Services.AddHonuaOgcFeatures(o => { o.BaseAddress = serverUri; o.ApiKey = apiKey; });
 builder.Services.AddHonuaProcesses  (o => { o.BaseAddress = serverUri; o.ApiKey = apiKey; });
-builder.Services.AddHonuaStudio     (o => { o.BaseAddress = serverUri; o.ApiKey = apiKey; });
 
 using var host = builder.Build();
 var admin = host.Services.GetRequiredService<IHonuaAdminClient>();
@@ -261,10 +257,10 @@ The deeper capabilities each have their own guide:
 | Shared `IHonuaFeatureQueryClient` abstraction | [docs/source-facade.md](docs/source-facade.md) |
 | Catalog / OGC Records / STAC discovery | [docs/metadata-catalog-parity.md](docs/metadata-catalog-parity.md) |
 | Plugin contracts (manifests, permissions) | [docs/plugin-contracts.md](docs/plugin-contracts.md) |
-| Console shell / route guards / environment profiles / Studio reports | [docs/console-client-contracts.md](docs/console-client-contracts.md) |
+| Console shell / route guards / environment profiles | [docs/console-client-contracts.md](docs/console-client-contracts.md) |
 | Offline sync (planner, conflicts, manifests) | [docs/offline-sync-core.md](docs/offline-sync-core.md) |
 | Field form / validation / record workflow | [Honua.Sdk.Field README](src/Honua.Sdk.Field/README.md) |
-| WFS 2.0 query surface | [Honua.Sdk.OgcFeatures README](src/Honua.Sdk.OgcFeatures/README.md) |
+| WFS 2.0 queries and transactions | [Honua.Sdk.OgcFeatures README](src/Honua.Sdk.OgcFeatures/README.md) |
 | Admin compatibility gate | [docs/compatibility.md](docs/compatibility.md) |
 | Spec workspace validate / plan / apply / artifact retrieval | [docs/spec-workspace-contracts.md](docs/spec-workspace-contracts.md) |
 | Geometry, CRS, geofence evaluation | [docs/geometry-analysis.md](docs/geometry-analysis.md) + [docs/geofencing.md](docs/geofencing.md) |
@@ -296,8 +292,6 @@ Runnable console/worker samples live in [examples/](examples/README.md):
   query
 - **[SpecPlanApplyConsole](examples/SpecPlanApplyConsole/)** -- spec validate /
   plan / apply SSE stream consumption
-- **[StudioAnalysisReportConsole](examples/StudioAnalysisReportConsole/)** --
-  retrieve a structured Studio analysis report and render Markdown
 - **[RealtimeWorker](examples/RealtimeWorker/)** -- real-time feature stream
   worker with buffering and resume tokens
 - **[RoutingGeofenceConsole](examples/RoutingGeofenceConsole/)** -- route solve
@@ -332,7 +326,6 @@ src/
   Honua.Sdk.Geometry/            NTS/ProjNet geometry, CRS, planar analysis, geofence
   Honua.Sdk.Admin/               Admin + Catalog + Geocoding client package
   Honua.Sdk.Spec/                Spec workspace validate/plan/apply/artifact client package
-  Honua.Sdk.Studio/              Console Studio analysis-report read client package
   Honua.Sdk.ConsoleShare/        Console Share access/public-link/embed-token, export/traffic, and open-data (DCAT/STAC) client package
   Honua.Sdk.Coverages/           OGC API Coverages and WCS 2.0.1 raster coverage client package
   Honua.Sdk.Arrow/               Opt-in Apache Arrow columnar streaming extensions package
@@ -383,7 +376,7 @@ Operations docs: [upgrade and breaking-change policy](COMPATIBILITY.md),
 | Repo | What it is |
 |---|---|
 | [honua-server](https://github.com/honua-io/honua-server) | Flagship multi-protocol geospatial server this SDK talks to |
-| [honua-console](https://github.com/honua-io/honua-console) | Web console. 2026.1 admits display-and-approve; Studio is Preview, and dashboards are not claimed. |
+| [honua-console](https://github.com/honua-io/honua-console) | Web console for server administration, catalog/data management, layer/service/style publishing, and operations. |
 | [honua-sdk-js](https://github.com/honua-io/honua-sdk-js) | JavaScript/TypeScript SDKs + MCP server |
 | [honua-sdk-python](https://github.com/honua-io/honua-sdk-python) | Python SDK |
 | [honua-mobile](https://github.com/honua-io/honua-mobile) | .NET MAUI mobile SDK building on these packages |

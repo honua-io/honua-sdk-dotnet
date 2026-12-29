@@ -119,6 +119,7 @@ internal static class CogTiffParser
         var bandCount = Math.Max(1, CogTiffGeoMetadata.ReadBoundedDimension(primary, CogTiffGeoMetadata.TagSamplesPerPixel, CogTiffGeoMetadata.MaxBandCount));
         var (bits, sampleFormat, pixelType) = CogTiffGeoMetadata.ResolvePixelType(header, primary);
         var geoTransform = CogTiffGeoMetadata.ParseGeoTransform(primary);
+        var (srid, isCustomCrs) = CogTiffGeoMetadata.ParseCrs(primary);
         return new CogMetadata
         {
             Width = width,
@@ -133,7 +134,8 @@ internal static class CogTiffParser
             Predictor = CogTiffGeoMetadata.FirstInt(primary, CogTiffGeoMetadata.TagPredictor, 1),
             PhotometricInterpretation = CogTiffGeoMetadata.FirstInt(primary, CogTiffGeoMetadata.TagPhotometric, 1),
             PlanarConfiguration = CogTiffGeoMetadata.FirstInt(primary, CogTiffGeoMetadata.TagPlanarConfiguration, 1),
-            Srid = CogTiffGeoMetadata.ParseSrid(primary),
+            Srid = srid,
+            HasCustomCrs = isCustomCrs,
             GeoTransform = geoTransform,
             Bounds = CogTiffGeoMetadata.ComputeBounds(geoTransform, width, height),
             NoData = primary.TryGetValue(CogTiffGeoMetadata.TagGdalNoData, out var noData) ? noData.Text : null,

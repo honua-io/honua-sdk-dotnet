@@ -188,7 +188,8 @@ public sealed class FolderManagementTests
     private static object FolderPayload() => new
     {
         metadata = new { id = "folder-1", name = "Survey", title = "Field survey" },
-        previousNames = new[] { "SurveyOld" }, deleted = false
+        previousNames = new[] { "SurveyOld" },
+        deleted = false
     };
 
     private static HttpResponseMessage WithETag<T>(T payload)

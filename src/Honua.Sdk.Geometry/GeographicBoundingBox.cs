@@ -221,29 +221,11 @@ public sealed record GeographicBoundingBox
         return new GeographicBoundingBox(bbox.MinX, bbox.MinY, bbox.MaxX, bbox.MaxY);
     }
 
+    // A missing CRS is treated as WGS84 by convention for geographic data.
     private static bool IsWgs84(string? crs)
-    {
-        if (string.IsNullOrWhiteSpace(crs))
-        {
-            // A missing CRS is treated as WGS84 by convention for geographic data.
-            return true;
-        }
-
-        var trimmed = crs.Trim();
-        if (trimmed.Equals("EPSG:4326", StringComparison.OrdinalIgnoreCase)
-            || trimmed.Equals("urn:ogc:def:crs:EPSG::4326", StringComparison.OrdinalIgnoreCase)
-            || trimmed.Equals("http://www.opengis.net/def/crs/EPSG/0/4326", StringComparison.OrdinalIgnoreCase)
-            || trimmed.Equals("http://www.opengis.net/def/crs/OGC/1.3/CRS84", StringComparison.OrdinalIgnoreCase)
-            || trimmed.Equals("urn:ogc:def:crs:OGC:1.3:CRS84", StringComparison.OrdinalIgnoreCase)
-            || trimmed.Equals("CRS84", StringComparison.OrdinalIgnoreCase)
-            || trimmed.Equals("4326", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        return HonuaSpatialReference.TryParse(trimmed, out var spatialReference)
-            && (spatialReference.Wkid == 4326 || spatialReference.LatestWkid == 4326);
-    }
+        => string.IsNullOrWhiteSpace(crs) ||
+           (HonuaSpatialReference.TryParse(crs, out var spatialReference) &&
+            spatialReference.IsEquivalentTo(HonuaSpatialReference.Wgs84));
 
     private static void ValidateFinite(double value, string paramName)
     {

@@ -19,4 +19,10 @@
     <ProjectReference Include="..\..\src\Honua.Sdk.Cog\Honua.Sdk.Cog.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\ExpectedFailure.cs" Link="Fixtures\ExpectedFailure.cs" />
+    <Compile Include="..\Shared\FormatCorpus\CorpusFile.cs" Link="Fixtures\CorpusFile.cs" />
+    <None Include="..\Shared\FormatCorpus\files\**" LinkBase="FormatCorpus" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -124,6 +124,6 @@ class DotnetToolchainTests(unittest.TestCase):
             installs = text.count("uses: actions/setup-dotnet@")
             self.assertEqual(installs, text.count("run: python3 scripts/ci/prepare-dotnet-toolchain.py"), str(source))
         workflow = (ROOT / ".github/workflows/release-please.yml").read_text()
-        apply_job = workflow.split("  apply-release-pr-locks:\n", 1)[1].split("\n  publish:\n", 1)[0]
+        apply_job = workflow.split("  apply-release-pr-locks:\n", 1)[1].split("\n  release-gate:\n", 1)[0]
         self.assertNotIn("prepare-dotnet-toolchain", apply_job)
         self.assertIn("- name: Pin and verify SDK workload tuple\n        if: steps.release-pr.outputs.sha != ''", workflow)

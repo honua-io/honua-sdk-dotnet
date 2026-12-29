@@ -1,11 +1,11 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -32,8 +32,7 @@ public sealed partial class HonuaOgcFeaturesClient
         var escapedId = HonuaPathSegment.Escape(collectionId, nameof(collectionId));
         var url = BuildH3Url(escapedId, query);
         var body = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeatureCollection)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize H3 feature collection.", body);
+        return HonuaResponseReader.Default.Read(body, OgcFeaturesJsonContext.Default.OgcFeatureCollection, "H3 feature collection");
     }
 
     private static string BuildH3Url(string escapedCollectionId, OgcH3Params query)

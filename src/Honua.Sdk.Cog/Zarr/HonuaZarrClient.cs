@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Internal;
@@ -90,43 +91,64 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
         string? arrayPath,
         CancellationToken cancellationToken)
     {
-        var v3 = await TryFetchJsonAsync(BuildItemUri(storeUrl, arrayPath, "zarr.json"), cancellationToken).ConfigureAwait(false);
-        if (v3.HasValue)
+        var found = await FindDocumentAsync(storeUrl, arrayPath, ["zarr.json", ".zarray", ".zgroup"], cancellationToken).ConfigureAwait(false);
+        return found switch
         {
-            return ZarrMetadataParser.ParseV3(v3.Value);
-        }
-
-        var v2Array = await TryFetchJsonAsync(BuildItemUri(storeUrl, arrayPath, ".zarray"), cancellationToken).ConfigureAwait(false);
-        if (v2Array.HasValue)
-        {
-            return ZarrMetadataParser.ParseV2Array(v2Array.Value);
-        }
-
-        var v2Group = await TryFetchJsonAsync(BuildItemUri(storeUrl, arrayPath, ".zgroup"), cancellationToken).ConfigureAwait(false);
-        if (v2Group.HasValue)
-        {
-            return ZarrMetadataParser.ParseV2Group(v2Group.Value);
-        }
-
-        throw new HonuaCogException(
-            "ZARR_METADATA_NOT_FOUND",
-            "Zarr metadata was not found (checked zarr.json, .zarray, and .zgroup).",
-            new HonuaCogErrorDetails { StatusCode = HttpStatusCode.NotFound });
+            ("zarr.json", var json) => Interpret(() => ZarrMetadataParser.ParseV3(json)),
+            (".zarray", var json) => Interpret(() => ZarrMetadataParser.ParseV2Array(json)),
+            (".zgroup", var json) => Interpret(() => ZarrMetadataParser.ParseV2Group(json)),
+            _ => throw new HonuaCogException(
+                "ZARR_METADATA_NOT_FOUND",
+                "Zarr metadata was not found (checked zarr.json, .zarray, and .zgroup)."),
+        };
     }
+
+    // Object storage may answer 403 for a missing key, so the other names decide whether the store is readable.
+    private async Task<(string Name, JsonElement Json)?> FindDocumentAsync(
+        Uri storeUrl, string? arrayPath, string[] names, CancellationToken cancellationToken)
+    {
+        HonuaException? refusal = null;
+        foreach (var name in names)
+        {
+            using var response = await _httpClient
+                .GetOrFailAsync(BuildItemUri(storeUrl, arrayPath, name), cancellationToken)
+                .ConfigureAwait(false);
+            if (response.IsSuccessStatusCode)
+            {
+                return (name, await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false));
+            }
+
+            if (!IsMissing(response))
+            {
+                var failure = await CogErrorParser.CreateHttpExceptionAsync(response, cancellationToken).ConfigureAwait(false);
+                if (response.StatusCode != HttpStatusCode.Forbidden)
+                {
+                    throw failure;
+                }
+
+                refusal ??= failure;
+            }
+        }
+
+        return refusal is null ? null : throw refusal;
+    }
+
+    private bool IsMissing(HttpResponseMessage response)
+        => response.StatusCode == HttpStatusCode.NotFound ||
+           (response.StatusCode == HttpStatusCode.Forbidden && _options.TreatForbiddenAsMissing);
 
     private async Task<JsonElement> ReadAttributesCoreAsync(
         Uri storeUrl,
         string? arrayPath,
         CancellationToken cancellationToken)
     {
-        var v2Attrs = await TryFetchJsonAsync(BuildItemUri(storeUrl, arrayPath, ".zattrs"), cancellationToken).ConfigureAwait(false);
-        if (v2Attrs.HasValue)
+        var found = await FindDocumentAsync(storeUrl, arrayPath, [".zattrs", "zarr.json"], cancellationToken).ConfigureAwait(false);
+        if (found is (".zattrs", var v2Attributes))
         {
-            return v2Attrs.Value;
+            return v2Attributes;
         }
 
-        var v3 = await TryFetchJsonAsync(BuildItemUri(storeUrl, arrayPath, "zarr.json"), cancellationToken).ConfigureAwait(false);
-        if (v3.HasValue && v3.Value.TryGetProperty("attributes", out var attributes))
+        if (found is var (_, v3) && v3.TryGetProperty("attributes", out var attributes))
         {
             return attributes.Clone();
         }
@@ -146,9 +168,9 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
         var chunkUri = BuildItemUri(storeUrl, request.ArrayPath, chunkKey);
 
         using var response = await _httpClient
-            .GetAsync(chunkUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .GetOrFailAsync(chunkUri, cancellationToken)
             .ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        if (IsMissing(response))
         {
             return null;
         }
@@ -165,14 +187,13 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
         {
             throw new HonuaCogException(
                 "ZARR_CHUNK_TOO_LARGE",
-                $"Zarr chunk '{chunkKey}' exceeded maximum allowed size of {_options.MaxChunkBytes} bytes.",
-                new HonuaCogErrorDetails { StatusCode = response.StatusCode });
+                $"Zarr chunk '{chunkKey}' exceeded maximum allowed size of {_options.MaxChunkBytes} bytes.");
         }
 
         var rawBytes = read.Bytes!;
         var result = request.Decompress
-            ? ZarrMetadataParser.TryDecompressChunk(rawBytes, metadata.Compressor, _options.MaxChunkBytes)
-            : (Payload: rawBytes, Decompressed: false);
+            ? Interpret(() => ZarrChunkDecoder.Decode(rawBytes, metadata, _options.MaxChunkBytes))
+            : (Payload: rawBytes, Decoded: false);
 
         return new ZarrChunkResponse
         {
@@ -180,25 +201,15 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
             ChunkKey = chunkKey,
             ChunkCoordinates = [.. request.ChunkCoordinates],
             ContentType = response.Content.Headers.ContentType?.MediaType,
-            IsDecompressed = result.Decompressed,
+            IsDecompressed = result.Decoded,
         };
     }
 
-    private async Task<JsonElement?> TryFetchJsonAsync(Uri uri, CancellationToken cancellationToken)
+    private static T Interpret<T>(Func<T> read)
+        => CogDocumentReader.Interpret(read, "ZARR_DATA_INVALID", "The Zarr store holds data that is not readable");
+
+    private async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        using var response = await _httpClient
-            .GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw await CogErrorParser.CreateHttpExceptionAsync(response, cancellationToken).ConfigureAwait(false);
-        }
-
         var read = await BoundedHttpStreamReader
             .TryReadBytesAsync(response.Content, _options.MaxMetadataBytes, cancellationToken)
             .ConfigureAwait(false);
@@ -206,12 +217,14 @@ public sealed class HonuaZarrClient : IHonuaZarrClient
         {
             throw new HonuaCogException(
                 "ZARR_METADATA_TOO_LARGE",
-                $"Zarr metadata document exceeded maximum allowed size of {_options.MaxMetadataBytes} bytes.",
-                new HonuaCogErrorDetails { StatusCode = response.StatusCode });
+                $"Zarr metadata document exceeded maximum allowed size of {_options.MaxMetadataBytes} bytes.");
         }
 
-        using var document = JsonDocument.Parse(read.Bytes!);
-        return document.RootElement.Clone();
+        return Interpret(() =>
+        {
+            using var document = JsonDocument.Parse(read.Bytes!);
+            return document.RootElement.Clone();
+        });
     }
 
     private Uri RequireBaseAddress()

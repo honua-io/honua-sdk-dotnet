@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Cog.Exceptions;
 using Honua.Sdk.Cog.Extensions;
 using Honua.Sdk.Cog.Zarr;
@@ -42,7 +43,21 @@ public sealed class ZarrClientEdgeCaseTests
 
         var ex = await Assert.ThrowsAsync<HonuaCogException>(() => emptyClient.GetMetadataAsync());
         Assert.Equal("ZARR_METADATA_NOT_FOUND", ex.ErrorCode);
-        Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.NotFound, ex.FailureKind);
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_UnnamedDimension_KeepsTheOtherNamesOnTheirAxes()
+    {
+        using var handler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse(
+            """{"zarr_format":3,"node_type":"array","shape":[4,8,8],"codecs":["bytes"],"dimension_names":[null,"y","x"]}""")));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        var metadata = await new HonuaZarrClient(http).GetMetadataAsync();
+
+        string?[] expected = [null, "y", "x"];
+        Assert.Equal(expected, metadata.DimensionNames);
     }
 
     [Fact]
@@ -88,6 +103,37 @@ public sealed class ZarrClientEdgeCaseTests
         Assert.Equal(zlibPayload, rawOnly.Data);
     }
 
+    [Theory]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[{"configuration":{}}]}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":"gzip"}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":[]}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array"}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":["bytes"],"storage_transformers":[{"name":"encryption"}]}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":["bytes"],"chunk_key_encoding":{"name":"fanout"}}""")]
+    [InlineData("""{"zarr_format":3,"node_type":"array","codecs":["bytes"],"chunk_key_encoding":"fanout"}""")]
+    public async Task GetMetadataAsync_LayoutTheClientCannotRead_IsRefused(string metadata)
+    {
+        using var handler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse(metadata)));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        await AssertInvalidResponseAsync(() => new HonuaZarrClient(http).GetMetadataAsync());
+    }
+
+    [Theory]
+    [InlineData("""{"zarr_format":2,"compressor":{"level":1}}""")]
+    [InlineData("""{"zarr_format":2,"compressor":null,"filters":[{"elementsize":4}]}""")]
+    [InlineData("""{"zarr_format":2,"compressor":null,"filters":{"id":"delta"}}""")]
+    public async Task GetMetadataAsync_Version2CodecWithoutAName_IsRefused(string metadata)
+    {
+        using var handler = new CogTestHttpHandler(request => Task.FromResult(
+            request.RequestUri!.AbsolutePath.EndsWith(".zarray", StringComparison.Ordinal)
+                ? JsonResponse(metadata)
+                : new HttpResponseMessage(HttpStatusCode.NotFound)));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        await AssertInvalidResponseAsync(() => new HonuaZarrClient(http).GetMetadataAsync());
+    }
+
     [Fact]
     public async Task ReadChunkAsync_RejectsCorruptAndOversizedChunks()
     {
@@ -104,7 +150,7 @@ public sealed class ZarrClientEdgeCaseTests
             Content = new ByteArrayContent([0x01, 0x02, 0x03]),
         }));
         using var corruptHttp = new HttpClient(corruptHandler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
-        await Assert.ThrowsAsync<InvalidDataException>(() =>
+        await AssertInvalidResponseAsync(() =>
             new HonuaZarrClient(corruptHttp).ReadChunkAsync(new ZarrChunkRequest { ChunkCoordinates = [0], Metadata = v2Meta }));
 
         using var bigHandler = new CogTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -126,11 +172,11 @@ public sealed class ZarrClientEdgeCaseTests
     {
         using var badJsonHandler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse("{not-valid")));
         using var badJsonHttp = new HttpClient(badJsonHandler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
-        await Assert.ThrowsAnyAsync<JsonException>(() => new HonuaZarrClient(badJsonHttp).GetMetadataAsync());
+        await AssertInvalidResponseAsync(() => new HonuaZarrClient(badJsonHttp).GetMetadataAsync());
 
         using var arrayJsonHandler = new CogTestHttpHandler(_ => Task.FromResult(JsonResponse("[]")));
         using var arrayJsonHttp = new HttpClient(arrayJsonHandler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
-        await Assert.ThrowsAsync<InvalidDataException>(() => new HonuaZarrClient(arrayJsonHttp).GetMetadataAsync());
+        await AssertInvalidResponseAsync(() => new HonuaZarrClient(arrayJsonHttp).GetMetadataAsync());
 
         using var serverErrorHandler = new CogTestHttpHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)
         {
@@ -204,6 +250,115 @@ public sealed class ZarrClientEdgeCaseTests
         Assert.All(results, r => Assert.NotNull(r));
     }
 
+    [Theory]
+    [InlineData("\"v2\"", "0.1")]
+    [InlineData("\"default\"", "c/0/1")]
+    public async Task ReadChunkAsync_ChunkKeyEncodingGivenByName_UsesItsKeys(string encoding, string key)
+    {
+        var chunk = await ReadChunkAsync(
+            $$"""{"zarr_format":3,"node_type":"array","shape":[1,2],"data_type":"uint8","chunk_key_encoding":{{encoding}},"chunk_grid":{"name":"regular","configuration":{"chunk_shape":[1,1]} },"codecs":["bytes"]}""",
+            [0, 1],
+            size: 1);
+
+        Assert.Equal(key, chunk.ChunkKey);
+    }
+
+    [Theory]
+    [InlineData("\"<U5\"", "[2]", 40)]
+    [InlineData("\"<M8[ns]\"", "[1]", 8)]
+    [InlineData("\"|b1\"", "[1]", 1)]
+    [InlineData("\"|S3\"", "[1]", 3)]
+    [InlineData("\">f8\"", "[2,3]", 48)]
+    [InlineData("\"<f8\"", "[]", 8)]
+    [InlineData("""[["a","<i4"],["b","<f8",[2]],["c",[["d","|u1"]]]]""", "[2]", 42)]
+    public Task ReadChunkAsync_Version2Chunk_MustFillItsShape(string dataType, string shape, int size)
+        => AssertOnlyAWholeChunkIsReadAsync(
+            $$"""{"zarr_format":2,"shape":{{shape}},"chunks":{{shape}},"dtype":{{dataType}},"compressor":null,"filters":null}""", shape, size);
+
+    [Theory]
+    [InlineData("\"bool\"", "[3]", 3)]
+    [InlineData("\"bfloat16\"", "[3]", 6)]
+    [InlineData("\"complex64\"", "[3]", 24)]
+    [InlineData("\"complex_float32\"", "[3]", 24)]
+    [InlineData("\"complex128\"", "[3]", 48)]
+    [InlineData("\"r24\"", "[3]", 9)]
+    [InlineData("\"int64\"", "[]", 8)]
+    [InlineData("""{"name":"numpy.datetime64","configuration":{"unit":"s","scale_factor":1}}""", "[3]", 24)]
+    [InlineData("""{"name":"fixed_length_utf32","configuration":{"length_bytes":20}}""", "[3]", 60)]
+    public Task ReadChunkAsync_Version3Chunk_MustFillItsShape(string dataType, string shape, int size)
+        => AssertOnlyAWholeChunkIsReadAsync(Version3Array(dataType, shape), shape, size);
+
+    [Fact]
+    public async Task ReadChunkAsync_DataTypeTheClientDoesNotKnow_IsNotMeasured()
+        => Assert.Equal(5, (await ReadChunkAsync(Version3Array("\"posit32\"", "[3]"), [0], size: 5)).Data.Length);
+
+    [Fact]
+    public async Task ReadChunkAsync_BigEndianSingleBytes_AreRead()
+        => Assert.Equal(3, (await ReadChunkAsync(
+            Version3Array("\"uint8\"", "[3]", """{"name":"bytes","configuration":{"endian":"big"}}"""), [0], size: 3)).Data.Length);
+
+    [Fact]
+    public async Task ReadChunkAsync_CoordinateOfAnotherRank_IsRefused()
+        => await Assert.ThrowsAsync<ArgumentException>(() => ReadChunkAsync(Version3Array("\"uint8\"", "[3]"), [0, 0], size: 3));
+
+    [Fact]
+    public async Task StoreThatForbidsMissingKeys_IsOpenedByTheNameThatExists()
+    {
+        using var handler = ForbiddenExcept(".zarray", """{"zarr_format":2,"shape":[3],"chunks":[3],"dtype":"|u1","compressor":null,"filters":null}""");
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+        var client = new HonuaZarrClient(http);
+        var tolerant = new HonuaZarrClient(http, new HonuaZarrClientOptions { TreatForbiddenAsMissing = true });
+        var chunk = new ZarrChunkRequest { ChunkCoordinates = [0] };
+
+        Assert.Equal(ZarrFormatVersion.V2, (await client.GetMetadataAsync()).Format);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Assert.ThrowsAsync<HonuaCogException>(() => client.ReadChunkAsync(chunk))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Assert.ThrowsAsync<HonuaCogException>(() => client.GetAttributesAsync())).StatusCode);
+        Assert.Null(await tolerant.ReadChunkAsync(chunk));
+        Assert.Equal("{}", (await tolerant.GetAttributesAsync()).GetRawText());
+    }
+
+    [Fact]
+    public async Task StoreThatForbidsEveryKey_IsNotCalledMissing()
+    {
+        using var handler = ForbiddenExcept("nothing", "{}");
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        var refusal = await Assert.ThrowsAsync<HonuaCogException>(() => new HonuaZarrClient(http).GetMetadataAsync());
+
+        Assert.Equal(HttpStatusCode.Forbidden, refusal.StatusCode);
+    }
+
+    private static CogTestHttpHandler ForbiddenExcept(string name, string json) => new(request => Task.FromResult(
+        request.RequestUri!.AbsolutePath.EndsWith("/" + name, StringComparison.Ordinal)
+            ? JsonResponse(json)
+            : new HttpResponseMessage(HttpStatusCode.Forbidden)));
+
+    private static string Version3Array(string dataType, string shape, string codec = "\"bytes\"")
+        => $$"""{"zarr_format":3,"node_type":"array","shape":{{shape}},"data_type":{{dataType}},"chunk_grid":{"name":"regular","configuration":{"chunk_shape":{{shape}}} },"codecs":[{{codec}}]}""";
+
+    private static async Task AssertOnlyAWholeChunkIsReadAsync(string metadata, string shape, int size)
+    {
+        int[] coordinates = [.. JsonSerializer.Deserialize<int[]>(shape)!.Select(_ => 0)];
+
+        Assert.Equal(size, (await ReadChunkAsync(metadata, coordinates, size)).Data.Length);
+        await AssertInvalidResponseAsync(() => ReadChunkAsync(metadata, coordinates, size - 1));
+    }
+
+    private static async Task<ZarrChunkResponse> ReadChunkAsync(string metadata, int[] coordinates, int size)
+    {
+        var document = metadata.Contains("\"zarr_format\":3", StringComparison.Ordinal) ? "/zarr.json" : "/.zarray";
+        using var handler = new CogTestHttpHandler(request => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            var path when path.EndsWith(document, StringComparison.Ordinal) => JsonResponse(metadata),
+            var path when path.Contains("/.z", StringComparison.Ordinal) || path.EndsWith("/zarr.json", StringComparison.Ordinal) =>
+                new HttpResponseMessage(HttpStatusCode.NotFound),
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[size]) },
+        }));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://data.honua.test/store.zarr") };
+
+        return (await new HonuaZarrClient(http).ReadChunkAsync(new ZarrChunkRequest { ChunkCoordinates = coordinates }))!;
+    }
+
     private static HttpResponseMessage JsonResponse(string json) => new(HttpStatusCode.OK)
     {
         Content = new StringContent(json, Encoding.UTF8, "application/json"),
@@ -218,5 +373,12 @@ public sealed class ZarrClientEdgeCaseTests
         }
 
         return ms.ToArray();
+    }
+
+    private static async Task AssertInvalidResponseAsync(Func<Task> call)
+    {
+        var failure = await Assert.ThrowsAsync<HonuaCogException>(call);
+        Assert.Null(failure.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
     }
 }

@@ -220,6 +220,70 @@ public class MobileRequestConvertersTests
         Assert.Equal(JsonValueKind.Null, root.GetProperty("error").ValueKind);
     }
 
+    [Theory]
+    [InlineData("""{"OBJECTID":null,"FID":7}""", null, 7)]
+    [InlineData("""{"OBJECTID":"7"}""", null, 7)]
+    [InlineData("""{"OBJECTID":8}""", "7", 7)]
+    public void ToGrpcApplyEditsRequest_ReadsTheObjectIdFromAnyOfItsForms(string attributes, string? id, long expected)
+    {
+        var feature = new FeatureEditFeature { Id = id, Attributes = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(attributes)! };
+
+        var request = MobileRequestConverters.ToGrpcApplyEditsRequest(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            Adds = [feature],
+            UpdatesJson = $$"""{"id":{{JsonSerializer.Serialize(id)}},"objectId":null,"attributes":{{attributes}}}""",
+        });
+
+        Assert.Equal([expected, expected], [Assert.Single(request.Adds!).Id, Assert.Single(request.Updates!).Id]);
+    }
+
+    [Fact]
+    public void ToGrpcApplyEditsRequest_SendsJsonAndExactDecimals()
+    {
+        const string attributes = """{"TAGS":["a","b"],"SITE":{"floor":2},"AREA":12345678901234567.123456789}""";
+        var feature = new FeatureEditFeature { ObjectId = 7, Attributes = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(attributes)! };
+
+        var request = MobileRequestConverters.ToGrpcApplyEditsRequest(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            Adds = [feature],
+            UpdatesJson = $$"""{"id":7,"attributes":{{attributes}}}""",
+        });
+
+        foreach (var sent in new[] { Assert.Single(request.Adds!), Assert.Single(request.Updates!) })
+        {
+            Assert.Equal("""["a","b"]""", ProtoAdapter.ConvertAttributeToProto(sent.Attributes["TAGS"]).JsonValue);
+            Assert.Equal("""{"floor":2}""", ProtoAdapter.ConvertAttributeToProto(sent.Attributes["SITE"]).JsonValue);
+            Assert.Equal("12345678901234567.123456789", ProtoAdapter.ConvertAttributeToProto(sent.Attributes["AREA"]).DecimalValue);
+        }
+    }
+
+    [Fact]
+    public void ToGrpcApplyEditsRequest_NumberThatDoesNotFit_IsRefused()
+    {
+        var request = new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            AddsJson = """{"attributes":{"AREA":1234567890123456789012345678901234567890.5}}""",
+        };
+
+        Assert.Throws<NotSupportedException>(() => MobileRequestConverters.ToGrpcApplyEditsRequest(request));
+    }
+
+    [Fact]
+    public void RequestForABranchVersion_IsRefused()
+    {
+        var edit = new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, GdbVersion = "sprint", Deletes = [1] };
+        var query = new QueryFeaturesRequest { ServiceId = "svc", LayerId = 0, GdbVersion = "sprint" };
+
+        Assert.Throws<NotSupportedException>(() => MobileRequestConverters.ToGrpcApplyEditsRequest(edit));
+        Assert.Throws<NotSupportedException>(() => MobileRequestConverters.ToGrpcQueryRequest(query));
+    }
+
     [Fact]
     public void ToGrpcApplyEditsRequest_ThrowsOnNull()
     {
@@ -231,5 +295,65 @@ public class MobileRequestConvertersTests
     {
         Assert.Throws<ArgumentNullException>(() => MobileRequestConverters.ToGrpcQueryRequest(null!));
     }
-}
 
+    [Fact]
+    public void ToGrpcApplyEditsRequest_ReadsAnIdThatIsText()
+    {
+        var typed = Convert(new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, Updates = [new FeatureEditFeature { Id = "42" }] });
+        var json = Convert(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            UpdatesJson = """[{"id":"42"},{"objectId":43},{"attributes":{"objectId":44}},{"attributes":{"Fid":"45"}}]""",
+        });
+
+        Assert.Equal(42, Assert.Single(typed.Updates!).Id);
+        Assert.Equal([42, 43, 44, 45], json.Updates!.Select(feature => feature.Id));
+    }
+
+    [Fact]
+    public void ToGrpcApplyEditsRequest_AddWithAnEmptyObjectId_IsANewFeature()
+    {
+        var request = Convert(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            Adds = [new FeatureEditFeature { Attributes = new Dictionary<string, JsonElement> { ["OBJECTID"] = JsonElement.Parse("null") } }],
+        });
+
+        Assert.Equal(0, Assert.Single(request.Adds!).Id);
+    }
+
+    [Theory]
+    [InlineData("""{"attributes":{"NAME":"A"}}""")]
+    [InlineData("""{"id":"abc","attributes":{"OBJECTID":1}}""")]
+    [InlineData("[1]")]
+    [InlineData("7")]
+    public void ToGrpcApplyEditsRequest_UpdateThatNamesNoFeature_IsRefused(string updatesJson)
+        => Assert.Throws<ArgumentException>(() => Convert(new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, UpdatesJson = updatesJson }));
+
+    [Fact]
+    public void ToGrpcApplyEditsRequest_DeleteIdThatIsNotANumber_IsRefused()
+    {
+        var failure = Assert.Throws<ArgumentException>(
+            () => Convert(new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, DeletesCsv = "1,2x,3" }));
+
+        Assert.Contains("2x", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ToGrpcApplyEditsRequest_UpdateThatClearsAGeometry_IsRefused()
+    {
+        Assert.Throws<NotSupportedException>(() => Convert(new ApplyEditsRequest
+        {
+            ServiceId = "svc",
+            LayerId = 0,
+            Updates = [new FeatureEditFeature { ObjectId = 1, Geometry = JsonElement.Parse("null") }],
+        }));
+        Assert.Throws<NotSupportedException>(() => Convert(
+            new ApplyEditsRequest { ServiceId = "svc", LayerId = 0, UpdatesJson = """{"id":1,"geometry":null}""" }));
+    }
+
+    private static GrpcModels.ApplyEditsRequest Convert(ApplyEditsRequest request)
+        => MobileRequestConverters.ToGrpcApplyEditsRequest(request);
+}

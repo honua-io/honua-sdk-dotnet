@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using Honua.Sdk.Scenes.Exceptions;
 using static Honua.Sdk.Scenes.Tests.SceneContractTestHelpers;
 
 namespace Honua.Sdk.Scenes.Tests;
@@ -212,7 +212,7 @@ public sealed class HonuaSceneContractFixtureTests
             """;
 
         var badClient = CreateClient(new RecordingHandler((_, _) => Task.FromResult(JsonResponse(userInfoResolve))));
-        var ex = await Assert.ThrowsAsync<HonuaSceneException>(() => badClient.ResolveSceneCatalogAsync("bad-scene"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => badClient.ResolveSceneCatalogAsync("bad-scene"));
         Assert.Contains("malformed", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -238,12 +238,12 @@ public sealed class HonuaSceneContractFixtureTests
                 Content = new StringContent("""{"title":"Forbidden"}""", Encoding.UTF8, "application/problem+json"),
             })));
 
-        var forbiddenEx = await Assert.ThrowsAsync<HonuaSceneException>(() => forbiddenClient.ResolveSceneCatalogAsync("protected-campus"));
+        var forbiddenEx = await Assert.ThrowsAsync<HonuaHttpException>(() => forbiddenClient.ResolveSceneCatalogAsync("protected-campus"));
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenEx.StatusCode);
 
         var publicClient = CreateClient(new RecordingHandler((_, _) =>
             Task.FromResult(JsonResponse(ReadContractFixture("scene-resolve-public.v1.json")))));
-        var capEx = await Assert.ThrowsAsync<HonuaSceneException>(() => publicClient.ResolveSceneCatalogAsync(
+        var capEx = await Assert.ThrowsAsync<HonuaHttpException>(() => publicClient.ResolveSceneCatalogAsync(
             "downtown-buildings",
             new HonuaSceneCatalogResolveRequest { RequiredCapabilities = [HonuaSceneServingFormats.Copc] }));
         Assert.Contains("copc", capEx.Message, StringComparison.OrdinalIgnoreCase);

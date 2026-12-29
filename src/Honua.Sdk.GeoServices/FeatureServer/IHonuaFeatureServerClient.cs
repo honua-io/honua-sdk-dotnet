@@ -10,6 +10,17 @@ namespace Honua.Sdk.GeoServices.FeatureServer;
 /// </summary>
 public interface IHonuaFeatureServerClient
 {
+    /// <summary>Largest page of vector features that is read into memory, in bytes. The default is 64 MiB.</summary>
+    long MaxResponseBytes => HonuaFeatureServerClientOptions.DefaultMaxResponseBytes;
+
+    /// <summary>Lists folders and services published under the GeoServices REST services directory.</summary>
+    Task<FeatureServerServiceDirectory> ListServicesAsync(string? folder = null, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This implementation does not support GeoServices directory listing.");
+
+    /// <summary>Walks the GeoServices REST services directory and returns every discovered layer matching this client's service type.</summary>
+    Task<IReadOnlyList<FeatureServerDiscoveredLayer>> ListLayersAsync(CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This implementation does not support GeoServices layer discovery.");
+
     /// <summary>
     /// Gets service-level metadata for a FeatureServer service.
     /// </summary>
@@ -65,13 +76,7 @@ public interface IHonuaFeatureServerClient
     /// </summary>
     Task<FeatureServerExtent> QueryExtentAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Executes a feature query with automatic paging via <see cref="IAsyncEnumerable{T}"/>.
-    /// Advances <c>ResultOffset</c> automatically and stops when the server indicates no more records.
-    /// A source that ignores or repeats <c>resultOffset</c> is detected before any duplicate record is
-    /// yielded and fails with <see cref="InvalidOperationException"/>; use
-    /// <see cref="QueryAllFeaturesByObjectIdBatchesAsync"/> for such sources.
-    /// </summary>
+    /// <summary>Streams every query page, or throws <see cref="InvalidOperationException"/> when a source repeats records or returns an empty page before the end.</summary>
     IAsyncEnumerable<FeatureServerQueryResponse> QueryPagesAsync(string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -111,7 +116,7 @@ public interface IHonuaFeatureServerClient
         return await HonuaFeatureServerClient.OpenValidatedStreamAsync(response, query.Format, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Retrieves every matching feature once by object-ID batches instead of <c>resultOffset</c> paging; keep <c>batchSize</c> at or below the source's <c>maxRecordCount</c>.</summary>
+    /// <summary>Retrieves every matching feature once by object-ID batches instead of <c>resultOffset</c> paging. A batch above the source's row limit is read again in smaller batches.</summary>
     async IAsyncEnumerable<FeatureServerQueryResponse> QueryAllFeaturesByObjectIdBatchesAsync(
         string serviceId,
         int layerId,
@@ -124,7 +129,8 @@ public interface IHonuaFeatureServerClient
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(batchSize, 0);
 
         var objectIds = await QueryIdsAsync(serviceId, layerId, query, cancellationToken).ConfigureAwait(false);
-        for (var offset = 0; offset < objectIds.Count; offset += batchSize)
+        var offset = 0;
+        while (offset < objectIds.Count)
         {
             var batch = objectIds.Skip(offset).Take(batchSize).ToArray();
             var batchQuery = query with
@@ -136,7 +142,17 @@ public interface IHonuaFeatureServerClient
                 ReturnCountOnly = null,
                 ReturnExtentOnly = null
             };
-            yield return await QueryAsync(serviceId, layerId, batchQuery, cancellationToken).ConfigureAwait(false);
+            var page = await QueryAsync(serviceId, layerId, batchQuery, cancellationToken).ConfigureAwait(false);
+            var rowCount = page.Features?.Count ?? 0;
+            if (page.ExceededTransferLimit && rowCount < batch.Length)
+            {
+                batchSize = rowCount > 0 ? rowCount : throw GeoServicesHttp.Json.Invalid(
+                    $"The source returned none of the {batch.Length} features that were requested by object ID and reports that more exist.");
+                continue;
+            }
+
+            offset += batch.Length;
+            yield return page;
         }
     }
 }

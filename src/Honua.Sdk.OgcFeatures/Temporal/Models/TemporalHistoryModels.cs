@@ -75,7 +75,10 @@ public sealed record TemporalAsOfRequest
     /// <summary>Target UTC timestamp to query as of, when supported by the server.</summary>
     public DateTimeOffset? Timestamp { get; init; }
 
-    /// <summary>Maximum number of feature states to return.</summary>
+    internal const int DefaultLimit = 1000;
+    internal const int MaxLimit = 10000;
+
+    /// <summary>Maximum number of feature states to return: 1,000 when not set, and never more than 10,000.</summary>
     public int? Limit { get; init; }
 }
 
@@ -105,6 +108,10 @@ public sealed record TemporalAsOfResult
     /// <summary>Collapsed feature states at the resolved generation.</summary>
     [JsonPropertyName("features")]
     public IReadOnlyList<TemporalFeatureState> Features { get; init; } = [];
+
+    /// <summary>Whether the result is as long as the limit allows, so the layer may have more feature states.</summary>
+    [JsonIgnore]
+    public bool MayBeIncomplete { get; init; }
 }
 
 /// <summary>Reconstructed state of one feature in a temporal as-of query.</summary>

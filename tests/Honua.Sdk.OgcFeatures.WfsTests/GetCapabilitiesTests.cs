@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
 using Honua.Sdk.OgcFeatures.WfsTests.Fixtures;
@@ -52,7 +53,7 @@ public sealed class GetCapabilitiesTests
     }
 
     [Fact]
-    public async Task GetCapabilities_HttpError_ThrowsHonuaWfsException()
+    public async Task GetCapabilities_HttpError_ThrowsHonuaOwsException()
     {
         var client = TestHelpers.CreateClient(_ =>
             Task.FromResult(TestHelpers.CreateErrorResponse(
@@ -60,7 +61,7 @@ public sealed class GetCapabilitiesTests
                 "Internal Server Error",
                 "text/plain")));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.GetCapabilitiesAsync());
 
         Assert.Equal(HttpStatusCode.InternalServerError, ex.StatusCode);
@@ -81,7 +82,7 @@ public sealed class GetCapabilitiesTests
         var client = TestHelpers.CreateClient(_ =>
             Task.FromResult(TestHelpers.CreateXmlResponse(exceptionXml)));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.GetCapabilitiesAsync());
 
         Assert.Equal("OperationNotSupported", ex.ExceptionCode);
@@ -89,7 +90,7 @@ public sealed class GetCapabilitiesTests
     }
 
     [Fact]
-    public async Task GetCapabilities_ExceptionReportOn200_ThrowsHonuaWfsException()
+    public async Task GetCapabilities_ExceptionReportOn200_ThrowsHonuaOwsException()
     {
         var exceptionXml = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -103,7 +104,7 @@ public sealed class GetCapabilitiesTests
         var client = TestHelpers.CreateClient(_ =>
             Task.FromResult(TestHelpers.CreateXmlResponse(exceptionXml, HttpStatusCode.OK)));
 
-        var ex = await Assert.ThrowsAsync<HonuaWfsException>(
+        var ex = await Assert.ThrowsAsync<HonuaOwsException>(
             () => client.GetCapabilitiesAsync());
 
         Assert.Equal(HttpStatusCode.OK, ex.StatusCode);

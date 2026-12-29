@@ -20,10 +20,12 @@ The target server must advertise and execute `analytics.buffer-aggregate-managed
 `overlay.clip`. Authenticated remote targets require HTTPS; loopback HTTP supports local
 development.
 
-Both inline GeoJSON inputs declare `EPSG:4326` (`HonuaCrsReference.FromEpsg(4326)`), which the
-SDK encodes as `data:application/geo+json;base64,...` `input`/`clip` URIs alongside
-`sourceCrs = "EPSG:4326"`. The chain derives deterministic `Idempotency-Key` headers per step
-from `IdempotencyPrefix` (`<prefix>-1-buffer`, `<prefix>-2-clip`).
+Both inline GeoJSON inputs declare `EPSG:4326` (`HonuaCrsReference.FromEpsg(4326)`) and travel as
+`data:application/geo+json;base64,...` values. The buffer process declares a `sourceCrs` input, so
+the SDK sends the declaration there; `overlay.clip` declares only `input` and `clip`, so the SDK
+writes the coordinate system into each collection, where the server reads it. The chain derives
+deterministic `Idempotency-Key` headers per step from `IdempotencyPrefix`
+(`<prefix>-1-buffer`, `<prefix>-2-clip`).
 
 Each step uses document-mode execution with a two-minute wait timeout. Ctrl+C cancels local
 waiting while leaving any admitted server job available for inspection; failures print the HTTP
@@ -33,5 +35,6 @@ After both steps succeed, the sample writes the serialized `HonuaProcessResults`
 `buffer.json` and `clip.json` in a unique `buffer-clip-*` directory and prints each step's
 resolved process ID, local `file:` URI, server job ID, and derived idempotency key.
 
-CI compiles this sample with warnings as errors. Unit tests verify SDK wire behavior against
-fixtures; a live server run and published-package receipt remain separate evidence.
+CI compiles this sample with warnings as errors, runs it unchanged against the pinned server, and
+checks both files with `scripts/ci/check_buffer_clip_example.py`, which uses neither the SDK nor a
+geometry library.

@@ -32,7 +32,7 @@ All types live in `Honua.Sdk.Geometry` (file:
 | `HonuaGeofencePosition` | A single sample: `Location` (NTS `Point`), optional `Timestamp`, optional `TrackId` (separate tracks maintain separate transition state). |
 | `HonuaGeofenceStatus` | `Outside`, `Inside`, `Proximity`. |
 | `HonuaGeofenceTransition` | `None`, `Entered`, `Exited`, `Approached`, `Departed`. |
-| `HonuaGeofenceEvaluation` | Per-position, per-fence result: `Definition`, `Position`, `GeofenceId`, `Status`, `Transition`, `Distance` (planar; `0` when inside). |
+| `HonuaGeofenceEvaluation` | Per-position, per-fence result: `Definition`, `Position`, `GeofenceId`, `Status`, `Transition`, `Distance` (planar; `0` when inside), `IsDistanceInDegrees`. |
 | `HonuaGeofenceEvaluationState` | Mutable per-`(GeofenceId, TrackId)` state. `Entries` snapshot for diagnostics; `Clear()` resets. |
 | `HonuaGeofenceStateEntry` | Snapshot entry returned by `HonuaGeofenceEvaluationState.Entries`. |
 | `HonuaGeofenceEvaluator` | Prepares NTS geometries once and evaluates a single position, a sync sequence, an async stream, or a `FeatureStreamEvent` stream. |
@@ -67,11 +67,19 @@ emits `Departed`. The first observation of a track emits `Entered` (when
 the initial status is `Inside`) or `Approached` (when it is `Proximity`),
 and `None` otherwise.
 
-Buffer and proximity distances are planar. If a geofence uses EPSG:4326
-coordinates, supply
+Buffer and proximity distances are planar. If a geofence uses a geographic
+CRS such as EPSG:4326 or EPSG:4269, supply
 `PlanarGeometryAnalysisOptions.AnalysisSpatialReference` before using
 distance-based evaluation. This mirrors the planar-analysis policy: the
-SDK will not silently treat degrees as metres.
+SDK will not silently treat degrees as metres. A fence without a buffer or
+proximity distance can be evaluated in degrees: `Distance` is then in degrees,
+and `IsDistanceInDegrees` is true.
+
+The evaluator and `GeofenceMonitor` compare a position with a fence only when
+the CRS of both is known. The SRID of a geometry always applies.
+`PlanarGeometryAnalysisOptions.SourceSpatialReference` states the CRS of
+geometries without one, such as positions from a device. A position or a fence
+that has neither throws `InvalidOperationException`.
 
 ## Worked example: single position, single fence
 
@@ -174,7 +182,11 @@ using Honua.Sdk.Geometry;
 // fence and evaluator built as in the previous example.
 
 CancellationToken cancellationToken = default;
-var subscription = new FeatureStreamSubscribeRequest { /* configure per IHonuaFeatureStreamClient */ };
+var subscription = new FeatureStreamSubscribeRequest
+{
+    SubscriptionId = "vehicle-stream",
+    Source = new FeatureSource { ServiceId = "vehicles", LayerId = 0 },
+};
 var state = new HonuaGeofenceEvaluationState();
 var dwell = new Dictionary<(string GeofenceId, string TrackId), DateTimeOffset>();
 TimeSpan dwellThreshold = TimeSpan.FromMinutes(5);
@@ -236,11 +248,9 @@ selector function instead.
   `"Value must be finite."`). Validate user input before passing it in.
 - An empty boundary geometry throws `ArgumentException`:
   `"Geometry must not be empty."`
-- Using EPSG:4326 fences with a `BufferDistance` or `ProximityDistance`
-  but no `AnalysisSpatialReference` throws the same planar-policy error
-  the analyzer raises: `"Planar measurements on EPSG:4326 coordinates are
-  disabled by default; supply AnalysisSpatialReference for projection or
-  set AllowGeographicMeasurements."`
+- Using fences in a geographic CRS with a `BufferDistance` or
+  `ProximityDistance` but no `AnalysisSpatialReference` throws the same
+  error as the analyzer. See [Geometry analysis](geometry-analysis.md#planar-analysis).
 - Sharing a single `HonuaGeofenceEvaluationState` across unrelated
   position streams produces incorrect transitions because the state is
   keyed on `(GeofenceId, TrackId)` only. Give each track a distinct

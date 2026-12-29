@@ -33,6 +33,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\Http\HonuaRestHttpClientRegistration.cs" Link="Http\HonuaRestHttpClientRegistration.cs" />
+    <Compile Include="..\Shared\Http\HonuaRequestGuardHandler.cs" Link="Http\HonuaRequestGuardHandler.cs" />
     <Compile Include="..\Shared\Http\HonuaOptionsRegistration.cs" Link="Http\HonuaOptionsRegistration.cs" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>

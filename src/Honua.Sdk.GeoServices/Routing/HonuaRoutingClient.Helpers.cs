@@ -15,7 +15,7 @@ public sealed partial class HonuaRoutingClient
 {
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
@@ -31,7 +31,7 @@ public sealed partial class HonuaRoutingClient
                 .Where(parameter => !string.IsNullOrWhiteSpace(parameter.Value))
                 .Select(parameter => new KeyValuePair<string, string>(parameter.Key, parameter.Value!)));
 
-        using var response = await _http.PostAsync(CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.PostReadAsync(CreateRequestUri(path), content, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
@@ -55,7 +55,7 @@ public sealed partial class HonuaRoutingClient
     }
 
     private static string BuildNasLayerPath(string serviceId, string layerName)
-        => $"/rest/services/{Honua.Sdk.Abstractions.HonuaPathSegment.Escape(serviceId, nameof(serviceId))}/NAServer/{Honua.Sdk.Abstractions.HonuaPathSegment.Escape(layerName, nameof(layerName))}";
+        => $"/rest/services/{GeoServicesHttp.EscapeServicePath(serviceId)}/NAServer/{Honua.Sdk.Abstractions.HonuaPathSegment.Escape(layerName, nameof(layerName))}";
 
     private string ResolveServiceId(string? serviceId)
     {

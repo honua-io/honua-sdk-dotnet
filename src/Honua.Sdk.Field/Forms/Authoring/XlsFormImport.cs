@@ -40,8 +40,10 @@ internal sealed class XlsFormImport(XlsFormWorkbook workbook)
             Diagnostics = _errors,
             Value = _errors.Count > 0 ? null : new FormDefinition
             {
-                FormId = settings.Text("form_id"), Name = settings.Text("form_title"),
-                Version = settings.Optional("version"), Sections = _sections
+                FormId = settings.Text("form_id"),
+                Name = settings.Text("form_title"),
+                Version = settings.Optional("version"),
+                Sections = _sections
             }
         };
     }
@@ -126,10 +128,15 @@ internal sealed class XlsFormImport(XlsFormWorkbook workbook)
 
         _fields.Add(new FormField
         {
-            FieldId = row.Text("name"), Label = row.Optional("label") ?? row.Text("name"), Type = fieldType,
-            Required = required is "yes" or "true" or "1", HelpText = row.Optional("hint"),
-            RelevanceExpression = row.Optional("relevant"), CalculatedExpression = row.Optional("calculation"),
-            Choices = ReadFieldChoices(row), Validation = new FieldValidationRule
+            FieldId = row.Text("name"),
+            Label = row.Optional("label") ?? row.Text("name"),
+            Type = fieldType,
+            Required = required is "yes" or "true" or "1",
+            HelpText = row.Optional("hint"),
+            RelevanceExpression = row.Optional("relevant"),
+            CalculatedExpression = row.Optional("calculation"),
+            Choices = ReadFieldChoices(row),
+            Validation = new FieldValidationRule
             {
                 ConstraintExpression = type == "integer" ? IntegerConstraint(row) : row.Optional("constraint"),
                 ConstraintMessage = row.Optional("constraint_message")
@@ -245,8 +252,11 @@ internal sealed class XlsFormImport(XlsFormWorkbook workbook)
 
         _sections.Add(new FormSection
         {
-            SectionId = _group.Text("name"), Label = _group.Optional("label") ?? _group.Text("name"),
-            Description = _group.Optional("hint"), Repeatable = type == "end_repeat", Fields = _fields
+            SectionId = _group.Text("name"),
+            Label = _group.Optional("label") ?? _group.Text("name"),
+            Description = _group.Optional("hint"),
+            Repeatable = type == "end_repeat",
+            Fields = _fields
         });
         _group = null;
         _fields = [];
@@ -275,12 +285,21 @@ internal sealed class XlsFormImport(XlsFormWorkbook workbook)
         var type = tokens.Length == 0 ? string.Empty : tokens[0];
         FormFieldType? result = type switch
         {
-            "text" => FormFieldType.Text, "integer" or "decimal" => FormFieldType.Numeric,
-            "date" => FormFieldType.Date, "time" => FormFieldType.Time, "dateTime" => FormFieldType.DateTime,
-            "select_one" => FormFieldType.SingleChoice, "select_multiple" => FormFieldType.MultipleChoice,
-            "geopoint" => FormFieldType.Location, "geotrace" => FormFieldType.GeoTrace, "geoshape" => FormFieldType.GeoShape,
-            "image" => FormFieldType.Photo, "audio" => FormFieldType.Audio, "video" => FormFieldType.Video,
-            "barcode" => FormFieldType.Barcode, "calculate" => FormFieldType.Calculated,
+            "text" => FormFieldType.Text,
+            "integer" or "decimal" => FormFieldType.Numeric,
+            "date" => FormFieldType.Date,
+            "time" => FormFieldType.Time,
+            "dateTime" => FormFieldType.DateTime,
+            "select_one" => FormFieldType.SingleChoice,
+            "select_multiple" => FormFieldType.MultipleChoice,
+            "geopoint" => FormFieldType.Location,
+            "geotrace" => FormFieldType.GeoTrace,
+            "geoshape" => FormFieldType.GeoShape,
+            "image" => FormFieldType.Photo,
+            "audio" => FormFieldType.Audio,
+            "video" => FormFieldType.Video,
+            "barcode" => FormFieldType.Barcode,
+            "calculate" => FormFieldType.Calculated,
             _ => null
         };
         if (result is null)

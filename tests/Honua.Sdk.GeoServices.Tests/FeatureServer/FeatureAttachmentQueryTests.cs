@@ -23,7 +23,7 @@ public sealed class FeatureAttachmentQueryTests
         const string body = """
             {
               "attachmentGroups":[{"objectid":"41","attachmentInfos":[
-                {"ID":"2","name":"photo.jpg","contentType":"image/jpeg","size":"17","keywords":"survey",
+                {"ID":"2","name":"../photo.jpg","contentType":"image/jpeg","size":"17","keywords":"survey",
                  "globalId":"fixture-guid","url":"photos/2"},
                 {"attachmentId":3,"parentObjectId":7,"URL":"https://example.org/file"}]}],
               "attachmentInfos":[null,{"id":4}]
@@ -165,8 +165,8 @@ public sealed class FeatureAttachmentQueryTests
     [Theory]
     [InlineData(HttpStatusCode.MethodNotAllowed, """{"detail":"unsupported"}""", HttpStatusCode.MethodNotAllowed)]
     [InlineData(HttpStatusCode.ServiceUnavailable, """["unavailable"]""", HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.OK, "invalid document", HttpStatusCode.BadGateway)]
-    public async Task FailurePreservesStatusAndResponse(HttpStatusCode status, string body, HttpStatusCode expected)
+    [InlineData(HttpStatusCode.OK, "invalid document", null)]
+    public async Task FailurePreservesStatusAndResponse(HttpStatusCode status, string body, HttpStatusCode? expected)
     {
         var client = TestHelpers.CreateFeatureServerClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(body, status)));
 

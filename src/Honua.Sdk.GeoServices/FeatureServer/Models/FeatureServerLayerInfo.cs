@@ -88,6 +88,10 @@ public sealed class FeatureServerLayerInfo
     [JsonPropertyName("supportsPagination")]
     public bool? SupportsPagination { get; init; }
 
+    /// <summary>Whether the layer accepts edits in branch versions; <see langword="null"/> when the source omits it.</summary>
+    [JsonPropertyName("isDataBranchVersioned")]
+    public bool? IsDataBranchVersioned { get; init; }
+
     /// <summary>The provider-native advanced query capabilities.</summary>
     [JsonPropertyName("advancedQueryCapabilities")]
     public JsonElement? AdvancedQueryCapabilities { get; init; }

@@ -324,4 +324,36 @@ public sealed class HonuaProcessGrpcClientTests
         public Task<bool> MoveNext(CancellationToken cancellationToken)
             => Task.FromResult(_enumerator.MoveNext());
     }
+
+    [Fact]
+    public async Task AnswerWithoutAResultOrAnError_Throws()
+    {
+        var stub = new Mock<Proto.ProcessService.ProcessServiceClient>();
+        stub.Setup(c => c.ExecutePlanAsync(
+                It.IsAny<Proto.ExecutePlanRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(CreateAsyncUnaryCall(new Proto.ExecutePlanResponse { JobId = "job-1" }));
+        stub.Setup(c => c.GetJobResultAsync(
+                It.IsAny<Proto.GetJobResultRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(CreateAsyncUnaryCall(new Proto.GetJobResultResponse { JobId = "job-1" }));
+        var client = new HonuaProcessGrpcClient(stub.Object, new Metadata());
+
+        var run = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.ExecutePlanAsync(CreatePlan()));
+        var read = await Assert.ThrowsAsync<HonuaGrpcException>(() => client.GetJobResultAsync("job-1"));
+        Assert.True(run.WriteMayHaveCommitted);
+        Assert.False(read.WriteMayHaveCommitted);
+    }
+
+    [Fact]
+    public async Task ExecutePlanStreamAsync_ClosedBeforeAnOutcome_ThrowsAfterItsEvents()
+    {
+        var stub = new Mock<Proto.ProcessService.ProcessServiceClient>();
+        stub.Setup(c => c.ExecutePlanStream(
+                It.IsAny<Proto.ExecutePlanRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+            .Returns(CreateAsyncServerStreamingCall([new Proto.ExecutionEvent { Progress = new Proto.JobProgress { JobId = "job-1" } }]));
+        await using var events = new HonuaProcessGrpcClient(stub.Object, new Metadata()).ExecutePlanStreamAsync(CreatePlan()).GetAsyncEnumerator();
+
+        Assert.True(await events.MoveNextAsync());
+        var failure = await Assert.ThrowsAsync<HonuaGrpcException>(async () => await events.MoveNextAsync());
+        Assert.True(failure.WriteMayHaveCommitted);
+    }
 }

@@ -6,7 +6,6 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Styles.Models;
 using Honua.Sdk.Abstractions.Http;
 
@@ -37,8 +36,7 @@ public sealed class HonuaOgcStylesClient : IHonuaOgcStylesClient
         request.Headers.Accept.ParseAdd("application/json");
 
         var (body, _) = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcStylesJsonContext.Default.OgcStylesList)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize styles list.", body);
+        return HonuaResponseReader.Default.Read(body, OgcStylesJsonContext.Default.OgcStylesList, "styles list");
     }
 
     /// <inheritdoc />
@@ -77,8 +75,7 @@ public sealed class HonuaOgcStylesClient : IHonuaOgcStylesClient
         request.Headers.Accept.ParseAdd("application/json");
 
         var (body, _) = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, OgcStylesJsonContext.Default.OgcStyleMetadata)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize style metadata.", body);
+        return HonuaResponseReader.Default.Read(body, OgcStylesJsonContext.Default.OgcStyleMetadata, "style metadata");
     }
 
     /// <inheritdoc />
@@ -118,9 +115,9 @@ public sealed class HonuaOgcStylesClient : IHonuaOgcStylesClient
     private async Task<(string Body, string? MediaType)> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        HonuaOgcFeaturesClient.EnsureSuccess(response, body, "OGC API Styles request failed");
+        HttpProblemResponse.EnsureSuccess(response, body, "OGC API Styles request failed");
         return (body, response.Content.Headers.ContentType?.MediaType);
     }
 }

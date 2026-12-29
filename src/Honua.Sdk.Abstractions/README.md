@@ -1,17 +1,19 @@
 # Honua.Sdk.Abstractions
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 Shared, provider-neutral contracts used across the Honua .NET SDK. Defines the
 core feature interfaces (`IHonuaFeatureQueryClient`, `IHonuaFeatureEditClient`,
 `IHonuaFeatureAttachmentClient`, `IHonuaFeatureDescriptorClient`,
 `IHonuaSource`, `SourceDescriptor`), the unified `IHonuaFeatureGateway` /
 `HonuaFeatureGateway` that route attachments and temporal / grouped-statistics
 queries to a capable provider (so a geoprocessing tool reaching media or
-time-aware queries over gRPC never hits `NotSupportedException`),
+time-aware queries over gRPC never hits `NotSupportedException`) unless
+`FeatureSource.Protocol` names one protocol,
 feature query/edit request and result
 models, feature stream-event processors, the provider-neutral routing client
 (`IHonuaRoutingClient`) and routing models, scene client and scene-package
-contracts, Studio analysis-report and analysis-result-package DTOs,
-utility-network trace contracts, plugin contracts, and
+contracts, utility-network trace contracts, plugin contracts, and
 `HonuaException`.
 
 Also ships browser-safe Honua Console contracts under
@@ -20,12 +22,6 @@ shell descriptors, route guards, permission grants, environment profiles,
 transport capabilities, and native mTLS trust-state DTOs. These models are
 selectors and status envelopes only; host apps own persistence, secure storage,
 certificate lookup, and platform trust validation.
-
-Also ships the **Studio report contracts** under
-`Honua.Sdk.Abstractions.Studio`: `HonuaAnalysisReport`, the
-`kind`-discriminated `HonuaAnalysisReportSection` hierarchy,
-`HonuaRenderedReport`, and `HonuaAnalysisResultPackage` projections. The
-transport client that reads and renders reports lives in `Honua.Sdk.Studio`.
 
 Also ships the **offline sync contracts** under the
 `Honua.Sdk.Offline.Abstractions.*` namespaces: `OfflineReplicaManifest`,
@@ -71,9 +67,9 @@ public sealed class FeatureExporter(IHonuaFeatureQueryClient client)
     {
         var request = new FeatureQueryRequest
         {
-            Source = source,
-            Where = "1=1",
-            ReturnGeometry = false,
+            Source = source.ToFeatureSource(),
+            Filter = "1=1",
+            IncludeGeometry = false,
         };
 
         var total = 0;

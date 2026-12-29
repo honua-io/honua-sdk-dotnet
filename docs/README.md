@@ -16,12 +16,12 @@ An index of the public documentation that ships alongside the
 
 ## Get started
 
-- [Architecture overview](architecture.md) — a one-page map of the 19 packages (meta plus 18 sub-packages) and the separate CLI tool, how they compose, and which one to depend on.
+- [Architecture overview](architecture.md) — a one-page map of the 18 packages (meta plus 17 sub-packages) and the separate CLI tool, how they compose, and which one to depend on.
 - [Quickstart](quickstart.md) — build a console app that talks gRPC + REST in 5 minutes.
 - [API reference](api-reference.md) — how to browse the full XML-doc API surface (IDE hover, local DocFX site, or GitHub source).
 - [INSTALL.md](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/INSTALL.md) — NuGet, GitHub Packages, version policy, server compatibility baseline.
 - [Authentication](authentication.md) — credential providers, refresh, HTTPS-only transport, diagnostics.
-- [Console client contracts](console-client-contracts.md) — Blazor Web and MAUI host contract map, route guards, environment profiles, Studio reports/artifacts, native mTLS state, and fixtures.
+- [Console client contracts](console-client-contracts.md) — Blazor Web and MAUI host contract map, route guards, environment profiles, native mTLS state, and fixtures.
 - [Browser / WASM support](browser-wasm-support.md) — supported surface, gRPC-Web, host-side constraints.
 - [Troubleshooting](troubleshooting.md) — concrete failure modes and fixes for configuration, auth, retry, CORS, compatibility, Catalog/Records/STAC/Scenes, and offline sync.
 - [Sanitized diagnostic bundles](diagnostic-bundles.md) — `honua doctor` capture, consent, schema provenance, privacy boundary, and read-only replay.
@@ -52,6 +52,7 @@ An index of the public documentation that ships alongside the
 ## Operations
 
 - [Release and NuGet publishing](release.md) — versioning, release tags, dry runs, nuget.org, and GitHub Packages.
+- [Upgrading to 7.0.0](migration-7.0.md) — breaking changes in `7.0.0` and exact code updates when upgrading from `6.x`.
 - [Upgrading to 6.0.0](migration-6.0.md) — breaking changes in `6.0.0` and exact code updates when upgrading from `5.x`.
 - [Compatibility and upgrade policy](https://github.com/honua-io/honua-sdk-dotnet/blob/trunk/COMPATIBILITY.md) — lockstep SemVer, 2-minor `[Obsolete]` deprecation window, additive-facet interface rules, and CI guardrails.
 - [Compatibility](compatibility.md) — server matrix and CI API compatibility gate before publish.

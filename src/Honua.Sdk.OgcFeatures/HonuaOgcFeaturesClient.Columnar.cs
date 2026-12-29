@@ -3,7 +3,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -55,22 +54,27 @@ public sealed partial class HonuaOgcFeaturesClient
         OgcFeaturesFormat? format,
         CancellationToken cancellationToken)
     {
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorBody = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-            EnsureSuccess(response, errorBody);
-        }
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
 
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         if (format is OgcFeaturesFormat requested && !IsExpectedColumnarContentType(requested, mediaType))
         {
             var snippet = await ColumnarStreamValidation.ReadDiagnosticSnippetAsync(response, cancellationToken).ConfigureAwait(false);
             var expectedLabel = requested == OgcFeaturesFormat.Parquet ? "a Parquet" : "an Apache Arrow";
-            throw new HonuaOgcFeaturesException(
-                response.StatusCode,
+            throw HonuaResponseReader.Default.Invalid(
                 $"Expected {expectedLabel} Content-Type for OGC Features format '{requested}', but received '{mediaType ?? "(none)"}'.",
-                snippet)
-                .WithFailureReceipt(Honua.Sdk.Abstractions.HonuaFailureReceiptFactory.FromHttpResponse(response, snippet));
+                snippet);
+        }
+    }
+
+    internal static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = response.IsSuccessStatusCode
+            ? await HonuaGeoServicesEnvelopeInspector.TryPeekErrorDocumentAsync(response, cancellationToken).ConfigureAwait(false)
+            : await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        if (body is not null)
+        {
+            EnsureSuccess(response, body);
         }
     }
 

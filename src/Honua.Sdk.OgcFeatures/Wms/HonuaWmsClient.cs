@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wms.Internal;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,10 +47,10 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             ("VERSION", effectiveVersion),
         ]);
 
-        using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(uri, cancellationToken).ConfigureAwait(false);
         var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         EnsureNotWmsException(response, body);
-        return WmsXmlParser.ParseCapabilities(body);
+        return OwsFailures.Reader.Interpret(body, "WMS capabilities response", () => WmsXmlParser.ParseCapabilities(body));
     }
 
     /// <summary>Renders a map image via WMS <c>GetMap</c>.</summary>
@@ -64,21 +65,14 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         var version = string.IsNullOrWhiteSpace(request.Version) ? _options.DefaultVersion : request.Version.Trim();
         var query = BuildGetMapQuery(request, version);
 
-        using var response = await _http
-            .GetAsync(BuildQueryUri(serviceId, query), HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(BuildQueryUri(serviceId, query), cancellationToken).ConfigureAwait(false);
 
         var contentType = response.Content.Headers.ContentType?.MediaType ?? request.Format;
-        var isImageXml = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-        if (!response.IsSuccessStatusCode || (IsXmlMediaType(contentType) && !isImageXml))
+        if (!response.IsSuccessStatusCode || BinaryMediaType.IsMessageInsteadOf(request.Format, contentType))
         {
             var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
             EnsureNotWmsException(response, body);
-            throw new HonuaWmsException(
-                response.StatusCode,
-                $"WMS GetMap returned unexpected XML response ({contentType}).",
-                responseBody: body,
-                failureReceipt: HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            throw OwsFailures.Reader.Invalid(BinaryMediaType.Explain(contentType, body), body);
         }
 
         var read = await BoundedHttpContentReader
@@ -86,8 +80,8 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaWmsException(
-                response.StatusCode,
+            throw OwsFailures.TooLarge(
+                response,
                 $"WMS GetMap image exceeded maximum allowed size of {_options.MaxImageBytes} bytes.");
         }
 
@@ -101,6 +95,9 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         };
     }
 
+    private static string? ToWmsCrs(string? crs, string version)
+        => IsWms111(version) ? CrsRequestText.ToLongitudeFirstShortCode(crs) : CrsRequestText.ToWms130Code(crs);
+
     private static List<(string Key, string? Value)> BuildGetMapQuery(WmsGetMapRequest request, string version)
     {
         var crsKey = IsWms111(version) ? "SRS" : "CRS";
@@ -112,7 +109,7 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             ("VERSION", version),
             ("LAYERS", string.Join(',', request.Layers)),
             ("STYLES", styles),
-            (crsKey, request.Crs),
+            (crsKey, ToWmsCrs(request.Crs, version)),
             ("BBOX", request.BoundingBox),
             ("WIDTH", request.Width.ToString(CultureInfo.InvariantCulture)),
             ("HEIGHT", request.Height.ToString(CultureInfo.InvariantCulture)),
@@ -146,8 +143,8 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             ("VERSION", version),
             ("LAYERS", string.Join(',', request.Layers)),
             ("QUERY_LAYERS", string.Join(',', queryLayers)),
-            ("STYLES", string.Empty),
-            (is111 ? "SRS" : "CRS", request.Crs),
+            ("STYLES", request.Styles is { Count: > 0 } ? string.Join(',', request.Styles) : string.Empty),
+            (is111 ? "SRS" : "CRS", ToWmsCrs(request.Crs, version)),
             ("BBOX", request.BoundingBox),
             ("WIDTH", request.Width.ToString(CultureInfo.InvariantCulture)),
             ("HEIGHT", request.Height.ToString(CultureInfo.InvariantCulture)),
@@ -156,11 +153,11 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
             (is111 ? "Y" : "J", request.Row.ToString(CultureInfo.InvariantCulture)),
             ("INFO_FORMAT", request.InfoFormat),
             ("FEATURE_COUNT", Math.Max(1, request.FeatureCount).ToString(CultureInfo.InvariantCulture)),
+            ("TIME", request.Time),
+            ("CQL_FILTER", request.CqlFilter),
         };
 
-        using var response = await _http
-            .GetAsync(BuildQueryUri(serviceId, query), HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(BuildQueryUri(serviceId, query), cancellationToken).ConfigureAwait(false);
 
         var body = await ReadTextOrThrowAsync(response, _options.MaxMetadataBytes, cancellationToken).ConfigureAwait(false);
         EnsureNotWmsException(response, body);
@@ -188,29 +185,16 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
         => OgcClassicClientHelpers.ReadTextOrThrowAsync(
             response,
             maxBytes,
-            static (status, msg) => new HonuaWmsException(status, msg),
             cancellationToken);
 
     private static void EnsureNotWmsException(HttpResponseMessage response, string body)
     {
-        if (WmsXmlParser.TryParseServiceException(body) is { } serviceException)
+        if (WmsXmlParser.TryParseServiceException(body) is { } report)
         {
-            throw new HonuaWmsException(
-                response.StatusCode,
-                serviceException.Message,
-                serviceException.Code,
-                body,
-                HonuaFailureReceiptFactory.FromHttpResponse(response, body));
+            throw OwsFailures.Reported(response, body, report);
         }
 
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HonuaWmsException(
-                response.StatusCode,
-                $"WMS request failed with HTTP {(int)response.StatusCode}.",
-                responseBody: body,
-                failureReceipt: HonuaFailureReceiptFactory.FromHttpResponse(response, body));
-        }
+        OwsFailures.EnsureSuccess(response, body, "WMS");
     }
 
     private static void ValidateMapDimensions(IReadOnlyList<string> layers, string bbox, int width, int height)
@@ -227,11 +211,6 @@ public sealed class HonuaWmsClient : IHonuaWmsClient
 
     private static bool IsWms111(string version)
         => string.Equals(version, "1.1.1", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsXmlMediaType(string? mediaType)
-        => mediaType is not null
-            && (mediaType.Contains("xml", StringComparison.OrdinalIgnoreCase)
-                || mediaType.Contains("se_xml", StringComparison.OrdinalIgnoreCase));
 
     private static JsonElement? TryParseJson(string body)
     {

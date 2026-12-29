@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Serialization;
 
 namespace Honua.Sdk.Abstractions.Console.Share;
 
@@ -9,9 +10,12 @@ namespace Honua.Sdk.Abstractions.Console.Share;
 /// Destination family a scheduled Share export can target. Mirrors the server
 /// <c>shareExportDestinationType</c> contract.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaShareExportDestinationType>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaShareExportDestinationType>))]
 public enum HonuaShareExportDestinationType
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>Amazon S3 (or S3-compatible) object storage destination.</summary>
     [JsonStringEnumMemberName("S3")]
     S3,
@@ -33,9 +37,12 @@ public enum HonuaShareExportDestinationType
 /// Resolved availability of a destination family in the server build and
 /// environment. Mirrors the server <c>shareExportDestinationStatus</c> contract.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaShareExportDestinationStatus>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaShareExportDestinationStatus>))]
 public enum HonuaShareExportDestinationStatus
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>A worker is registered and execution can be backed by the job runner.</summary>
     [JsonStringEnumMemberName("Supported")]
     Supported,
@@ -53,9 +60,12 @@ public enum HonuaShareExportDestinationStatus
 /// Whether a scheduled export's automatic firing is active or paused. Mirrors the
 /// server <c>shareExportScheduleState</c> contract.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaShareExportScheduleState>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaShareExportScheduleState>))]
 public enum HonuaShareExportScheduleState
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>The schedule is active and fires on its cron expression.</summary>
     [JsonStringEnumMemberName("Active")]
     Active,
@@ -69,9 +79,12 @@ public enum HonuaShareExportScheduleState
 /// What initiated an export run. Mirrors the server <c>shareExportTriggerKind</c>
 /// contract.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaShareExportTriggerKind>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaShareExportTriggerKind>))]
 public enum HonuaShareExportTriggerKind
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>The run was initiated by the schedule.</summary>
     [JsonStringEnumMemberName("Scheduled")]
     Scheduled,
@@ -85,9 +98,12 @@ public enum HonuaShareExportTriggerKind
 /// Lifecycle state of an individual export run. Mirrors the server
 /// <c>shareExportRunStatus</c> contract.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<HonuaShareExportRunStatus>))]
+[JsonConverter(typeof(HonuaStringEnumConverter<HonuaShareExportRunStatus>))]
 public enum HonuaShareExportRunStatus
 {
+    /// <summary>A value this SDK version does not know, or no value.</summary>
+    Unknown,
+
     /// <summary>The run is queued and not yet started.</summary>
     [JsonStringEnumMemberName("Queued")]
     Queued,

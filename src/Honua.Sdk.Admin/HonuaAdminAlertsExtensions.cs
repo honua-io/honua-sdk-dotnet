@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Runtime.CompilerServices;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Admin.Models;
 
 namespace Honua.Sdk.Admin;
@@ -34,26 +35,24 @@ public static class HonuaAdminAlertsExtensions
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(request);
 
-        var cursor = request.StartBefore;
-        var seenCursors = new HashSet<string>(StringComparer.Ordinal);
-        while (true)
+        var firstPage = new AlertRuleEventsQuery { Status = request.Status, Limit = request.PageSize, Before = request.StartBefore };
+        var pages = LinkPager.ReadPagesAsync<AlertRuleEventPageResponse, AlertRuleEventsQuery>(
+            firstPage, ReadPageAsync, maxPages: null, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            var page = await client.ListAlertRuleEventsAsync(
-                request.RuleId,
-                new AlertRuleEventsQuery { Status = request.Status, Limit = request.PageSize, Before = cursor },
-                cancellationToken).ConfigureAwait(false);
-
             foreach (var item in page.Items)
             {
                 yield return item;
             }
+        }
 
-            if (string.IsNullOrWhiteSpace(page.NextCursor) || !seenCursors.Add(page.NextCursor))
+        async Task<LinkedPage<AlertRuleEventPageResponse, AlertRuleEventsQuery>> ReadPageAsync(AlertRuleEventsQuery query, CancellationToken token)
+        {
+            var page = await client.ListAlertRuleEventsAsync(request.RuleId, query, token).ConfigureAwait(false);
+            return new(page, page.Items.Count, string.IsNullOrWhiteSpace(page.NextCursor) ? null : () => query with { Before = page.NextCursor })
             {
-                yield break;
-            }
-
-            cursor = page.NextCursor;
+                MayBeEmpty = true,
+            };
         }
     }
 
@@ -65,22 +64,23 @@ public static class HonuaAdminAlertsExtensions
     {
         ArgumentNullException.ThrowIfNull(client);
 
-        var current = query ?? new ObservabilityAlertsQuery();
-        var seenCursors = new HashSet<string>(StringComparer.Ordinal);
-        while (true)
+        var pages = LinkPager.ReadPagesAsync<ObservabilityAlertEventPageResponse, ObservabilityAlertsQuery>(
+            query ?? new ObservabilityAlertsQuery(), ReadPageAsync, maxPages: null, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            var page = await client.ListObservabilityAlertsAsync(current, cancellationToken).ConfigureAwait(false);
             foreach (var item in page.Items)
             {
                 yield return item;
             }
+        }
 
-            if (string.IsNullOrWhiteSpace(page.NextCursor) || !seenCursors.Add(page.NextCursor))
+        async Task<LinkedPage<ObservabilityAlertEventPageResponse, ObservabilityAlertsQuery>> ReadPageAsync(ObservabilityAlertsQuery request, CancellationToken token)
+        {
+            var page = await client.ListObservabilityAlertsAsync(request, token).ConfigureAwait(false);
+            return new(page, page.Items.Count, string.IsNullOrWhiteSpace(page.NextCursor) ? null : () => request with { Cursor = page.NextCursor })
             {
-                yield break;
-            }
-
-            current = current with { Cursor = page.NextCursor };
+                MayBeEmpty = true,
+            };
         }
     }
 }

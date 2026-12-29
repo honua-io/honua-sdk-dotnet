@@ -125,7 +125,6 @@ public static class HonuaFieldServiceCollectionExtensions
         {
             var options = sp.GetRequiredService<IOptionsMonitor<HonuaFieldClientOptions>>().Get(spec.ClientName);
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaFieldClientOptions>(
             sp.GetRequiredService<IOptionsMonitor<HonuaFieldClientOptions>>().Get(spec.ClientName),

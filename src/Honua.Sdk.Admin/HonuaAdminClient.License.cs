@@ -28,7 +28,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/license/entitlements",
             HonuaAdminJsonContext.Default.ApiResponseLicenseEntitlementArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "GetLicenseEntitlements");
     }
 
     /// <summary>Uploads a binary license file and returns the updated license status.</summary>
@@ -43,12 +43,12 @@ public sealed partial class HonuaAdminClient
             Content = content
         };
 
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseLicenseStatusResponse);
-        return envelope?.Data ?? throw new HonuaAdminOperationException("Server returned null license status.", "UploadLicense");
+        var envelope = AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.ApiResponseLicenseStatusResponse, "Admin API response");
+        return envelope?.Data ?? throw HonuaAdminOperationException.ForWrite("Server returned null license status.", "UploadLicense");
     }
 }

@@ -28,7 +28,7 @@ using Honua.Sdk.GeoServices.VersionManagement;
 builder.Services.AddHonuaVersionManagement(options =>
 {
     options.BaseAddress = new Uri("https://your-honua-server.example");
-    options.BearerTokenProvider = ct => tokenProvider.GetAccessTokenAsync(ct);
+    options.AccessTokenProvider = tokenProvider;
 });
 ```
 
@@ -85,14 +85,43 @@ generation timestamp) and call `StopReadingAsync` / `StopEditingAsync` automatic
 exit.
 
 ```csharp
+using Honua.Sdk.Abstractions.Features;
+
 await using (var readSession = await versionClient.BeginReadSessionAsync("parcels", versionGuid, cancellationToken))
 {
     Console.WriteLine($"Reading at branch moment {readSession.Moment}");
 }
 
 await using var editSession = await versionClient.BeginEditSessionAsync("parcels", versionGuid, cancellationToken);
-// Perform feature edits against the branch version here, then reconcile and post.
+await featureEdits.ApplyEditsAsync(
+    new FeatureEditRequest
+    {
+        Source = new FeatureSource { ServiceId = "parcels", LayerId = 0 },
+        Session = editSession.FeatureEdits,
+        Updates = [update],
+    },
+    cancellationToken);
 ```
+
+An edit without `Session` goes to the default version. The server applies each edit when it receives it, so there is
+nothing to save at the end of the session. `FeatureServerEditRequest.GdbVersion` does the same for native edits, and
+`FeatureServerQueryParams.GdbVersion` reads a version by name or GUID:
+
+```csharp
+using Honua.Sdk.GeoServices.FeatureServer.Models;
+
+var page = await featureServer.QueryAsync(
+    "parcels",
+    layerId: 0,
+    new FeatureServerQueryParams { Where = "1=1", GdbVersion = editSession.VersionGuid },
+    cancellationToken);
+```
+
+Provider-neutral queries name a version with `VersionName`, and `AddFeaturesAsync`, `UpdateFeaturesAsync` and
+`DeleteFeaturesAsync` with `FeatureServerEditOptions.GdbVersion`.
+
+Only GeoServices REST can read or edit a version. gRPC, OGC API Features and WFS throw `NotSupportedException`
+for a query with a `VersionName` and for an edit with a `Session`.
 
 ## Reconcile, Resolve Conflicts, and Post
 
@@ -134,7 +163,8 @@ Console.WriteLine($"Posted {post.AppliedChanges} changes onto DEFAULT.");
 ```
 
 For large branches, start non-blocking jobs with `StartReconcileJobAsync` or `StartPostJobAsync` and
-poll `GetJobStatusAsync(target, jobId, cancellationToken)` until completion.
+poll `GetJobStatusAsync(target, jobId, cancellationToken)` until `IsTerminal`. A failed job is an answer, not an
+exception: its `Status` is `failed` and `Error` says why.
 
 ## Error Handling
 

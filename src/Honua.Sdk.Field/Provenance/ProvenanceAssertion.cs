@@ -61,6 +61,7 @@ public sealed record ProvenanceAssertion
     /// <summary>Produces the canonical deterministic UTF-8 byte encoding signed and hash-linked.</summary>
     public byte[] ToCanonicalBytes()
     {
+        CanonicalText.RequireOneLine(ContentSha256, PriorAssertionSha256, ActorId, DeviceId);
         var builder = new StringBuilder();
         builder.Append(Version).Append('\n');
         builder.Append("seq=").Append(Sequence.ToString(CultureInfo.InvariantCulture)).Append('\n');
@@ -74,7 +75,7 @@ public sealed record ProvenanceAssertion
         builder.Append("lon=").Append(Format(Longitude)).Append('\n');
         builder.Append("acc=").Append(Format(AccuracyMeters)).Append('\n');
         builder.Append("note=").Append(Note ?? string.Empty);
-        return Encoding.UTF8.GetBytes(builder.ToString());
+        return CanonicalText.Encode(builder);
     }
 
     /// <summary>Computes the lowercase-hex SHA-256 link hash of this assertion's canonical bytes.</summary>

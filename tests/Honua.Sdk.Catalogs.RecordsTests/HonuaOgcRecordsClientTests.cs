@@ -1,8 +1,8 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
-using Honua.Sdk.Catalogs.Records.Exceptions;
 using Honua.Sdk.Catalogs.Records.Models;
 using Honua.Sdk.Catalogs.RecordsTests.Fixtures;
 
@@ -228,6 +228,19 @@ public sealed class HonuaOgcRecordsClientTests
     }
 
     [Fact]
+    public async Task GetRecordsPagesAsync_FromAnOffset_LeftoverLinkAfterTheLastRow_Completes()
+    {
+        var client = TestHelpers.CreateOgcRecordsClient(request => Task.FromResult(TestHelpers.CreateRawJsonResponse($$"""
+            {
+                "type": "FeatureCollection", "numberMatched": 11, "features": [{ "type": "Feature", "id": "last" }],
+                "links": [{ "href": "{{request.RequestUri}}", "rel": "next" }]
+            }
+            """)));
+
+        Assert.Equal(1, await client.GetRecordsPagesAsync("default", new OgcRecordsQuery { Offset = 10 }).CountAsync());
+    }
+
+    [Fact]
     public async Task GetRecordsPagesAsync_FollowsSameOriginNextLinks()
     {
         var calls = 0;
@@ -338,14 +351,15 @@ public sealed class HonuaOgcRecordsClientTests
         var client = TestHelpers.CreateOgcRecordsClient(_ =>
             Task.FromResult(TestHelpers.CreateRawJsonResponse(json)));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcRecordsException>(async () =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(async () =>
         {
             await foreach (var _ in client.GetRecordsPagesAsync("default"))
             {
             }
         });
 
-        Assert.Equal(HttpStatusCode.BadGateway, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.InvalidResponse, ex.FailureKind);
         Assert.Contains("different origin", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -400,13 +414,13 @@ public sealed class HonuaOgcRecordsClientTests
                 Content = new StringContent(json)
             }));
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcRecordsException>(() =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() =>
             client.GetRecordsAsync("default", new OgcRecordsQuery { Bbox = [1, 2, 3, 4] }));
 
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
-        Assert.Equal("https://honua.example.test/problems/invalid-records-query", ex.ProblemType);
-        Assert.Equal("Invalid Records query", ex.ProblemTitle);
-        Assert.Equal("The bbox parameter is invalid.", ex.ProblemDetail);
+        Assert.Equal("https://honua.example.test/problems/invalid-records-query", ex.ProblemDetails?.Type);
+        Assert.Equal("Invalid Records query", ex.ProblemDetails?.Title);
+        Assert.Equal("The bbox parameter is invalid.", ex.ProblemDetails?.Detail);
         Assert.Contains("bbox parameter", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(json, ex.ResponseBody);
     }
@@ -420,5 +434,47 @@ public sealed class HonuaOgcRecordsClientTests
 
         await Assert.ThrowsAsync<ArgumentException>(() => client.GetCollectionAsync(badId));
         await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordAsync("default", badId));
+    }
+
+    public static TheoryData<OgcRecordsQuery> EmptyIdLists =>
+    [
+        new OgcRecordsQuery { Ids = [] },
+        new OgcRecordsQuery { ExternalIds = [] },
+        new OgcRecordsQuery { Ids = [], ExternalIds = ["a"] },
+    ];
+
+    [Theory]
+    [MemberData(nameof(EmptyIdLists))]
+    public async Task EmptyIdList_SelectsNoRecords(OgcRecordsQuery query)
+    {
+        var client = CreateClientOverOneRecord();
+
+        Assert.Empty((await client.GetRecordsAsync("catalog", query)).Records!);
+        Assert.Empty((await client.SearchAsync("catalog", query)).Records!);
+        var page = Assert.Single(await client.GetRecordsPagesAsync("catalog", query).ToListAsync());
+        Assert.Empty(page.Records!);
+        Assert.Equal(0, page.NumberMatched);
+    }
+
+    [Theory]
+    [MemberData(nameof(EmptyIdLists))]
+    public async Task EmptyIdList_WithoutATypedResult_Throws(OgcRecordsQuery query)
+    {
+        var client = CreateClientOverOneRecord();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordsJsonAsync("catalog", query));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordsRawAsync("catalog", query));
+    }
+
+    private static HonuaOgcRecordsClient CreateClientOverOneRecord() => TestHelpers.CreateOgcRecordsClient(_ => Task.FromResult(
+        TestHelpers.CreateRawJsonResponse("""{ "type": "FeatureCollection", "features": [{ "type": "Feature", "id": "every-record" }] }""")));
+
+    [Fact]
+    public async Task IdWithAComma_IsRefusedBecauseItWouldSelectTwoRecords()
+    {
+        var client = TestHelpers.CreateOgcRecordsClient(_ => throw new InvalidOperationException("A request was sent."));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordsAsync("default", new OgcRecordsQuery { Ids = ["a,b"] }));
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetRecordsAsync("default", new OgcRecordsQuery { ExternalIds = ["a,b"] }));
     }
 }

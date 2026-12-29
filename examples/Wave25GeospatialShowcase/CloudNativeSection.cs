@@ -41,7 +41,7 @@ internal static class CloudNativeSection
 
     private static async Task RunZarrAsync(TextWriter output, CancellationToken cancellationToken)
     {
-        var gzippedChunk = InProcessMockHandler.GzipCompress([1, 2, 3, 4, 5, 6, 7, 8]);
+        var gzippedChunk = InProcessMockHandler.GzipCompress(new byte[50 * 50 * sizeof(float)]);
         using var http = InProcessMockHandler.CreateClient(req => RouteZarrRequest(req, gzippedChunk));
         IHonuaZarrClient client = new HonuaZarrClient(http);
         var storeUrl = new Uri("https://cdn.honua.example/weather.zarr");

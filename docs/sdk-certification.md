@@ -9,12 +9,36 @@ For provider-neutral contracts, the ledger also records every concrete client
 implementation and binds canonical tests to each implementation. An operation
 is exercised only when every concrete implementation has live evidence.
 
+Generate the source inventory independently with
+`python3 scripts/generate-sdk-certification.py --ledger /tmp/sdk-certification.v1.json`.
+This lists test mappings and gaps. Live certification still requires execution
+records and the installed package provenance described below.
+
+The PR build also runs `scripts/validate-installed-package.sh` with a directory
+of freshly packed candidate libraries. It installs the exact `Honua.Sdk`
+version using an isolated NuGet cache and compiles a consumer outside the
+checkout. The consumer resolves a published layer and reads a bounded ID result
+through an in-memory GeoServices handler. This verifies packaging and client
+behavior independently of the live certification verdict.
+
+To exercise the same installation against one or more seeded servers, pass
+their base URLs after the package directory. For example, run
+`bash scripts/validate-installed-package.sh "$candidates" "$current" "$previous"`
+on the build host. Each server needs the ten rows in `test_service` layer 0
+from `base-schema.sql`. The consumer compares object IDs with feature IDs
+and checks a five-row window starting at offset one and a zero-row limit.
+
+The lane certifies packages from version 6.0.0, whose query API the live tests
+use, and refuses an older package before restoring it. Unpublished source is
+tested on every pull request by the
+[protocol integration tests](protocol-integration-tests.md).
+
 ## Compliance tiers
 
 | Tier | Trigger | Required scope | Failure semantics |
 | --- | --- | --- | --- |
-| PR | Relevant pull request | Bounded gRPC, FeatureServer, and OGC API Features reads | Missing, skipped, or failed required cells fail closed. |
-| Nightly | Daily schedule or manual dispatch | Every concrete public client operation | Gaps and skips remain owned defects and fail the certification verdict. |
+| PR | Pull request that changes `certification/candidate-pins.json` | Bounded gRPC, FeatureServer, and OGC API Features reads | Missing, skipped, or failed required cells fail closed. |
+| Nightly | Dispatch by the release nightly, or manually | Every concrete public client operation | Gaps and skips remain owned defects and fail the certification verdict. |
 | Release | Manual release-train dispatch | The explicit `honua-sdk-dotnet-2026.1` operation denominator on the exact candidate | Also requires a digest-addressed image, full source SHA, matching seed revision, fixture revision, and independently frozen release cut. |
 
 Provider-neutral interfaces without a concrete Honua transport are recorded as

@@ -5,6 +5,7 @@ using System.Reflection;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.OgcFeatures.Wfs.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Honua.Sdk.Testing;
 
 namespace Honua.Sdk.OgcFeatures.WfsTests;
 
@@ -19,7 +20,7 @@ public sealed class ClientOptionsTests
     }
 
     [Fact]
-    public void AddHonuaWfs_ConfiguresHttpClientTimeout()
+    public void AddHonuaWfs_LeavesTheTimeoutToTheRequestPipeline()
     {
         var timeout = TimeSpan.FromSeconds(43);
         var services = new ServiceCollection();
@@ -33,7 +34,7 @@ public sealed class ClientOptionsTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<HonuaWfsClient>();
 
-        Assert.Equal(timeout, GetHttpClient(client).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, ClientInternals.HttpClientOf(client).Timeout);
     }
 
     [Fact]
@@ -55,7 +56,6 @@ public sealed class ClientOptionsTests
         Assert.Equal("wfs", editClient.ProviderName);
         Assert.True(editClient.EditCapabilities.SupportsAdds);
         Assert.True(editClient.EditCapabilities.SupportsUpdates);
-        Assert.False(editClient.EditCapabilities.SupportsPatches);
         Assert.True(editClient.EditCapabilities.SupportsDeletes);
         Assert.True(editClient.EditCapabilities.SupportsRollbackOnFailure);
         Assert.Null(editClient.EditCapabilities.UnsupportedReason);
@@ -73,14 +73,5 @@ public sealed class ClientOptionsTests
             services.AddHonuaWfs(options => { options.BaseAddress = new Uri("https://localhost:5001"); options.Timeout = TimeSpan.FromMilliseconds(10); }));
 
         Assert.Contains("timeout", ex.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static HttpClient GetHttpClient(HonuaWfsClient client)
-    {
-        var field = typeof(HonuaWfsClient).GetField("_httpClient", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-
-        var value = field!.GetValue(client);
-        return Assert.IsType<HttpClient>(value);
     }
 }

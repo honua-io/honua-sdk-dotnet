@@ -3,6 +3,7 @@
 
 using System.Net;
 using Honua.Sdk.Abstractions;
+using Honua.Sdk.Internal.Http;
 using Honua.Sdk.Abstractions.Authentication;
 using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.Extensions;
@@ -16,21 +17,22 @@ public sealed partial class HonuaPortalClient
 {
     private static readonly Lazy<HttpMessageInvoker> SharedFeatureServerInvoker = new(CreateSharedInvoker);
 
+    private static HonuaPortalException RejectedServiceUrl(string message)
+        => new(message, HonuaHttpFailure.FromClient(HonuaFailureKind.Validation, "invalid_service_url"));
+
     /// <summary>Parses a Feature Service entry URL into its normalized GeoServices FeatureServer target.</summary>
     public PortalFeatureServiceResolution ResolveFeatureService(PortalSharingItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (string.IsNullOrWhiteSpace(item.Url))
         {
-            throw new HonuaPortalException(
-                HttpStatusCode.BadRequest,
+            throw RejectedServiceUrl(
                 $"Sharing entry '{item.Id}' does not advertise a service URL.");
         }
 
         if (!PortalFeatureServiceResolution.TryParseString(item.Url, Address.RootAddress, out var resolution))
         {
-            throw new HonuaPortalException(
-                HttpStatusCode.BadRequest,
+            throw RejectedServiceUrl(
                 $"Sharing entry '{item.Id}' URL does not target a GeoServices FeatureServer endpoint.");
         }
 
@@ -93,8 +95,7 @@ public sealed partial class HonuaPortalClient
 
         if (!NextLinkOriginValidator.IsSameOrigin(resolution.ServiceUrl.AbsoluteUri, Address.RootAddress))
         {
-            throw new HonuaPortalException(
-                HttpStatusCode.BadRequest,
+            throw RejectedServiceUrl(
                 $"Refusing to open cross-origin FeatureServer URL '{resolution.ServiceUrl.Authority}' from Portal '{Address.RootAddress.Authority}'.");
         }
 
@@ -122,13 +123,14 @@ public sealed partial class HonuaPortalClient
             primaryHandler = null;
 #pragma warning restore CA2000
 
-            var usesDiResilience = options?.PrimaryHttpMessageHandlerFactory is null && _handlerFactory is not null;
+#pragma warning disable CA2000
+            pipelineHandler = new HonuaRequestGuardHandler(_options) { InnerHandler = pipelineHandler };
+#pragma warning restore CA2000
+
             var client = new HttpClient(pipelineHandler, disposeHandler: true)
             {
                 BaseAddress = resolution.ServiceRoot.RootAddress,
-                Timeout = usesDiResilience
-                    ? HonuaResilienceTimeouts.HttpClientTimeout(_options.Timeout, _options.EnableRetry)
-                    : _options.Timeout,
+                Timeout = Timeout.InfiniteTimeSpan,
             };
             pipelineHandler = null;
             return client;
@@ -144,7 +146,7 @@ public sealed partial class HonuaPortalClient
     {
         if (options?.PrimaryHttpMessageHandlerFactory is { } overrideFactory)
         {
-            return CreateValidatedFeatureServerPrimaryHandler(overrideFactory);
+            return HonuaHttpHandlerDefaults.CreatePrimaryHandler(overrideFactory);
         }
 
         if (_handlerFactory is not null)
@@ -154,50 +156,10 @@ public sealed partial class HonuaPortalClient
 
         if (_options.PrimaryHttpMessageHandlerFactory is { } configuredFactory)
         {
-            return CreateValidatedFeatureServerPrimaryHandler(configuredFactory);
+            return HonuaHttpHandlerDefaults.CreatePrimaryHandler(configuredFactory);
         }
 
         return new SharedInvokerHandler(SharedFeatureServerInvoker.Value);
-    }
-
-    internal static HttpMessageHandler CreateValidatedFeatureServerPrimaryHandler(Func<HttpMessageHandler>? factory)
-    {
-        if (factory is null)
-        {
-            return HonuaHttpHandlerDefaults.CreateNoRedirectPrimaryHandler();
-        }
-
-        var handler = factory();
-        try
-        {
-            ValidateNoAutoRedirect(handler);
-            return handler;
-        }
-        catch
-        {
-            handler.Dispose();
-            throw;
-        }
-    }
-
-    private static void ValidateNoAutoRedirect(HttpMessageHandler handler)
-    {
-        if (OperatingSystem.IsBrowser())
-        {
-            return;
-        }
-
-        HttpMessageHandler? current = handler;
-        while (current is not null)
-        {
-            if (current is SocketsHttpHandler { AllowAutoRedirect: true } or HttpClientHandler { AllowAutoRedirect: true })
-            {
-                throw new InvalidOperationException(
-                    "Portal FeatureServer primary HTTP message handlers must disable AllowAutoRedirect so Portal credentials cannot be forwarded across redirects.");
-            }
-
-            current = current is DelegatingHandler delegating ? delegating.InnerHandler : null;
-        }
     }
 
     private static HttpMessageInvoker CreateSharedInvoker()

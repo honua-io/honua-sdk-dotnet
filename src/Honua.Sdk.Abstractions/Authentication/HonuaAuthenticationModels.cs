@@ -97,8 +97,24 @@ public sealed class HonuaAccessToken
     /// Determines whether the token is usable after applying a refresh skew.
     /// </summary>
     public bool IsUsable(DateTimeOffset utcNow, TimeSpan refreshSkew)
-        => !string.IsNullOrWhiteSpace(Token) &&
-           (!ExpiresAtUtc.HasValue || ExpiresAtUtc.Value - refreshSkew > utcNow);
+    {
+        if (string.IsNullOrWhiteSpace(Token))
+        {
+            return false;
+        }
+
+        if (!ExpiresAtUtc.HasValue)
+        {
+            return true;
+        }
+
+        if (refreshSkew > TimeSpan.Zero && ExpiresAtUtc.Value - DateTimeOffset.MinValue <= refreshSkew)
+        {
+            return false;
+        }
+
+        return ExpiresAtUtc.Value - refreshSkew > utcNow;
+    }
 }
 
 /// <summary>

@@ -94,7 +94,7 @@ public sealed class HonuaCoordinateTransformer
                     $"Spatial reference {spatialReference.Identifier} WKT did not resolve to a coordinate system.");
         }
 
-        if (spatialReference.Wkid is int wkid)
+        if (spatialReference.EpsgOrEsriCode is int wkid)
         {
             var coordinateSystem = coordinateSystemServices?.GetCoordinateSystem(wkid);
             if (coordinateSystem is not null)
@@ -102,7 +102,8 @@ public sealed class HonuaCoordinateTransformer
                 return coordinateSystem;
             }
 
-            return ResolveKnownEpsg(wkid);
+            return KnownCoordinateSystems.Find(wkid)
+                ?? throw new InvalidOperationException($"EPSG:{wkid} is not available in the ProjNET catalog.");
         }
 
         if (spatialReference is { Authority: not null, Code: int code })
@@ -112,25 +113,10 @@ public sealed class HonuaCoordinateTransformer
             {
                 return coordinateSystem;
             }
-
-            if (spatialReference.Authority.Equals("EPSG", StringComparison.OrdinalIgnoreCase))
-            {
-                return ResolveKnownEpsg(code);
-            }
         }
 
         throw new InvalidOperationException(
             $"Spatial reference {spatialReference.Identifier} cannot be resolved by ProjNET.");
-    }
-
-    private static CoordinateSystem ResolveKnownEpsg(int code)
-    {
-        return code switch
-        {
-            4326 => GeographicCoordinateSystem.WGS84,
-            3857 => ProjectedCoordinateSystem.WebMercator,
-            _ => throw new InvalidOperationException($"EPSG:{code} is not available in the ProjNET catalog.")
-        };
     }
 
     private static Coordinate CreateCoordinate(double x, double y, double z, double m)

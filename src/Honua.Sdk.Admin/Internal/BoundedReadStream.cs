@@ -85,8 +85,14 @@ internal sealed class BoundedReadStream : Stream
             return requested;
         }
 
-        var remainingPlusOne = (_maxBytes - _bytesRead) + 1;
-        return remainingPlusOne <= 0 ? 1 : (int)Math.Min(requested, remainingPlusOne);
+        var remaining = _maxBytes - _bytesRead;
+        if (remaining < 0)
+        {
+            return 1;
+        }
+
+        var remainingPlusOne = remaining == long.MaxValue ? long.MaxValue : remaining + 1;
+        return (int)Math.Min(requested, remainingPlusOne);
     }
 
     private void TrackRead(int read)

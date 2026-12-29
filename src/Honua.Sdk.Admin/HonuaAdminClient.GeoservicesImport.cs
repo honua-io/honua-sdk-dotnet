@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Net.Http.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
@@ -16,12 +17,10 @@ public sealed partial class HonuaAdminClient
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var data = await PostRawAsync(
+        using var post = CreateReadingPost(
             $"{ApiPrefix}/import/geoservices/discover",
-            request,
-            HonuaAdminJsonContext.Default.GeoservicesDiscoverRequest,
-            HonuaAdminJsonContext.Default.GeoservicesDiscoverResponse,
-            cancellationToken).ConfigureAwait(false);
+            JsonContent.Create(request, HonuaAdminJsonContext.Default.GeoservicesDiscoverRequest));
+        var data = await SendRawJsonAsync(post, HonuaAdminJsonContext.Default.GeoservicesDiscoverResponse, cancellationToken).ConfigureAwait(false);
 
         return data ?? throw new HonuaAdminOperationException("Server returned null discovery response.", "DiscoverGeoservicesService");
     }
@@ -40,7 +39,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.GeoservicesImportJobResponse,
             cancellationToken).ConfigureAwait(false);
 
-        return data ?? throw new HonuaAdminOperationException("Server returned null import job response.", "StartGeoservicesImport");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null import job response.", "StartGeoservicesImport");
     }
 
     /// <summary>Lists active GeoServices import jobs.</summary>
@@ -52,7 +51,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.GeoservicesImportJobsResponse,
             cancellationToken).ConfigureAwait(false);
 
-        return data?.Jobs ?? [];
+        return data?.Jobs ?? throw new HonuaAdminOperationException("Server returned no data.", "ListGeoservicesImportJobs");
     }
 
     /// <summary>Gets the current status of a GeoServices import job.</summary>
@@ -82,7 +81,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.GeoservicesImportCancelResponse,
             cancellationToken).ConfigureAwait(false);
 
-        return data ?? throw new HonuaAdminOperationException("Server returned null cancel response.", "CancelGeoservicesImportJob");
+        return data ?? throw HonuaAdminOperationException.ForWrite("Server returned null cancel response.", "CancelGeoservicesImportJob");
     }
 
     /// <summary>Polls a GeoServices import job until it reaches a terminal status or times out.</summary>
@@ -96,6 +95,17 @@ public sealed partial class HonuaAdminClient
 
         var interval = pollInterval ?? TimeSpan.FromSeconds(2);
         var bound = timeout ?? TimeSpan.FromMinutes(30);
+        if (interval <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pollInterval), interval, "Poll interval must be greater than zero.");
+        }
+
+        var maxTimerTimeout = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+        if (bound <= TimeSpan.Zero || bound > maxTimerTimeout)
+        {
+            throw new ArgumentOutOfRangeException(nameof(timeout), bound, $"Timeout must be greater than zero and at most {maxTimerTimeout}.");
+        }
+
         using var timeoutCts = new CancellationTokenSource(bound);
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
@@ -103,9 +113,9 @@ public sealed partial class HonuaAdminClient
         {
             return await PollGeoservicesImportJobAsync(jobId, interval, linkedCts.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"GeoServices import job '{jobId}' did not reach a terminal status within {bound}.");
+            throw HonuaAdminOperationException.WaitExpired($"GeoServices import job '{jobId}' did not reach a terminal status within {bound}.", ex);
         }
     }
 

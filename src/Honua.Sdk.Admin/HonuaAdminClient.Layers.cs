@@ -63,7 +63,7 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/connections/{HonuaPathSegment.Escape(normalizedConnectionId, nameof(normalizedConnectionId))}/layers/{AdminCatalogQuery.ForLayers(query)}",
             HonuaAdminJsonContext.Default.ApiResponsePublishedLayerPage,
             cancellationToken).ConfigureAwait(false);
-        return data ?? new PublishedLayerPage();
+        return data ?? throw new HonuaAdminOperationException("Server returned no data.", "ListLayersPage");
     }
 
     private async Task<AdminCatalogWalker.Slice<PublishedLayerSummary>> ReadLayerSliceAsync(
@@ -73,7 +73,7 @@ public sealed partial class HonuaAdminClient
             connectionId,
             new LayerListQuery { Page = pageNumber, ServiceName = serviceName },
             cancellationToken).ConfigureAwait(false);
-        return new AdminCatalogWalker.Slice<PublishedLayerSummary>(page.Items, page.Page, page.PageSize, page.Total);
+        return new AdminCatalogWalker.Slice<PublishedLayerSummary>(page.Items, page.Page, page.Total);
     }
 
     /// <summary>Publishes a PostGIS table as a layer on a connection, waiting for the background job when the server queues a large table.</summary>
@@ -83,21 +83,21 @@ public sealed partial class HonuaAdminClient
         request.PollOptions?.Validate();
         var normalizedConnectionId = NormalizeSecureConnectionId(connectionId, nameof(connectionId));
         using var content = JsonContent.Create(request, HonuaAdminJsonContext.Default.PublishLayerRequest);
-        using var response = await _http.PostAsync(
+        using var response = await _http.PostOrFailAsync(
             CreateRequestUri($"{LayersPath(normalizedConnectionId)}/"), content, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
         if (response.StatusCode == HttpStatusCode.Accepted)
         {
-            var accepted = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseLayerPublishAcceptedJob)?.Data
-                ?? throw new HonuaAdminOperationException("Server queued the publish without a job.", PublishLayerOperation);
+            var accepted = AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.ApiResponseLayerPublishAcceptedJob, "Admin API response")?.Data
+                ?? throw HonuaAdminOperationException.ForWrite("Server queued the publish without a job.", PublishLayerOperation);
             return await CompleteQueuedPublishAsync(new QueuedLayerPublish(normalizedConnectionId, request, accepted), cancellationToken)
                 .ConfigureAwait(false);
         }
 
-        return RequirePublishedLayer(JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponsePublishedLayerSummary)?.Data);
+        return RequirePublishedLayer(AdminHttpHelper.WriteJson.ReadOrDefault(body, HonuaAdminJsonContext.Default.ApiResponsePublishedLayerSummary, "Admin API response")?.Data);
     }
 
     /// <summary>Gets the progress and outcome of a background layer publish job.</summary>
@@ -126,9 +126,10 @@ public sealed partial class HonuaAdminClient
         var job = await DatasetJobPoller.PollUntilTerminalAsync(spec, queued.Request.PollOptions, cancellationToken).ConfigureAwait(false);
         if (job.Status != LayerPublishJobState.Completed)
         {
-            throw new HonuaAdminOperationException(
-                job.ErrorMessage ?? $"Layer publish job '{job.JobId}' ended {job.Status}; nothing was published.",
-                PublishLayerOperation);
+            var message = job.ErrorMessage ?? $"Layer publish job '{job.JobId}' ended {job.Status}; nothing was published.";
+            throw job.Status == LayerPublishJobState.Failed
+                ? HonuaAdminOperationException.Failed(message, PublishLayerOperation)
+                : HonuaAdminOperationException.Cancelled(message, PublishLayerOperation);
         }
 
         var storageLayerId = job.StorageLayerId
@@ -163,7 +164,7 @@ public sealed partial class HonuaAdminClient
 
     private static PublishedLayerSummary RequirePublishedLayer(PublishedLayerSummary? summary)
         => summary is null || (summary.LayerId == 0 && string.IsNullOrWhiteSpace(summary.LayerName))
-            ? throw new HonuaAdminOperationException("Server reported success without a published layer.", PublishLayerOperation)
+            ? throw HonuaAdminOperationException.ForWrite("Server reported success without a published layer.", PublishLayerOperation)
             : summary;
 
     /// <summary>Discovers PostGIS tables available on a connection.</summary>
@@ -171,11 +172,11 @@ public sealed partial class HonuaAdminClient
     {
         var normalizedConnectionId = NormalizeSecureConnectionId(connectionId, nameof(connectionId));
         var url = $"{ApiPrefix}/connections/{HonuaPathSegment.Escape(normalizedConnectionId, nameof(normalizedConnectionId))}/tables";
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
+        AdminHttpHelper.EnsureSuccess(response, body, "Request failed");
 
-        var result = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.TableDiscoveryResponse);
+        var result = AdminHttpHelper.Json.ReadOrDefault(body, HonuaAdminJsonContext.Default.TableDiscoveryResponse, "Admin API response");
         return result ?? throw new HonuaAdminOperationException("Server returned null discovery response.", "DiscoverTables");
     }
 }

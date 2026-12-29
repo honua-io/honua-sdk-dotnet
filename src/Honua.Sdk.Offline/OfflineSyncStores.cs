@@ -38,6 +38,9 @@ public sealed class OfflineSyncStores
     /// <summary>Optional sync engine options; defaults are applied when omitted.</summary>
     public OfflineSyncEngineOptions? Options { get; init; }
 
+    /// <summary>Optional replica sync client enabling incremental delta pulls when a source checkpoint has a replica id and generation.</summary>
+    public IReplicaSyncClient? ReplicaClient { get; init; }
+
     /// <summary>Optional logger for sync phases and failure diagnostics.</summary>
     public ILogger<OfflineSyncEngine>? Logger { get; init; }
 }

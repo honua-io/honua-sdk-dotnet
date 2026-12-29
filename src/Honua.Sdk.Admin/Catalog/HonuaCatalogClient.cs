@@ -14,51 +14,42 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     private const string ApiPrefix = "/api/v1/admin";
     private const string FeatureServerProtocol = "FeatureServer";
 
-    private readonly HttpClient _http;
+    private readonly HonuaRestTransport _admin;
+    private readonly HonuaRestTransport _featureServer;
+    private readonly HonuaAdminClient _published;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaCatalogClient"/> class.</summary>
     public HonuaCatalogClient(HttpClient httpClient)
     {
-        _http = httpClient;
+        _admin = new HonuaRestTransport(
+            httpClient, static (response, body) => AdminHttpHelper.EnsureSuccess(response, body, "Catalog request failed"));
+        _published = new HonuaAdminClient(httpClient);
+        _featureServer = new HonuaRestTransport(
+            httpClient, static (response, body) => AdminHttpHelper.EnsureGeoServicesSuccess(response, body, "Catalog request failed"));
     }
 
     /// <inheritdoc />
     public async Task<CatalogSearchResult> SearchAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default)
     {
         var normalizedOptions = NormalizeOptions(options);
-        var metadata = RequiresServiceMetadata(normalizedOptions)
-            || normalizedOptions.Kinds?.Any(static kind => kind is CatalogItemKind.Group or CatalogItemKind.SourceDescriptor) == true
-            ? await LoadMetadataIndexAsync(cancellationToken).ConfigureAwait(false)
-            : CatalogMetadataIndex.Empty;
-        var serviceLoad = await LoadServicesAsync(metadata, cancellationToken).ConfigureAwait(false);
-        var services = serviceLoad.Services;
+        var serviceLoad = await LoadServicesAsync(nameQuery: null, cancellationToken).ConfigureAwait(false);
 
         if (CanPageLayersFromSummaries(normalizedOptions))
         {
-            return await SearchLayerPageFromSummariesAsync(serviceLoad, metadata, normalizedOptions, cancellationToken)
+            return await SearchLayerPageFromSummariesAsync(serviceLoad, normalizedOptions, cancellationToken)
                 .ConfigureAwait(false);
         }
 
         var items = new List<CatalogItem>();
         if (IncludesKind(normalizedOptions, CatalogItemKind.Service))
         {
-            items.AddRange(services.Select(ToItem));
+            items.AddRange((await WithGeometryTypesAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false)).Select(ToItem));
         }
 
         if (IncludesKind(normalizedOptions, CatalogItemKind.Layer))
         {
-            var layers = await LoadLayersAsync(serviceLoad, metadata, cancellationToken).ConfigureAwait(false);
+            var layers = await LoadLayersAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false);
             items.AddRange(layers.Select(ToItem));
-        }
-
-        if (IncludesKind(normalizedOptions, CatalogItemKind.Group))
-        {
-            items.AddRange(BuildGroups(metadata.Groups).Select(ToItem));
-        }
-
-        if (IncludesKind(normalizedOptions, CatalogItemKind.SourceDescriptor))
-        {
-            items.AddRange(BuildSourceDescriptors(metadata.SourceDescriptors).Select(ToItem));
         }
 
         return ApplySearchQuery(items, normalizedOptions);
@@ -70,10 +61,8 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         CancellationToken cancellationToken = default)
     {
         var normalizedOptions = NormalizeOptions(options);
-        var metadata = RequiresServiceMetadata(normalizedOptions)
-            ? await LoadMetadataIndexAsync(cancellationToken).ConfigureAwait(false)
-            : CatalogMetadataIndex.Empty;
-        var services = (await LoadServicesAsync(metadata, cancellationToken).ConfigureAwait(false)).Services;
+        var serviceLoad = await LoadServicesAsync(nameQuery: null, cancellationToken).ConfigureAwait(false);
+        var services = await WithGeometryTypesAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false);
         return ApplyDetailQuery(services, WithoutKindFilter(normalizedOptions), ToItem, static item => item.Service!);
     }
 
@@ -83,7 +72,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceName);
 
         var services = (await LoadServicesAsync(
-            CatalogMetadataIndex.Empty, cancellationToken, LookupNameQuery(serviceName)).ConfigureAwait(false)).Services;
+            LookupNameQuery(serviceName), cancellationToken).ConfigureAwait(false)).Services;
         return services.FirstOrDefault(service => string.Equals(service.Name, serviceName, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -93,11 +82,8 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         CancellationToken cancellationToken = default)
     {
         var normalizedOptions = NormalizeOptions(options);
-        var metadata = RequiresServiceMetadata(normalizedOptions)
-            ? await LoadMetadataIndexAsync(cancellationToken).ConfigureAwait(false)
-            : CatalogMetadataIndex.Empty;
-        var serviceLoad = await LoadServicesAsync(metadata, cancellationToken).ConfigureAwait(false);
-        var layers = await LoadLayersAsync(serviceLoad, metadata, cancellationToken).ConfigureAwait(false);
+        var serviceLoad = await LoadServicesAsync(nameQuery: null, cancellationToken).ConfigureAwait(false);
+        var layers = await LoadLayersAsync(serviceLoad, normalizedOptions, cancellationToken).ConfigureAwait(false);
         return ApplyDetailQuery(layers, WithoutKindFilter(normalizedOptions), ToItem, static item => item.Layer!);
     }
 
@@ -106,8 +92,7 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(serviceName);
 
-        var metadata = CatalogMetadataIndex.Empty;
-        var service = (await LoadServicesAsync(metadata, cancellationToken, LookupNameQuery(serviceName)).ConfigureAwait(false)).Services
+        var service = (await LoadServicesAsync(LookupNameQuery(serviceName), cancellationToken).ConfigureAwait(false)).Services
             .FirstOrDefault(candidate => string.Equals(candidate.Name, serviceName, StringComparison.OrdinalIgnoreCase));
         if (service is null)
         {
@@ -115,56 +100,14 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         }
 
         var layer = await GetFeatureServerLayerInfoOrNullAsync(serviceName, layerId, cancellationToken).ConfigureAwait(false);
-        return layer is null
+        if (layer is not null)
+        {
+            return BuildCatalogLayer(service, layer);
+        }
+
+        return HasServiceType(service.ServiceTypes, FeatureServerProtocol)
             ? null
-            : BuildCatalogLayer(service, layer, metadata);
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<CatalogGroup>> ListGroupsAsync(
-        CatalogQueryOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        var normalizedOptions = NormalizeOptions(options);
-        var metadata = await LoadMetadataIndexAsync(cancellationToken).ConfigureAwait(false);
-        var groups = BuildGroups(metadata.Groups);
-        return ApplyDetailQuery(groups, WithoutKindFilter(normalizedOptions), ToItem, static item => item.Group!);
-    }
-
-    /// <inheritdoc />
-    public async Task<CatalogGroup?> GetGroupAsync(string ns, string name, CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(ns);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
-        var resource = await GetMetadataResourceOrNullAsync(CatalogMetadataKinds.Group, ns, name, cancellationToken).ConfigureAwait(false);
-        return resource is null ? null : BuildGroup(resource);
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<CatalogSourceDescriptor>> ListSourceDescriptorsAsync(
-        CatalogQueryOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        var normalizedOptions = NormalizeOptions(options);
-        var metadata = await LoadMetadataIndexAsync(cancellationToken).ConfigureAwait(false);
-        var descriptors = BuildSourceDescriptors(metadata.SourceDescriptors);
-        return ApplyDetailQuery(
-            descriptors,
-            WithoutKindFilter(normalizedOptions),
-            ToItem,
-            static item => item.SourceDescriptor!);
-    }
-
-    /// <inheritdoc />
-    public async Task<CatalogSourceDescriptor?> GetSourceDescriptorAsync(string ns, string name, CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(ns);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
-        var resource = await GetMetadataResourceOrNullAsync(CatalogMetadataKinds.SourceDescriptor, ns, name, cancellationToken)
-            .ConfigureAwait(false);
-        return resource is null ? null : TryBuildSourceDescriptor(resource);
+            : (await ListPublishedLayersAsync(service, cancellationToken).ConfigureAwait(false)).FirstOrDefault(candidate => candidate.LayerId == layerId);
     }
 
     private async Task<T?> GetAdminEnvelopeAsync<T>(
@@ -172,24 +115,20 @@ public sealed partial class HonuaCatalogClient : IHonuaCatalogClient
         JsonTypeInfo<ApiResponse<T>> typeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Catalog request failed").ConfigureAwait(false);
+        using var response = await _admin.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        var body = await _admin.ReadStringAsync(response, cancellationToken).ConfigureAwait(false);
         AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
 
-        var envelope = JsonSerializer.Deserialize(body, typeInfo);
+        var envelope = AdminHttpHelper.Json.Read(body, typeInfo, "catalog response");
         return envelope is not null ? envelope.Data : default;
     }
 
-    private async Task<T?> GetRawAsync<T>(
+    private async Task<T?> GetFeatureServerAsync<T>(
         string url,
         JsonTypeInfo<T> typeInfo,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Catalog request failed").ConfigureAwait(false);
-
-        return JsonSerializer.Deserialize(body, typeInfo);
+        var body = await _featureServer.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        return AdminHttpHelper.Json.Read(body, typeInfo, "catalog response");
     }
 }

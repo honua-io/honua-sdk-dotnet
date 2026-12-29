@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using System.Text;
 using Honua.Sdk.OgcFeatures.Maps;
@@ -63,7 +64,7 @@ public sealed class ResilienceSemanticsConformanceTests
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<IHonuaOgcMapsClient>();
 
-        await Assert.ThrowsAsync<HonuaOgcMapsException>(() => client.GetConformanceAsync());
+        await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetConformanceAsync());
         Assert.Equal(1, attempts);
     }
 
@@ -108,7 +109,7 @@ public sealed class ResilienceSemanticsConformanceTests
         });
 
         using var suppressedProvider = suppressedServices.BuildServiceProvider();
-        await Assert.ThrowsAsync<HonuaOgcMapsException>(() =>
+        await Assert.ThrowsAsync<HonuaHttpException>(() =>
             suppressedProvider.GetRequiredService<IHonuaOgcMapsClient>().GetConformanceAsync());
         Assert.Equal(1, suppressedAttempts);
     }

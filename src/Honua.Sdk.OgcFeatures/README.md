@@ -1,5 +1,7 @@
 # Honua.Sdk.OgcFeatures
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 REST client for the Honua OGC API Features endpoint: landing page, conformance,
 collections, JSON-Schema queryables, items with CQL2 filtering, automatic next-link
 paging, and raw responses for non-JSON encodings such as GML, CSV, or HTML.
@@ -80,7 +82,7 @@ await foreach (var page in client.GetItemsPagesAsync(
 - **Dependency weight & API stability:** Taking `Apache.Arrow` + a Parquet codec directly on `Honua.Sdk.OgcFeatures` would add multi-megabyte managed/native dependencies to every OGC Features and `Honua.Sdk` umbrella consumer and couple the SDK's SemVer public surface to third-party Arrow package major versions.
 - **Zero-copy warehouse pipelines:** Callers exporting or querying warehouse tables (Snowflake, Databricks, Redshift, PostGIS) can pipe the response-owning `Stream` straight to disk, DuckDB, or their preferred Arrow/Parquet decoder without extra buffering.
 
-`GetItemsStreamAsync` negotiates both `f=parquet`/`f=arrow` and the matching `Accept` header, maps non-2xx responses (including RFC 7807 Problem Details) to `HonuaOgcFeaturesException`, and verifies that the response `Content-Type` is a Parquet or Arrow media type before returning a response-owning `Stream`.
+`GetItemsStreamAsync` negotiates both `f=parquet`/`f=arrow` and the matching `Accept` header, maps non-2xx responses (including RFC 7807 Problem Details) to `HonuaHttpException`, and verifies that the response `Content-Type` is a Parquet or Arrow media type before returning a response-owning `Stream`.
 
 ```csharp
 using Honua.Sdk.OgcFeatures;

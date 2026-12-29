@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.OgcFeatures.Temporal;
-using Honua.Sdk.OgcFeatures.Temporal.Exceptions;
 using Honua.Sdk.OgcFeatures.Temporal.Extensions;
 using Honua.Sdk.OgcFeatures.Temporal.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -98,6 +97,22 @@ public sealed class HonuaTemporalClientTests
         Assert.Equal(101, feature.ObjectId);
         Assert.Equal("Honua", feature.Attributes?["owner"].GetString());
         Assert.Equal(12.5, feature.Attributes?["acres"].GetDouble());
+    }
+
+    [Theory]
+    [InlineData(2, 2, true)]
+    [InlineData(3, 2, false)]
+    [InlineData(null, 999, false)]
+    [InlineData(null, 1000, true)]
+    [InlineData(50_000, 10_000, true)]
+    public async Task QueryAsOfAsync_SaysWhetherTheLimitMayHaveCutTheResult(int? limit, int returned, bool mayBeIncomplete)
+    {
+        var features = string.Join(",", Enumerable.Range(1, returned).Select(id => $$"""{"objectId":{{id}}}"""));
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse($$"""{"features":[{{features}}]}""")));
+
+        var result = await client.QueryAsOfAsync("parcels", 3, new TemporalAsOfRequest { Limit = limit });
+
+        Assert.Equal((returned, mayBeIncomplete), (result.Features.Count, result.MayBeIncomplete));
     }
 
     [Fact]
@@ -278,7 +293,7 @@ public sealed class HonuaTemporalClientTests
     }
 
     [Fact]
-    public async Task NonSuccessResponse_ThrowsHonuaTemporalExceptionWithProblemDetailsAndReceipt()
+    public async Task NonSuccessResponse_ThrowsHonuaHttpExceptionWithProblemDetailsAndReceipt()
     {
         var client = CreateClient((_, _) => Task.FromResult(JsonResponse(
             """
@@ -292,13 +307,13 @@ public sealed class HonuaTemporalClientTests
             HttpStatusCode.Conflict,
             "application/problem+json")));
 
-        var ex = await Assert.ThrowsAsync<HonuaTemporalException>(() =>
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() =>
             client.GetCapabilitiesAsync("parcels", 0));
 
         Assert.Equal(HttpStatusCode.Conflict, ex.StatusCode);
         Assert.Equal(409, ex.HttpStatus);
-        Assert.Equal("Conflict", ex.ProblemTitle);
-        Assert.Equal("Rollback is blocked by schema incompatibility.", ex.ProblemDetail);
+        Assert.Equal("Conflict", ex.ProblemDetails?.Title);
+        Assert.Equal("Rollback is blocked by schema incompatibility.", ex.ProblemDetails?.Detail);
         Assert.Equal(HonuaFailureKind.Conflict, ex.FailureReceipt?.Kind);
     }
 

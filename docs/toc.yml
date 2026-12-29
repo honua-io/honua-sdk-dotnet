@@ -66,6 +66,8 @@
   items:
     - name: Release
       href: release.md
+    - name: Upgrading to 7.0.0
+      href: migration-7.0.md
     - name: Upgrading to 6.0.0
       href: migration-6.0.md
     - name: Planned 6.0.0 API cleanup

@@ -34,7 +34,7 @@ public static class Survey123LayerImporter
 
         if (layer.Text("geometryType") is { } geometryType && MapGeometryType(geometryType) is { } geomType)
         {
-            context.FormFields.Insert(0, new FormField { FieldId = "location", Label = "Location", Type = geomType });
+            MigratedFields.InsertGeometry(context.FormFields, geomType);
         }
 
         var resolvedFormId = string.IsNullOrWhiteSpace(formId) ? Slug.From(layerName) : formId;
@@ -88,7 +88,7 @@ public static class Survey123LayerImporter
         var (type, choices) = ApplyDomain(fieldElement, mapped);
         var required = fieldElement.TryGetProperty("nullable", out var nl) && nl.ValueKind == JsonValueKind.False;
 
-        context.FormFields.Add(new FormField
+        var field = new FormField
         {
             FieldId = name,
             Label = label,
@@ -96,7 +96,8 @@ public static class Survey123LayerImporter
             SourceFieldName = name,
             Required = required,
             Choices = choices,
-        });
+        };
+        MigratedFields.AddDistinct(context.FormFields, field, context.Skipped);
     }
 
     private static JsonElement ResolveLayer(JsonElement root)

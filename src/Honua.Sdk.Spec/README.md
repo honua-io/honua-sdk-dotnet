@@ -1,5 +1,7 @@
 # Honua.Sdk.Spec
 
+> Requires .NET 11 (`net11.0`) — all Honua .NET SDK packages target `net11.0` only to match the pinned toolchain in `global.json`.
+
 REST and SSE client for the Honua spec workspace API. Supports validating spec
 DSL text or canonical JSON documents, compiling them into plans with cost
 estimates, streaming apply events, cancelling in-flight apply runs, and

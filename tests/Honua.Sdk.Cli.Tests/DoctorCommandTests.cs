@@ -69,12 +69,77 @@ public sealed class DoctorCommandTests
     }
 
     [Theory]
+    [InlineData(200)]
+    [InlineData(5_000)]
+    [InlineData(60_000)]
+    public void Body_IsRedactedWholeBeforeItIsShortened(int padding)
+    {
+        var body = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string>
+        {
+            ["password"] = "canary-1",
+            ["message"] = """{"client_secret":"canary-2 two words"} db_password=canary-3 three words""",
+            ["accessKey"] = "canary-5",
+            ["escaped"] = """{"password":"canary-6\"canary-7, two words"} {\"pwd\":\"canary-8, two words\"}""",
+            ["markup"] = "<apiKey>canary-4</apiKey>",
+            ["padding"] = string.Concat(Enumerable.Repeat("ab ", padding / 3)),
+        });
+
+        DiagnosticBodyPreview preview = DiagnosticSanitizer.SanitizeBody(body, 4096)!;
+
+        Assert.DoesNotContain("canary", preview.Preview, StringComparison.Ordinal);
+        Assert.DoesNotContain("words", preview.Preview, StringComparison.Ordinal);
+        Assert.True(preview.RedactionApplied);
+        Assert.Equal(padding > 4096, preview.Truncated);
+    }
+
+    [Theory]
+    [InlineData("{\"password\":\"canary")]
+    [InlineData("<login><password>canary</password></login>")]
+    [InlineData("the canary phrase")]
+    [InlineData("{\"name\":\"canary \\ud800\"}")]
+    public void BodyThatIsNoCompleteJson_IsLeftOut(string body)
+    {
+        DiagnosticBodyPreview preview = DiagnosticSanitizer.SanitizeBody(Encoding.UTF8.GetBytes(body), 4096)!;
+
+        Assert.Equal(("[BODY_OMITTED]", false, true), (preview.Preview, preview.RedactionApplied, preview.Truncated));
+    }
+
+    [Fact]
+    public void Body_SaysWhatHappenedToIt()
+    {
+        const string Harmless = """{ "count": 2, "name": "Main Street" }""";
+        var crowded = JsonSerializer.SerializeToUtf8Bytes(Enumerable.Range(0, 300));
+
+        DiagnosticBodyPreview unchanged = DiagnosticSanitizer.SanitizeBody(Encoding.UTF8.GetBytes(Harmless), 4096)!;
+        DiagnosticBodyPreview shortened = DiagnosticSanitizer.SanitizeBody(crowded, 4096)!;
+
+        Assert.Equal((Harmless, false, false), (unchanged.Preview, unchanged.RedactionApplied, unchanged.Truncated));
+        Assert.Equal((false, true), (shortened.RedactionApplied, shortened.Truncated));
+    }
+
+    [Theory]
     [InlineData("https://example.test/a/../admin")]
     [InlineData("https://example.test/a/%2e%2e/admin")]
     [InlineData("file:///etc/passwd")]
     public void Normalizer_TraversalAndNonHttpUrls_AreRejected(string value)
     {
         Assert.Throws<DiagnosticSafetyException>(() => DiagnosticSanitizer.NormalizePath(value));
+    }
+
+    [Theory]
+    [InlineData("é")]
+    [InlineData("東")]
+    [InlineData("🌳")]
+    public void Sanitizer_LongJsonBodyWithACharacterOnTheCut_StaysReadable(string character)
+    {
+        for (var padding = 0; padding < 4; padding++)
+        {
+            var text = $"\"{new string('a', padding)}{string.Concat(Enumerable.Repeat(character, 40))}\"";
+
+            var preview = DiagnosticSanitizer.SanitizeBody(Encoding.UTF8.GetBytes(text), previewBytes: 16);
+
+            Assert.StartsWith($"\"{new string('a', padding)}{character}", preview!.Preview, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -84,7 +149,7 @@ public sealed class DoctorCommandTests
         string output = Path.Combine(temporary.Path, "bundle.json");
         StubHandler handler = StubHandler.FromResult(request =>
         {
-            Assert.Equal("https://example.test/honua/api/v1/services?limit=1", request.RequestUri!.AbsoluteUri);
+            Assert.Equal("https://example.test/honua/api/v1/capabilities/manifest", request.RequestUri!.AbsoluteUri);
             Assert.Null(request.Headers.Authorization);
             HttpResponseMessage response = new(HttpStatusCode.OK)
             {
@@ -110,7 +175,7 @@ public sealed class DoctorCommandTests
         Assert.DoesNotContain("raw-cookie", artifact, StringComparison.Ordinal);
         using JsonDocument document = JsonDocument.Parse(artifact);
         Assert.Empty(DiagnosticSchema.Instance.Validate(document.RootElement));
-        Assert.Equal("/honua/api/v1/services?limit={value}",
+        Assert.Equal("/honua/api/v1/capabilities/manifest",
             document.RootElement.GetProperty("envelopes")[0].GetProperty("normalizedPath").GetString());
     }
 

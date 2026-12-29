@@ -4,9 +4,9 @@
 using System.Globalization;
 using System.Net;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
 using Honua.Sdk.Geometry.Vector;
@@ -22,8 +22,16 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
 
+        // GeoJSON has no form for these answers, so servers refuse it for them.
+        if (query.ReturnCountOnly is true || query.ReturnIdsOnly is true || query.ReturnExtentOnly is true)
+        {
+            query = query with { Format = FeatureServerFormat.Json };
+        }
+
         var body = await ExecuteQueryAsync(serviceId, layerId, BuildQueryParams(query), cancellationToken).ConfigureAwait(false);
-        return DeserializeQueryResponse(body);
+        return query.Format is FeatureServerFormat.GeoJson
+            ? GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.GeoJsonQueryDocument, "GeoJSON query response").ToQueryResponse()
+            : DeserializeQueryResponse(body);
     }
 
     /// <summary>Queries the total matching feature count for the specified FeatureServer layer.</summary>
@@ -33,13 +41,13 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
 
-        var parameters = BuildQueryParams(query);
+        var parameters = BuildQueryParams(query with { Format = FeatureServerFormat.Json });
         parameters.Add(("returnCountOnly", "true"));
 
         var body = await ExecuteQueryAsync(serviceId, layerId, parameters, cancellationToken).ConfigureAwait(false);
         var response = DeserializeQueryResponse(body);
         return response.Count
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "FeatureServer count response did not contain a count.");
+            ?? throw GeoServicesHttp.Json.Invalid("FeatureServer count response did not contain a count.", body);
     }
 
     /// <summary>Queries only matching object IDs for the specified FeatureServer layer.</summary>
@@ -49,12 +57,14 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
 
-        var parameters = BuildQueryParams(query);
-        parameters.Add(("returnIdsOnly", "true"));
+        var idQuery = query with { ReturnIdsOnly = true, MaxPages = query.ResultRecordCount is null ? null : 1 };
+        var objectIds = new List<long>();
+        await foreach (var page in ReadPagesAsync(serviceId, layerId, idQuery, cancellationToken).ConfigureAwait(false))
+        {
+            objectIds.AddRange(page.ObjectIds ?? []);
+        }
 
-        var body = await ExecuteQueryAsync(serviceId, layerId, parameters, cancellationToken).ConfigureAwait(false);
-        var response = DeserializeQueryResponse(body);
-        return response.ObjectIds ?? [];
+        return objectIds;
     }
 
     /// <summary>Queries the bounding extent of matching features for the specified FeatureServer layer.</summary>
@@ -64,47 +74,75 @@ public sealed partial class HonuaFeatureServerClient
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
 
-        var parameters = BuildQueryParams(query);
+        var parameters = BuildQueryParams(query with { Format = FeatureServerFormat.Json });
         parameters.Add(("returnExtentOnly", "true"));
 
         var body = await ExecuteQueryAsync(serviceId, layerId, parameters, cancellationToken).ConfigureAwait(false);
         var response = DeserializeQueryResponse(body);
         return response.Extent
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Server did not return extent.", body);
+            ?? throw GeoServicesHttp.Json.Invalid("Server did not return extent.", body);
     }
 
-    /// <summary>Streams query pages automatically using result offset pagination until exhausted.</summary>
-    public async IAsyncEnumerable<FeatureServerQueryResponse> QueryPagesAsync(
-        string serviceId, int layerId, FeatureServerQueryParams query,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    /// <summary>Streams every query page by advancing the result offset, up to <see cref="FeatureServerQueryParams.MaxPages"/>.</summary>
+    public IAsyncEnumerable<FeatureServerQueryResponse> QueryPagesAsync(
+        string serviceId, int layerId, FeatureServerQueryParams query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(serviceId);
         ArgumentNullException.ThrowIfNull(query);
+        return ReadPagesAsync(serviceId, layerId, query, cancellationToken);
+    }
 
-        var currentQuery = query;
-        var pageCount = 0;
-        var tracker = new PageProgressTracker();
-        while (pageCount < MaxAutoPages)
+    private async IAsyncEnumerable<FeatureServerQueryResponse> ReadPagesAsync(
+        string serviceId, int layerId, FeatureServerQueryParams query,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var returnedObjectIds = new HashSet<string>(StringComparer.Ordinal);
+        FeatureServerQueryResponse? previousPage = null;
+        var pages = LinkPager.ReadPagesAsync<FeatureServerQueryResponse, FeatureServerQueryParams>(
+            query, ReadPageAsync, query.MaxPages, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            var page = await QueryAsync(serviceId, layerId, currentQuery, cancellationToken).ConfigureAwait(false);
-            tracker.RecordOrThrow(page, currentQuery);
-            yield return page;
-
-            var returnedCount = GetReturnedPageCount(page, currentQuery);
-            if (!page.ExceededTransferLimit || returnedCount == 0)
+            var repeatsTheKnownEnd = previousPage is { ExceededTransferLimit: false } && GetReturnedPageCount(page, query) == 0;
+            previousPage = page;
+            if (!repeatsTheKnownEnd)
             {
-                yield break;
+                yield return page;
             }
-
-            var currentOffset = currentQuery.ResultOffset ?? 0;
-            currentQuery = currentQuery with { ResultOffset = currentOffset + returnedCount };
-            pageCount++;
         }
 
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use manual paging with QueryAsync for larger result sets.");
+        async Task<LinkedPage<FeatureServerQueryResponse, FeatureServerQueryParams>> ReadPageAsync(
+            FeatureServerQueryParams pageQuery, CancellationToken token)
+        {
+            var page = await QueryAsync(serviceId, layerId, pageQuery, token).ConfigureAwait(false);
+            var objectIds = ReadPageObjectIds(page, pageQuery);
+            var repeatsPreviousPage = objectIds is null && previousPage is { ExceededTransferLimit: false } && HaveSameRows(page, previousPage);
+            if (repeatsPreviousPage || objectIds?.Any(objectId => !returnedObjectIds.Add(objectId)) is true)
+            {
+                throw CreateRepeatedRowsFailure(pageQuery);
+            }
+
+            var rowCount = GetReturnedPageCount(page, pageQuery);
+            var mayHaveUnannouncedRows = rowCount > 0 && ReturnsRowsInPages(pageQuery) && !HasEverySelectedRow(pageQuery, returnedObjectIds);
+            return new(page, rowCount, page.ExceededTransferLimit || mayHaveUnannouncedRows
+                ? () => pageQuery with { ResultOffset = checked((pageQuery.ResultOffset ?? 0) + rowCount) }
+                : null);
+        }
     }
+
+    // A server may cap a page of rows without saying so. It ignores the offset of the other answers, so asking again would repeat them.
+    private static bool ReturnsRowsInPages(FeatureServerQueryParams query)
+        => query.ReturnIdsOnly is not true && query.ReturnCountOnly is not true && query.ReturnExtentOnly is not true
+            && string.IsNullOrWhiteSpace(query.OutStatistics);
+
+    private static bool HasEverySelectedRow(FeatureServerQueryParams query, HashSet<string> returnedObjectIds)
+        => query.ObjectIds is { Count: > 0 } selected && returnedObjectIds.Count >= selected.Distinct().Count();
+
+    private static bool HaveSameRows(FeatureServerQueryResponse page, FeatureServerQueryResponse other)
+        => page.Features is { Count: > 0 } rows && other.Features is { } otherRows && rows.Count == otherRows.Count
+            && rows.Zip(otherRows).All(pair => Serialize(pair.First).AsSpan().SequenceEqual(Serialize(pair.Second)));
+
+    private static byte[] Serialize(FeatureServerFeature feature)
+        => JsonSerializer.SerializeToUtf8Bytes(feature, FeatureServerJsonContext.Default.FeatureServerFeature);
 
     /// <summary>Executes an aggregate statistics query against the specified FeatureServer layer.</summary>
     public async Task<FeatureServerQueryResponse> QueryStatisticsAsync(
@@ -132,9 +170,8 @@ public sealed partial class HonuaFeatureServerClient
         };
 
         var basePath = $"{ServicePath(serviceId)}/{layerId}/validateSQL";
-        var body = await PostFormAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerValidateSqlResponse)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize validateSQL response.", body);
+        var body = await PostQueryAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerValidateSqlResponse, "validateSQL response");
     }
 
     /// <summary>Executes a raw query and returns the unbuffered HTTP response for caller-managed streaming.</summary>
@@ -152,98 +189,29 @@ public sealed partial class HonuaFeatureServerClient
             ? page.ObjectIds?.Count ?? 0
             : page.Features?.Count ?? 0;
 
-    private static IReadOnlyList<long>? ReadPageObjectIds(FeatureServerQueryResponse page, FeatureServerQueryParams query)
+    private static List<string>? ReadPageObjectIds(FeatureServerQueryResponse page, FeatureServerQueryParams query)
     {
         if (query.ReturnIdsOnly is true)
         {
-            return page.ObjectIds;
+            return page.ObjectIds?.Select(static objectId => objectId.ToString(CultureInfo.InvariantCulture)).ToList();
         }
 
-        if (string.IsNullOrEmpty(page.ObjectIdFieldName) || page.Features is null)
+        // A distinct GeoJSON row stands for many records, so its id identifies nothing.
+        if (page.Features is null || query is { ReturnDistinctValues: true, Format: FeatureServerFormat.GeoJson })
         {
             return null;
         }
 
-        var objectIds = new List<long>(page.Features.Count);
-        foreach (var feature in page.Features)
-        {
-            if (feature.Attributes is null
-                || !feature.Attributes.TryGetValue(page.ObjectIdFieldName, out var value)
-                || !value.TryGetInt64(out var objectId))
-            {
-                return null;
-            }
-
-            objectIds.Add(objectId);
-        }
-
-        return objectIds;
+        var objectIds = page.Features
+            .Select(feature => feature.Id ?? TryGetFeatureId(feature, page.ObjectIdFieldName)).OfType<string>().ToList();
+        return objectIds.Count == page.Features.Count ? objectIds : null;
     }
 
-    private static byte[] FingerprintPage(FeatureServerQueryResponse page)
-    {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var objectId in page.ObjectIds ?? [])
-        {
-            hash.AppendData(Encoding.UTF8.GetBytes(objectId.ToString(CultureInfo.InvariantCulture) + ","));
-        }
-
-        foreach (var feature in page.Features ?? [])
-        {
-            AppendFeatureToHash(hash, feature);
-        }
-
-        return hash.GetHashAndReset();
-    }
-
-    private static void AppendFeatureToHash(IncrementalHash hash, FeatureServerFeature feature)
-    {
-        foreach (var (name, value) in feature.Attributes ?? [])
-        {
-            hash.AppendData(Encoding.UTF8.GetBytes(name));
-            hash.AppendData(Encoding.UTF8.GetBytes(value.GetRawText()));
-        }
-
-        hash.AppendData(Encoding.UTF8.GetBytes(feature.Geometry?.GetRawText() ?? "null"));
-        hash.AppendData("\n"u8);
-    }
-
-    private static InvalidOperationException CreateRepeatedPageException(FeatureServerQueryParams query) =>
-        new(
+    private static HonuaHttpException CreateRepeatedRowsFailure(FeatureServerQueryParams query)
+        => GeoServicesHttp.Json.Invalid(
             $"The source re-served records already returned at resultOffset {query.ResultOffset ?? 0}; it ignores or repeats " +
             "resultOffset, so offset paging cannot complete without duplicates. " +
-            "Use QueryAllFeaturesByObjectIdBatchesAsync for sources without reliable pagination.");
-
-    private sealed class PageProgressTracker
-    {
-        private HashSet<long>? _yieldedObjectIds;
-        private byte[]? _previousPageFingerprint;
-
-        internal void RecordOrThrow(FeatureServerQueryResponse page, FeatureServerQueryParams query)
-        {
-            var pageObjectIds = ReadPageObjectIds(page, query);
-            if (pageObjectIds is not null)
-            {
-                RecordObjectIdsOrThrow(pageObjectIds, query);
-                return;
-            }
-
-            var fingerprint = FingerprintPage(page);
-            if (_previousPageFingerprint is not null && fingerprint.AsSpan().SequenceEqual(_previousPageFingerprint))
-            {
-                throw CreateRepeatedPageException(query);
-            }
-
-            _previousPageFingerprint = fingerprint;
-        }
-
-        private void RecordObjectIdsOrThrow(IReadOnlyList<long> pageObjectIds, FeatureServerQueryParams query)
-        {
-            _yieldedObjectIds ??= [];
-            if (pageObjectIds.Any(objectId => !_yieldedObjectIds.Add(objectId)))
-            {
-                throw CreateRepeatedPageException(query);
-            }
-        }
-    }
+            (query.ReturnIdsOnly is true
+                ? "Narrow the Where clause so that all object IDs fit in one answer."
+                : "Use QueryAllFeaturesByObjectIdBatchesAsync for sources without reliable pagination, or set MaxPages to 1 to read only the first page."));
 }

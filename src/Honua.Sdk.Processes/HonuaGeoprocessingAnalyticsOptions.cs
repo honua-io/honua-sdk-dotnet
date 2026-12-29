@@ -15,7 +15,7 @@ public sealed record HonuaSpatialJoinRequest
     /// <summary>Optional distance threshold in meters for catalog <c>dwithin</c> spatial joins.</summary>
     public double? Distance { get; init; }
 
-    /// <summary>Optional ArcGIS SQL filter applied to the join layer for catalog spatial joins.</summary>
+    /// <summary>Optional SQL filter on the join layer of a catalog spatial join, combined by AND with the filters on that layer.</summary>
     public string? JoinWhere { get; init; }
 
     /// <summary>Optional join-layer field names carried onto target features for catalog spatial joins.</summary>

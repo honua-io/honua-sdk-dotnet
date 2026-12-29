@@ -108,7 +108,6 @@ public static class MauiProgram
         configBuilder.AddInMemoryCollection(new Dictionary<string, string>
         {
             ["HonuaMobileClient:ServerUrl"] = "https://localhost:5001",
-            ["HonuaMobileClient:AcceptInvalidCertificates"] = "true",
             ["LocalStorage:EnableDetailedLogging"] = "true"
         });
 #endif

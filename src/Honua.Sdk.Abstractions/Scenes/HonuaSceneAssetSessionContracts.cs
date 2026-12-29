@@ -140,6 +140,6 @@ public sealed class HonuaSceneAssetSessionOptions
     /// <summary>Optional inner HTTP handler for asset requests; not disposed by the session.</summary>
     public HttpMessageHandler? AssetInnerHandler { get; init; }
 
-    /// <summary>Optional callback invoked with credential-free session snapshots.</summary>
+    /// <summary>Optional callback invoked with credential-free session snapshots; calls that wait for the token fail with its error, but a new token stays in use.</summary>
     public Action<HonuaSceneAssetSessionSnapshot>? OnSnapshotChanged { get; init; }
 }

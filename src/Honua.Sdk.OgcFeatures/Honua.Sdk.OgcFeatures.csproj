@@ -22,6 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Honua.Sdk.MetaSmoke.Tests" />
     <InternalsVisibleTo Include="Honua.Sdk.OgcFeatures.Tests" />
     <InternalsVisibleTo Include="Honua.Sdk.OgcFeatures.WfsTests" />
   </ItemGroup>
@@ -42,8 +43,10 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\Http\HonuaRestHttpClientRegistration.cs" Link="Http\HonuaRestHttpClientRegistration.cs" />
+    <Compile Include="..\Shared\Http\HonuaRequestGuardHandler.cs" Link="Http\HonuaRequestGuardHandler.cs" />
     <Compile Include="..\Shared\Http\HonuaOptionsRegistration.cs" Link="Http\HonuaOptionsRegistration.cs" />
     <Compile Include="..\Shared\Ogc\OwsExceptionReportParser.cs" Link="Ogc\OwsExceptionReportParser.cs" />
+    <Compile Include="..\Shared\Ogc\SafeXml.cs" Link="Ogc\SafeXml.cs" />
   </ItemGroup>
 
 </Project>

@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 
 namespace Honua.Sdk.OgcFeatures;
@@ -14,77 +13,71 @@ namespace Honua.Sdk.OgcFeatures;
 public sealed partial class HonuaOgcFeaturesClient
 {
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
+        => (await GetPageAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false)).Body;
+
+    private async Task<(string Body, Uri EffectiveUri, string? ContentCrs)> GetPageAsync(
+        Uri requestUri, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(requestUri, cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken, MaxResponseBytes).ConfigureAwait(false);
         EnsureSuccess(response, body);
-        return body;
+        return (body, response.RequestMessage?.RequestUri ?? requestUri, OgcFeaturesVectorFormats.ReadContentCrs(response));
     }
 
-    private async Task<OgcFeature> SendFeatureAsync(
-        HttpMethod method, string url, OgcFeature feature, CancellationToken cancellationToken)
+    private async Task<OgcFeature> SendReplacementAsync(string url, OgcFeature feature, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, CreateRequestUri(url))
+        using var request = new HttpRequestMessage(HttpMethod.Put, CreateRequestUri(url))
         {
             Content = CreateGeoJsonContent(feature)
         };
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(response, body);
+        var body = await SendForBodyAsync(request, cancellationToken).ConfigureAwait(false);
 
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return feature;
-        }
-
-        return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeature)
-            ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize edited feature.", body);
+        return string.IsNullOrWhiteSpace(body) ? feature : ReadEditedFeature(request, body);
     }
 
-    private async Task<OgcFeature> SendMergePatchAsync(
-        string url, string featureId, JsonElement patch, CancellationToken cancellationToken)
+    private static OgcFeature WithId(OgcFeature feature, string? id) => new()
     {
-        var body = await SendMergePatchBodyAsync(url, patch, cancellationToken).ConfigureAwait(false);
+        Type = feature.Type,
+        Id = id is null ? null : JsonSerializer.SerializeToElement(id, OgcFeaturesJsonContext.Default.String),
+        Geometry = feature.Geometry,
+        Properties = feature.Properties,
+        Links = feature.Links,
+    };
+
+    private async Task<OgcFeature> SendMergePatchAsync(ItemPatch patch, CancellationToken cancellationToken)
+    {
+        using var request = CreateMergePatchRequest(ItemPath(patch.CollectionId, patch.FeatureId) + "?f=json", patch.Patch);
+        if (patch.IfMatch is { } version)
+        {
+            request.Headers.IfMatch.Add(version);
+        }
+
+        var body = await SendForBodyAsync(request, cancellationToken).ConfigureAwait(false);
 
         if (string.IsNullOrWhiteSpace(body))
         {
             return new OgcFeature
             {
-                Id = JsonSerializer.SerializeToElement(featureId, OgcFeaturesJsonContext.Default.String)
+                Id = JsonSerializer.SerializeToElement(patch.FeatureId, OgcFeaturesJsonContext.Default.String)
             };
         }
 
-        return DeserializePatchedFeature(body);
+        return ReadEditedFeature(request, body);
     }
 
-    private async Task<string> SendMergePatchBodyAsync(string url, JsonElement patch, CancellationToken cancellationToken)
+    private static HttpRequestMessage CreateMergePatchRequest(string url, JsonElement patch) =>
+        new(HttpMethod.Patch, CreateRequestUri(url)) { Content = CreateMergePatchContent(patch) };
+
+    private async Task<string> SendForBodyAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Patch, CreateRequestUri(url))
-        {
-            Content = CreateMergePatchContent(patch)
-        };
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
         EnsureSuccess(response, body);
         return body;
     }
 
-    private static OgcFeature DeserializePatchedFeature(string body)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(body, OgcFeaturesJsonContext.Default.OgcFeature)
-                ?? throw new HonuaOgcFeaturesException(HttpStatusCode.OK, "Failed to deserialize patched feature.", body);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaOgcFeaturesException(
-                HttpStatusCode.OK,
-                "Failed to deserialize patched feature.",
-                body,
-                ex);
-        }
-    }
+    private static OgcFeature ReadEditedFeature(HttpRequestMessage request, string body)
+        => HonuaResponseReader.Default.AnswerTo(request).Read(body, OgcFeaturesJsonContext.Default.OgcFeature, "edited feature");
 
     private static StringContent CreateGeoJsonContent(OgcFeature feature)
     {
@@ -98,40 +91,10 @@ public sealed partial class HonuaOgcFeaturesClient
         return new StringContent(json, Encoding.UTF8, "application/merge-patch+json");
     }
 
-    internal static void EnsureSuccess(HttpResponseMessage response, string body, string fallbackMessage = "OGC Features request failed")
-    {
-        if (!response.IsSuccessStatusCode)
-        {
-            var failure = HttpProblemResponse.Describe(response, body, HttpProblemResponse.ReasonOr(response, fallbackMessage));
-            throw new HonuaOgcFeaturesException(
-                failure.StatusCode, failure.Message, failure.Body, failure.Problem?.Type, failure.Problem?.Title, failure.Problem?.Detail)
-                .WithFailureReceipt(failure.Receipt);
-        }
-    }
+    internal static void EnsureSuccess(HttpResponseMessage response, string body)
+        => HttpProblemResponse.EnsureAnswer(response, body, "OGC Features request failed");
 
-    private void ValidateNextLinkOrigin(string nextUrl)
-    {
-        if (!NextLinkOriginValidator.IsSameOrigin(nextUrl, _http.BaseAddress))
-        {
-            throw new HonuaOgcFeaturesException(
-                HttpStatusCode.BadGateway,
-                NextLinkOriginValidator.CrossOriginMessage(nextUrl),
-                nextUrl);
-        }
-    }
+    private Uri ResolveNextLink(Uri currentUri, string nextUrl) => RequestAddress.LinkedFrom(currentUri, nextUrl, _http.BaseAddress);
 
-    private Uri CreateRequestUri(string url)
-    {
-        var uri = new Uri(url, UriKind.RelativeOrAbsolute);
-        if (uri.IsAbsoluteUri || _http.BaseAddress is null || url is ['/', ..])
-        {
-            return uri;
-        }
-
-        var baseAddress = _http.BaseAddress;
-        var baseUri = baseAddress.AbsolutePath is not [.., '/']
-            ? new Uri(baseAddress.GetLeftPart(UriPartial.Path) + "/", UriKind.Absolute)
-            : baseAddress;
-        return new Uri(baseUri, uri);
-    }
+    private static Uri CreateRequestUri(string url) => new(url, UriKind.Relative);
 }

@@ -8,10 +8,14 @@ using System.Text;
 using System.Xml.Linq;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.Geometry.Vector;
+using Honua.Sdk.OgcFeatures.Internal;
 using Honua.Sdk.OgcFeatures.Wfs.Formats;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Honua.Sdk.OgcFeatures.Wfs;
 
@@ -33,6 +37,11 @@ public sealed partial class HonuaWfsClient :
         SupportsRollbackOnFailure = true,
         NativeSurface = "WFS-T Transaction",
     };
+    private static readonly FeatureEditCapabilities UndeclaredEditCapabilities = new()
+    {
+        NativeSurface = "WFS-T Transaction",
+        UnsupportedReason = "The WFS service does not declare the Transaction operation.",
+    };
     private static readonly FeatureAttachmentCapabilities UnsupportedAttachmentCapabilities = new()
     {
         NativeSurface = "WFS attachments",
@@ -48,14 +57,23 @@ public sealed partial class HonuaWfsClient :
         UnsupportedReason = "WFS 2.0 GetFeature does not expose time-filter, statistics, group-by, or having facets.",
     };
 
-    private const int MaxAutoPages = 100;
-
-    private readonly HttpClient _httpClient;
+    private readonly HonuaRestTransport _rest;
+    private readonly long _maxResponseBytes;
 
     /// <summary>Initializes a new instance of the <see cref="HonuaWfsClient"/> class.</summary>
     public HonuaWfsClient(HttpClient httpClient)
+        : this(httpClient, Options.Create(new HonuaWfsClientOptions()))
     {
-        _httpClient = httpClient;
+    }
+
+    /// <summary>Initializes the client with the size limits in <paramref name="options"/>.</summary>
+    [ActivatorUtilitiesConstructor]
+    public HonuaWfsClient(HttpClient httpClient, IOptions<HonuaWfsClientOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        HonuaWfsClientOptions.ValidateSizeLimits(options.Value);
+        _rest = new HonuaRestTransport(httpClient, EnsureSuccess);
+        _maxResponseBytes = options.Value.MaxResponseBytes;
     }
 
     /// <inheritdoc />
@@ -74,12 +92,9 @@ public sealed partial class HonuaWfsClient :
     public async Task<WfsCapabilities> GetCapabilitiesAsync(CancellationToken cancellationToken = default)
     {
         var url = BuildWfsUrl("GetCapabilities");
-        using var response = await _httpClient.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
-        await EnsureSuccessAsync(response, body).ConfigureAwait(false);
-
-        return WfsCapabilitiesParser.Parse(body);
+        return OwsFailures.Reader.Interpret(body, "WFS capabilities response", () => WfsCapabilitiesParser.Parse(body));
     }
 
     /// <inheritdoc />
@@ -88,12 +103,9 @@ public sealed partial class HonuaWfsClient :
         ArgumentNullException.ThrowIfNull(typeName);
 
         var url = BuildWfsUrl("DescribeFeatureType", ("TYPENAMES", typeName));
-        using var response = await _httpClient.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
-        await EnsureSuccessAsync(response, body).ConfigureAwait(false);
-
-        return WfsDescribeFeatureTypeParser.Parse(body);
+        return OwsFailures.Reader.Interpret(body, "WFS DescribeFeatureType response", () => WfsDescribeFeatureTypeParser.Parse(body));
     }
 
     /// <inheritdoc />
@@ -102,11 +114,13 @@ public sealed partial class HonuaWfsClient :
         ArgumentNullException.ThrowIfNull(request);
 
         var url = BuildGetFeatureUrl(request, DefaultGeoJsonHandler.MediaType);
-        using var response = await _httpClient.GetAsync(CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var response = await _rest.GetAsync(url, cancellationToken).ConfigureAwait(false);
 
-        using var stream = await EnsureGetFeatureSuccessAndGetStreamAsync(response, DefaultGeoJsonHandler.MediaType, cancellationToken).ConfigureAwait(false);
-        var result = await DefaultGeoJsonHandler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
-
+        using var page = await EnsureGetFeatureSuccessAndGetStreamAsync(response, DefaultGeoJsonHandler.MediaType, cancellationToken).ConfigureAwait(false);
+        using var stream = await BufferPageAsync(response, page, cancellationToken).ConfigureAwait(false);
+        var result = await ReadPageAsync(DefaultGeoJsonHandler, stream, cancellationToken).ConfigureAwait(false);
+        result.StartIndex = request.StartIndex ?? 0;
+        result.Crs ??= StatedCrs.FromUnnamedGeoJson(request.SrsName);
         return result;
     }
 
@@ -121,17 +135,23 @@ public sealed partial class HonuaWfsClient :
         ArgumentNullException.ThrowIfNull(handler);
 
         var url = BuildGetFeatureUrl(request, handler.MediaType);
-        var response = await _httpClient.GetAsync(CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        var response = await _rest.GetAsync(url, cancellationToken).ConfigureAwait(false);
         try
         {
             Stream stream = await EnsureGetFeatureSuccessAndGetStreamAsync(response, handler.MediaType, cancellationToken).ConfigureAwait(false);
+
+            if (handler is VectorPayloadFeatureSetHandler or GeoJsonFeatureCollectionHandler)
+            {
+                await using var page = stream.ConfigureAwait(false);
+                stream = await BufferPageAsync(response, stream, cancellationToken).ConfigureAwait(false);
+            }
 
             if (handler.OwnsResponseStream)
             {
                 stream = new ResponseOwningStream(stream, response);
             }
 
-            var result = await handler.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
+            var result = await ReadPageAsync(handler, stream, cancellationToken).ConfigureAwait(false);
 
             if (!handler.OwnsResponseStream)
             {
@@ -155,7 +175,7 @@ public sealed partial class HonuaWfsClient :
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return GetFeaturesAsync(request, new VectorPayloadFeatureSetHandler(format), cancellationToken);
+        return GetFeaturesAsync(request, new VectorPayloadFeatureSetHandler(format) { StartIndex = request.StartIndex }, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -175,68 +195,83 @@ public sealed partial class HonuaWfsClient :
         }
 
         var url = BuildWfsUrl("GetFeature", parameters.ToArray());
-        using var response = await _httpClient.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
-        await EnsureSuccessAsync(response, body).ConfigureAwait(false);
-
-        return ParseHitsNumberMatched(body);
+        var root = OwsFailures.Reader.Interpret(
+            body, "WFS feature count response", () => OgcClassicClientHelpers.ParseXmlRoot(body, "WFS GetFeature"));
+        return ReadNumberMatched(root);
     }
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<WfsFeature> GetFeaturesAsyncEnumerable(
-        GetFeaturesRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<WfsFeature> GetFeaturesAsyncEnumerable(
+        GetFeaturesRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-
-        var startIndex = request.StartIndex ?? 0;
-        var pageCount = 0;
-
-        while (pageCount < MaxAutoPages)
+        if (request.MaxPages.HasValue)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            throw new ArgumentException(
+                "A stream of features cannot report that it stopped early. Use GetFeaturePagesAsync with MaxPages.",
+                nameof(request));
+        }
 
-            var pageRequest = new GetFeaturesRequest
-            {
-                TypeNames = request.TypeNames,
-                Count = request.Count,
-                StartIndex = startIndex,
-                SortBy = request.SortBy,
-                Filter = request.Filter,
-                Bbox = request.Bbox,
-                ResourceId = request.ResourceId,
-                PropertyName = request.PropertyName,
-                SrsName = request.SrsName,
-            };
+        return ReadFeaturesAsync(request, cancellationToken);
+    }
 
-            var page = await GetFeaturesAsync(pageRequest, cancellationToken).ConfigureAwait(false);
-
+    private async IAsyncEnumerable<WfsFeature> ReadFeaturesAsync(
+        GetFeaturesRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var page in GetFeaturePagesAsync(request, cancellationToken).ConfigureAwait(false))
+        {
             foreach (var feature in page.Features)
             {
                 yield return feature;
             }
+        }
+    }
 
-            // Advance by the actual features returned rather than server-reported numberReturned.
-            var returnedCount = page.Features.Count;
-            if (returnedCount == 0)
-            {
-                yield break;
-            }
+    /// <summary>Reads every page of matching features, up to <see cref="GetFeaturesRequest.MaxPages"/>.</summary>
+    public IAsyncEnumerable<WfsFeatureCollection> GetFeaturePagesAsync(
+        GetFeaturesRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return ReadFeaturePagesAsync(request, cancellationToken);
+    }
 
-            startIndex += returnedCount;
-
-            if (page.NumberMatched.HasValue && startIndex >= page.NumberMatched.Value)
-            {
-                yield break;
-            }
-
-            pageCount++;
+    private async IAsyncEnumerable<WfsFeatureCollection> ReadFeaturePagesAsync(
+        GetFeaturesRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        HashSet<string> returnedIds = new(StringComparer.Ordinal);
+        var pages = LinkPager.ReadPagesAsync<WfsFeatureCollection, GetFeaturesRequest>(
+            request with { StartIndex = request.StartIndex ?? 0 }, ReadPageAsync, request.MaxPages, cancellationToken);
+        await foreach (var page in pages.ConfigureAwait(false))
+        {
+            yield return page;
         }
 
-        throw new InvalidOperationException(
-            $"Auto-pagination safety limit reached ({MaxAutoPages} pages). " +
-            "Use manual paging with GetFeaturesAsync for larger result sets.");
+        async Task<LinkedPage<WfsFeatureCollection, GetFeaturesRequest>> ReadPageAsync(
+            GetFeaturesRequest pageRequest, CancellationToken token)
+        {
+            var page = await GetFeaturesAsync(pageRequest, token).ConfigureAwait(false);
+            EnsureServerAdvanced(page, returnedIds);
+            return new(page, page.Features.Count, NextPageRequest(pageRequest, page));
+        }
+    }
+
+    private static Func<GetFeaturesRequest>? NextPageRequest(GetFeaturesRequest request, WfsFeatureCollection page)
+    {
+        var nextIndex = checked((request.StartIndex ?? 0) + page.Features.Count);
+        var isLast = page.NumberMatched is { } matched ? nextIndex >= matched : page.Features.Count == 0;
+        return isLast ? null : () => request with { StartIndex = nextIndex };
+    }
+
+    private static void EnsureServerAdvanced(WfsFeatureCollection page, HashSet<string> returnedIds)
+    {
+        var newFeatureCount = page.Features.Count(feature => string.IsNullOrWhiteSpace(feature.Id) || returnedIds.Add(feature.Id));
+        if (page.Features.Count > 0 && newFeatureCount == 0)
+        {
+            throw OwsFailures.Reader.Invalid(
+                "The server returned a page that contains only features it already returned, so it ignores STARTINDEX. The result is incomplete.");
+        }
     }
 
     private static string BuildWfsUrl(string requestType, params (string Key, string Value)[] extra)
@@ -284,18 +319,14 @@ public sealed partial class HonuaWfsClient :
         if (!string.IsNullOrEmpty(request.PropertyName))
             parameters.Add(("PROPERTYNAME", request.PropertyName));
 
-        if (!string.IsNullOrEmpty(request.SrsName))
-            parameters.Add(("SRSNAME", request.SrsName));
+        if (CrsRequestText.ToOgcUri(request.SrsName) is { } srsName)
+            parameters.Add(("SRSNAME", srsName));
 
         return BuildWfsUrl("GetFeature", parameters.ToArray());
     }
 
-    private static long? ParseHitsNumberMatched(string xml)
+    private static long? ReadNumberMatched(XElement root)
     {
-        var doc = XDocument.Parse(xml);
-        var root = doc.Root;
-        if (root is null) return null;
-
         var attr = root.Attribute("numberMatched")?.Value;
         if (attr is null || string.Equals(attr, "unknown", StringComparison.OrdinalIgnoreCase))
             return null;
@@ -304,6 +335,4 @@ public sealed partial class HonuaWfsClient :
             ? count
             : null;
     }
-
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 }

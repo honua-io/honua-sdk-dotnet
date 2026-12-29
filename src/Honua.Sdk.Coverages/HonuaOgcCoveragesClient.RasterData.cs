@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
@@ -9,6 +10,7 @@ using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Coverages.Exceptions;
 using Honua.Sdk.Coverages.Internal;
 using Honua.Sdk.Coverages.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Coverages;
 
@@ -75,13 +77,21 @@ public sealed partial class HonuaOgcCoveragesClient
                 "Raster window size must be positive on both axes.");
         }
 
+        CoverageQueryHelpers.RejectNoDataAndSelector(request, "OGC API Coverages");
+        if (request.ResamplingMethod != RasterResamplingMethod.ProviderDefault)
+        {
+            throw new NotSupportedException(
+                $"OGC API Coverages window reads do not support {nameof(request.ResamplingMethod)} '{request.ResamplingMethod}': the server chooses the method.");
+        }
+
         var collectionId = RequireCollectionId(request.Source);
+        var box = request.Extent.ToOgcOrder();
         var coverageRequest = new OgcCoverageRequest
         {
             Format = MapFormat(request.Format),
-            Bbox = [request.Extent.MinX, request.Extent.MinY, request.Extent.MaxX, request.Extent.MaxY],
-            BboxCrs = request.Extent.Crs,
-            Crs = request.OutputSpatialReference,
+            Bbox = box.Coordinates,
+            BboxCrs = box.Crs,
+            Crs = CrsRequestText.ToOgcUriOfEitherOrder(request.OutputSpatialReference),
             ScaleWidth = request.Width,
             ScaleHeight = request.Height,
             Properties = request.BandIndexes is { Count: > 0 }
@@ -107,7 +117,7 @@ public sealed partial class HonuaOgcCoveragesClient
         {
             return await GetSchemaAsync(collectionId, cancellationToken).ConfigureAwait(false);
         }
-        catch (HonuaCoveragesException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NotImplemented)
+        catch (HonuaHttpException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NotImplemented)
         {
             return null;
         }
@@ -165,15 +175,17 @@ public sealed partial class HonuaOgcCoveragesClient
             return Math.Abs(gridRes[axisIndex]);
         }
 
-        if (collection.DomainSet?.GeneralGrid?.Axes is { Count: > 0 } axes && axisIndex < axes.Count)
+        if (collection.DomainSet?.GeneralGrid is not { Axes: { Count: >= 2 } axes } grid)
         {
-            return Math.Abs(axes[axisIndex].Resolution);
+            return null;
         }
 
-        return null;
+        var isNorthFirst = CrsName.TryParse(grid.SrsName, out var crs) && crs.IsNorthFirst;
+        var size = Math.Abs(axes[isNorthFirst ? 1 - axisIndex : axisIndex].Resolution);
+        return size > 0 ? size : null;
     }
 
-    private static FeatureBoundingBox? ToBoundingBox(OgcCoverageSpatialExtent? spatial, string? fallbackCrs)
+    private static FeatureBoundingBox? ToBoundingBox(OgcCoverageSpatialExtent? spatial, string? storageCrs)
     {
         var bbox = spatial?.StorageCrsBbox is { Count: > 0 } storage
             ? storage[0]
@@ -187,8 +199,8 @@ public sealed partial class HonuaOgcCoveragesClient
 
         var is3D = bbox.Count == 6;
         var crs = spatial?.StorageCrsBbox is { Count: > 0 }
-            ? fallbackCrs ?? spatial.Crs
-            : spatial?.Crs ?? fallbackCrs;
+            ? storageCrs ?? spatial.Crs
+            : spatial?.Crs ?? CrsName.Crs84Uri;
 
         return new FeatureBoundingBox
         {
@@ -197,7 +209,7 @@ public sealed partial class HonuaOgcCoveragesClient
             MaxX = is3D ? bbox[3] : bbox[2],
             MaxY = is3D ? bbox[4] : bbox[3],
             Crs = crs,
-        };
+        }.FromOgcOrder();
     }
 
     private static OgcCoverageFormat? MapFormat(RasterWindowFormat format) => format switch

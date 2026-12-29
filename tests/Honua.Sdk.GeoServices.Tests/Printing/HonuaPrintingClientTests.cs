@@ -159,7 +159,7 @@ public sealed class HonuaPrintingClientTests
             response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
             response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
             {
-                FileName = "\"export.pdf\"",
+                FileName = "\"../export.pdf\"",
             };
             return response;
         });
@@ -191,7 +191,7 @@ public sealed class HonuaPrintingClientTests
                 Format = PrintOutputFormat.Pdf,
             }));
 
-        Assert.Equal(HttpStatusCode.PaymentRequired, ex.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ex.StatusCode);
         Assert.Equal(402, ex.GeoServicesErrorCode);
     }
 
@@ -253,6 +253,17 @@ public sealed class HonuaPrintingClientTests
     }
 
     [Fact]
+    public async Task WaitForJobAsync_JobThatTheServerTimedOut_EndsTheWait()
+    {
+        var client = CreateClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""{"jobId":"slow-1","jobStatus":"esriJobTimedOut"}""")));
+
+        var status = await client.WaitForJobAsync("slow-1", new PrintJobPollOptions { MaxPolls = 1 });
+
+        Assert.True(status.IsTimedOut);
+        Assert.False(status.IsSucceeded);
+    }
+
+    [Fact]
     public async Task WaitForJobAsync_ExceedingMaxPolls_ThrowsRequestTimeoutException()
     {
         var client = CreateClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse(
@@ -268,7 +279,9 @@ public sealed class HonuaPrintingClientTests
                     MaxPolls = 2,
                 }));
 
-        Assert.Equal(HttpStatusCode.RequestTimeout, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, ex.FailureKind);
+        Assert.True(ex.WriteMayHaveCommitted);
     }
 
     [Fact]
@@ -286,7 +299,9 @@ public sealed class HonuaPrintingClientTests
                     Timeout = TimeSpan.FromMilliseconds(40),
                 }));
 
-        Assert.Equal(HttpStatusCode.RequestTimeout, ex.StatusCode);
+        Assert.Null(ex.StatusCode);
+        Assert.Equal(HonuaFailureKind.Timeout, ex.FailureKind);
+        Assert.True(ex.WriteMayHaveCommitted);
     }
 
     private sealed class SlowStatusHandler : HttpMessageHandler

@@ -285,6 +285,109 @@ public sealed class GeofenceMonitorTests
         Assert.Contains("EPSG:4326", ex.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task WatchEventsAsync_UsesBoundedChannelDroppingOldestOnBurst()
+    {
+        var t0 = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
+        using var monitor = new GeofenceMonitor(
+            [CreateSquareZone("yard")],
+            new GeofenceMonitorOptions { WatchChannelCapacity = 2 });
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await using var enumerator = monitor.WatchEventsAsync(cts.Token).GetAsyncEnumerator(cts.Token);
+        var pendingFirst = enumerator.MoveNextAsync().AsTask();
+
+        monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0, "t-1"));
+        Assert.True(await pendingFirst);
+        Assert.Equal("t-1", enumerator.Current.TrackId);
+
+        for (var i = 2; i <= 6; i++)
+        {
+            monitor.ProcessPosition(CreatePosition(new Coordinate(5, 5), t0.AddSeconds(i), $"t-{i}"));
+        }
+
+        Assert.True(await enumerator.MoveNextAsync());
+        var firstRetained = enumerator.Current.TrackId;
+        Assert.True(await enumerator.MoveNextAsync());
+        var secondRetained = enumerator.Current.TrackId;
+        Assert.Equal("t-5", firstRetained);
+        Assert.Equal("t-6", secondRetained);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new GeofenceMonitor(new GeofenceMonitorOptions { WatchChannelCapacity = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => monitor.WatchEventsAsync(capacity: 0));
+    }
+
+    [Theory]
+    [InlineData(25, null)]
+    [InlineData(0, 25.0)]
+    public void DistanceOnAnUnlabelledFence_WithAPositionInDegrees_IsRefused(double buffer, double? hysteresis)
+    {
+        var zone = CreateSquareZone("yard", hysteresis) with { BufferDistance = buffer };
+        zone.Geometry.SRID = 0;
+        using var monitor = new GeofenceMonitor([zone]);
+
+        var error = Assert.Throws<InvalidOperationException>(() => monitor.ProcessPosition(InDegrees(5, 5)));
+
+        Assert.Contains("degrees", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExitFromAGeographicFence_StatesThatTheDistanceIsInDegrees()
+    {
+        var zone = GeofenceZone.FromWkt("yard", "POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))");
+        using var monitor = new GeofenceMonitor([zone]);
+        monitor.ProcessPosition(InDegrees(5, 5));
+
+        var exit = Assert.Single(monitor.ProcessPosition(InDegrees(12, 5)));
+
+        Assert.Equal((2, true), (exit.Distance, exit.IsDistanceInDegrees));
+    }
+
+    [Theory]
+    [InlineData(4326, true)]
+    [InlineData(3857, false)]
+    public void Evaluation_StatesWhetherTheDistanceIsInDegrees(int srid, bool isInDegrees)
+    {
+        var fence = CreateSquareZone("yard").Geometry;
+        fence.SRID = srid;
+        var evaluator = new HonuaGeofenceEvaluator([new HonuaGeofenceDefinition { GeofenceId = "yard", Geometry = fence }]);
+
+        var evaluation = Assert.Single(evaluator.Evaluate(new HonuaGeofencePosition { Location = new Point(12, 5) { SRID = srid } }));
+
+        Assert.Equal((2, isInDegrees), (evaluation.Distance, evaluation.IsDistanceInDegrees));
+    }
+
+    [Fact]
+    public void EventsOfAnUnlabelledFence_StateTheUnitOfThePosition()
+    {
+        var zone = CreateSquareZone("yard", dwell: TimeSpan.Zero);
+        zone.Geometry.SRID = 0;
+        using var monitor = new GeofenceMonitor(
+            [zone], new GeofenceMonitorOptions { AnalysisOptions = new() { SourceSpatialReference = HonuaSpatialReference.Wgs84 } });
+
+        var events = monitor.ProcessPosition(InDegrees(5, 5));
+
+        Assert.Equal([(GeofenceEventKind.Enter, true), (GeofenceEventKind.Dwell, true)], events.Select(e => (e.Kind, e.IsDistanceInDegrees)));
+    }
+
+    [Fact]
+    public void BufferedFenceMeasuredInDegrees_KeepsItsUnit()
+    {
+        var fence = new Polygon(new LinearRing([new(0, 0), new(10, 0), new(10, 10), new(0, 0)])) { SRID = 4326 };
+        var position = InDegrees(5, 2);
+        var options = new PlanarGeometryAnalysisOptions { AllowGeographicMeasurements = true };
+        var evaluator = new HonuaGeofenceEvaluator([new HonuaGeofenceDefinition { GeofenceId = "yard", Geometry = fence, BufferDistance = 1 }], options);
+        using var monitor = new GeofenceMonitor(
+            [new GeofenceZone { ZoneId = "yard", Geometry = fence, BufferDistance = 1 }],
+            new GeofenceMonitorOptions { AnalysisOptions = options });
+
+        Assert.True(Assert.Single(evaluator.Evaluate(position)).IsDistanceInDegrees);
+        Assert.True(Assert.Single(monitor.ProcessPosition(position)).IsDistanceInDegrees);
+    }
+
+    private static HonuaGeofencePosition InDegrees(double x, double y) => new() { Location = new Point(x, y) { SRID = 4326 } };
+
     private static GeofenceZone CreateSquareZone(string zoneId, double? hysteresis = null, TimeSpan? dwell = null) => new()
     {
         ZoneId = zoneId,

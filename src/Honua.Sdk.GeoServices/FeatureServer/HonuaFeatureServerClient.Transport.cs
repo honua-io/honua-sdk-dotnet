@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
@@ -28,9 +29,8 @@ public sealed partial class HonuaFeatureServerClient
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
     {
         // ResponseHeadersRead: HttpClient must not buffer the body before the bounded read below.
-        using var response = await _http.GetAsync(
-            CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+        using var response = await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
+        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
     }
@@ -46,7 +46,7 @@ public sealed partial class HonuaFeatureServerClient
 
         if (url.Length > PostFallbackThreshold)
         {
-            return await PostFormAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
+            return await PostQueryAsync(basePath, parameters, cancellationToken).ConfigureAwait(false);
         }
 
         return await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
@@ -60,26 +60,40 @@ public sealed partial class HonuaFeatureServerClient
 
         if (url.Length > PostFallbackThreshold)
         {
-            var content = new FormUrlEncodedContent(
-                parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!)));
-            using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(basePath)) { Content = content };
-            return await _http.SendAsync(
-                request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var request = CreateFormPost(basePath, parameters);
+            request.MarkRead();
+            return await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
-        return await _http.GetAsync(
-            CreateRequestUri(url), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        return await _http.GetOrFailAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string> PostFormAsync(
         string path, List<(string Key, string? Value)> parameters, CancellationToken cancellationToken)
     {
-        using var content = new FormUrlEncodedContent(
-            parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!)));
-        using var request = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(path)) { Content = content };
-        using var response = await _http.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, _maxResponseBytes, cancellationToken).ConfigureAwait(false);
+        using var request = CreateFormPost(path, parameters);
+        return await SendForStringAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<string> PostQueryAsync(
+        string path, List<(string Key, string? Value)> parameters, CancellationToken cancellationToken)
+    {
+        using var request = CreateFormPost(path, parameters);
+        request.MarkRead();
+        return await SendForStringAsync(request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private HttpRequestMessage CreateFormPost(string path, List<(string Key, string? Value)> parameters)
+        => new(HttpMethod.Post, CreateRequestUri(path))
+        {
+            Content = new FormUrlEncodedContent(
+                parameters.Where(p => p.Value is not null).Select(p => new KeyValuePair<string, string>(p.Key, p.Value!))),
+        };
+
+    private async Task<string> SendForStringAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        using var response = await _http.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = await GeoServicesHttp.ReadStringWithLimitAsync(response, MaxResponseBytes, cancellationToken).ConfigureAwait(false);
         GeoServicesHttp.EnsureSuccess(response, body);
         return body;
     }
@@ -89,14 +103,12 @@ public sealed partial class HonuaFeatureServerClient
 
     private static FeatureServerQueryResponse DeserializeQueryResponse(string body)
     {
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerQueryResponse)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize query response.", body);
+        return GeoServicesHttp.Json.Read(body, FeatureServerJsonContext.Default.FeatureServerQueryResponse, "query response");
     }
 
     private static FeatureServerEditResponse DeserializeEditResponse(string body)
     {
-        return JsonSerializer.Deserialize(body, FeatureServerJsonContext.Default.FeatureServerEditResponse)
-            ?? throw new HonuaFeatureServerException(HttpStatusCode.OK, "Failed to deserialize edit response.", body);
+        return GeoServicesHttp.WriteJson.Read(body, FeatureServerJsonContext.Default.FeatureServerEditResponse, "edit response");
     }
 
     private static string BuildQueryString(List<(string Key, string? Value)> parameters)

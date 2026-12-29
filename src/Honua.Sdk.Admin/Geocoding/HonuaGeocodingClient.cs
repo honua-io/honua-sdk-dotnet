@@ -2,11 +2,11 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Globalization;
-using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Admin.Exceptions;
 
 namespace Honua.Sdk.Admin.Geocoding;
 
@@ -19,7 +19,7 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
     private const int DefaultSpatialReferenceWkid = 4326;
     private const int DefaultMaxResults = 5;
 
-    private readonly HttpClient _http;
+    private readonly HonuaRestTransport _rest;
     private readonly string _locatorName;
 
     /// <summary>
@@ -36,7 +36,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
     /// </summary>
     public HonuaGeocodingClient(HttpClient httpClient, string locatorName)
     {
-        _http = httpClient;
+        _rest = new HonuaRestTransport(
+            httpClient,
+            static (response, body) => AdminHttpHelper.EnsureGeoServicesSuccess(response, body, "Geocoding request failed"));
         _locatorName = locatorName;
     }
 
@@ -66,9 +68,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
             queryParams.Add(("magicKey", options.MagicKey));
         }
 
-        if (options?.CountryCodes is { Count: > 0 })
+        if (CountryFilter(options?.CountryCodes) is { } countryCodes)
         {
-            queryParams.Add(("countryCode", string.Join(",", options.CountryCodes)));
+            queryParams.Add(("countryCodes", countryCodes));
         }
 
         AddCommonSearchParameters(
@@ -80,11 +82,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
 
         var url = $"{ServicePath}/findAddressCandidates{BuildQuery(queryParams)}";
 
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Geocoding request failed", inspectGeoServicesErrorEnvelope: true).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
-        var result = JsonSerializer.Deserialize(body, GeocodingJsonContext.Default.GeoServicesFindAddressCandidatesResponse);
+        var result = AdminHttpHelper.Json.Read(body, GeocodingJsonContext.Default.GeoServicesFindAddressCandidatesResponse, "geocoding response");
         if (result?.Candidates is null or { Count: 0 })
         {
             return [];
@@ -111,6 +111,15 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         ReverseGeocodeOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        if (!double.IsFinite(latitude))
+        {
+            throw new ArgumentOutOfRangeException(nameof(latitude), latitude, "Latitude must be finite.");
+        }
+
+        if (!double.IsFinite(longitude))
+        {
+            throw new ArgumentOutOfRangeException(nameof(longitude), longitude, "Longitude must be finite.");
+        }
         var wkid = options?.SpatialReferenceWkid ?? DefaultSpatialReferenceWkid;
 
         // GeoServices reverseGeocode expects location as x,y (longitude,latitude)
@@ -125,42 +134,44 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
             ("outSR", wkid.ToString(CultureInfo.InvariantCulture)),
             ("f", "json"))}";
 
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Geocoding request failed", inspectGeoServicesErrorEnvelope: true).ConfigureAwait(false);
-
-        var result = JsonSerializer.Deserialize(body, GeocodingJsonContext.Default.GeoServicesReverseGeocodeResponse);
-        if (result?.Address is null || result.Location is null)
+        string body;
+        try
         {
+            body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HonuaAdminApiException exception) when (exception.FailureKind == HonuaFailureKind.NotFound)
+        {
+            // The server answers the same way for a place without an address and for a missing locator.
+            await _rest.GetStringAsync($"{ServicePath}?f=json", cancellationToken).ConfigureAwait(false);
             return null;
         }
 
-        // Build attributes from the raw address JSON by re-parsing the address object
-        var attributes = new Dictionary<string, string?>();
-        try
+        var result = AdminHttpHelper.Json.Read(body, GeocodingJsonContext.Default.GeoServicesReverseGeocodeResponse, "geocoding response");
+        if (result?.Address is null || result.Location is null)
         {
-            using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.TryGetProperty("address", out var addrElement) &&
-                addrElement.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var prop in addrElement.EnumerateObject())
-                {
-                    attributes[prop.Name] = prop.Value.ValueKind == JsonValueKind.Null
-                        ? null
-                        : prop.Value.ToString();
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // If we cannot parse additional attributes, continue with empty dictionary
+            return null;
         }
 
         return new ReverseGeocodeResult(
             Address: result.Address.MatchAddr,
             Latitude: result.Location.Y,
             Longitude: result.Location.X,
-            Attributes: attributes);
+            Attributes: ReadAddressAttributes(body));
+    }
+
+    private static Dictionary<string, string?> ReadAddressAttributes(string body)
+    {
+        var attributes = new Dictionary<string, string?>();
+        using var document = JsonDocument.Parse(body);
+        if (document.RootElement.TryGetProperty("address", out var address))
+        {
+            foreach (var property in address.EnumerateObject())
+            {
+                attributes[property.Name] = property.Value.ValueKind == JsonValueKind.Null ? null : property.Value.ToString();
+            }
+        }
+
+        return attributes;
     }
 
     /// <inheritdoc />
@@ -180,9 +191,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
             ("f", "json"),
         };
 
-        if (options?.CountryCodes is { Count: > 0 })
+        if (CountryFilter(options?.CountryCodes) is { } countryCodes)
         {
-            queryParams.Add(("countryCode", string.Join(",", options.CountryCodes)));
+            queryParams.Add(("countryCodes", countryCodes));
         }
 
         AddCommonSearchParameters(
@@ -194,11 +205,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
 
         var url = $"{ServicePath}/suggest{BuildQuery(queryParams)}";
 
-        using var response = await _http.GetAsync(CreateRequestUri(url), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Geocoding request failed", inspectGeoServicesErrorEnvelope: true).ConfigureAwait(false);
+        var body = await _rest.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
 
-        var result = JsonSerializer.Deserialize(body, GeocodingJsonContext.Default.GeoServicesSuggestResponse);
+        var result = AdminHttpHelper.Json.Read(body, GeocodingJsonContext.Default.GeoServicesSuggestResponse, "geocoding response");
         if (result?.Suggestions is null or { Count: 0 })
         {
             return [];
@@ -212,17 +221,13 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<GeocodeResult>> BatchGeocodeAsync(
+    public async Task<IReadOnlyList<GeocodeResult?>> BatchGeocodeAsync(
         IReadOnlyList<string> addresses,
         BatchGeocodeOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         var detailedResults = await BatchGeocodeDetailedAsync(addresses, options, cancellationToken).ConfigureAwait(false);
-        return detailedResults
-            .Where(result => result.Result is not null)
-            .Select(result => result.Result!)
-            .ToList()
-            .AsReadOnly();
+        return [.. detailedResults.Select(result => result.Result)];
     }
 
     /// <inheritdoc />
@@ -249,9 +254,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         var wkid = options?.SpatialReferenceWkid ?? DefaultSpatialReferenceWkid;
         queryParams.Add(new KeyValuePair<string, string>("outSR", wkid.ToString(CultureInfo.InvariantCulture)));
 
-        if (options?.CountryCodes is { Count: > 0 })
+        if (CountryFilter(options?.CountryCodes) is { } countryCodes)
         {
-            queryParams.Add(new KeyValuePair<string, string>("sourceCountry", string.Join(",", options.CountryCodes)));
+            queryParams.Add(new KeyValuePair<string, string>("countryCodes", countryCodes));
         }
 
         if (options?.SearchExtent is { } searchExtent)
@@ -271,22 +276,21 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
 
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
-            CreateRequestUri($"{ServicePath}/geocodeAddresses"))
+            new Uri($"{ServicePath}/geocodeAddresses", UriKind.Relative))
         {
             Content = new FormUrlEncodedContent(queryParams)
         };
+        request.MarkRead();
 
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Geocoding request failed", inspectGeoServicesErrorEnvelope: true).ConfigureAwait(false);
+        var (body, _) = await _rest.SendForDocumentAsync(request, cancellationToken).ConfigureAwait(false);
 
-        var result = JsonSerializer.Deserialize(body, GeocodingJsonContext.Default.GeoServicesBatchGeocodeResponse);
-        return MapBatchResults(addresses, result);
+        var result = AdminHttpHelper.Json.Read(body, GeocodingJsonContext.Default.GeoServicesBatchGeocodeResponse, "geocoding response");
+        return new BatchGeocodeReply(addresses, body).Read(result?.Locations ?? []);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────
 
-    private static Dictionary<string, string?> FlattenAttributes(Dictionary<string, object?>? attributes)
+    internal static Dictionary<string, string?> FlattenAttributes(Dictionary<string, object?>? attributes)
     {
         if (attributes is null or { Count: 0 })
         {
@@ -335,6 +339,19 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         }
     }
 
+    private static string? CountryFilter(IReadOnlyList<string>? codes)
+    {
+        foreach (var code in codes ?? [])
+        {
+            if (code is not [var first, var second] || !char.IsAsciiLetter(first) || !char.IsAsciiLetter(second))
+            {
+                throw new ArgumentException($"'{code}' is not a two-letter ISO 3166-1 country code.", nameof(codes));
+            }
+        }
+
+        return codes is { Count: > 0 } ? string.Join(',', codes) : null;
+    }
+
     private static string? JoinCsv(IReadOnlyList<string>? values)
     {
         if (values is null || values.Count == 0)
@@ -351,6 +368,11 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
 
     private static string FormatPoint(GeocodePoint point)
     {
+        if (!double.IsFinite(point.X) || !double.IsFinite(point.Y))
+        {
+            throw new ArgumentOutOfRangeException(nameof(point), "Point coordinates must be finite.");
+        }
+
         if (!point.SpatialReferenceWkid.HasValue)
         {
             return string.Format(CultureInfo.InvariantCulture, "{0},{1}", point.X, point.Y);
@@ -367,6 +389,12 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
 
     private static string FormatExtent(GeocodeExtent extent)
     {
+        if (!double.IsFinite(extent.XMin) || !double.IsFinite(extent.YMin) ||
+            !double.IsFinite(extent.XMax) || !double.IsFinite(extent.YMax))
+        {
+            throw new ArgumentOutOfRangeException(nameof(extent), "Extent coordinates must be finite.");
+        }
+
         if (!extent.SpatialReferenceWkid.HasValue)
         {
             return string.Format(
@@ -413,92 +441,9 @@ public sealed class HonuaGeocodingClient : IHonuaBatchGeocodingClient
         return request;
     }
 
-    private static ReadOnlyCollection<BatchGeocodeResult> MapBatchResults(
-        IReadOnlyList<string> addresses,
-        GeoServicesBatchGeocodeResponse? response)
-    {
-        var byInputId = new Dictionary<int, BatchGeocodeResult>();
-        if (response?.Locations is not null)
-        {
-            foreach (var location in response.Locations)
-            {
-                var attributes = FlattenAttributes(location.Attributes);
-                var inputId = ReadInputId(attributes) ?? byInputId.Count + 1;
-                var status = attributes.TryGetValue("Status", out var statusValue) ? statusValue : null;
-                var inputAddress = inputId > 0 && inputId <= addresses.Count ? addresses[inputId - 1] : string.Empty;
-                var result = CreateGeocodeResult(location, attributes, status);
-                byInputId[inputId] = new BatchGeocodeResult(
-                    inputId,
-                    inputAddress,
-                    status,
-                    result,
-                    result is null ? CreateBatchFailureMessage(status) : null,
-                    attributes);
-            }
-        }
-
-        var results = new List<BatchGeocodeResult>(addresses.Count);
-        for (var index = 0; index < addresses.Count; index++)
-        {
-            var inputId = index + 1;
-            if (byInputId.TryGetValue(inputId, out var batchResult))
-            {
-                results.Add(batchResult);
-                continue;
-            }
-
-            results.Add(new BatchGeocodeResult(
-                inputId,
-                addresses[index],
-                Status: null,
-                Result: null,
-                ErrorMessage: "No candidate returned for this input address.",
-                Attributes: new Dictionary<string, string?>()));
-        }
-
-        return results.AsReadOnly();
-    }
-
-    private static GeocodeResult? CreateGeocodeResult(
-        GeoServicesBatchLocation location,
-        Dictionary<string, string?> attributes,
-        string? status)
-    {
-        if (location.Location is null ||
-            string.Equals(status, "U", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        return new GeocodeResult(
-            Address: location.Address,
-            Latitude: location.Location.Y,
-            Longitude: location.Location.X,
-            Score: location.Score,
-            Attributes: attributes);
-    }
-
-    private static int? ReadInputId(Dictionary<string, string?> attributes)
-    {
-        if (attributes.TryGetValue("ResultID", out var resultId) &&
-            int.TryParse(resultId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
-        {
-            return parsed;
-        }
-
-        return null;
-    }
-
-    private static string CreateBatchFailureMessage(string? status)
-        => string.IsNullOrWhiteSpace(status)
-            ? "No candidate returned for this input address."
-            : $"Geocoding service returned status '{status}' for this input address.";
-
     private static string BuildQuery(params ReadOnlySpan<(string Key, string? Value)> parameters)
         => AdminQueryString.Format(parameters);
 
     private static string BuildQuery(List<(string Key, string? Value)> parameters)
         => AdminQueryString.Format(CollectionsMarshal.AsSpan(parameters));
-
-    private static Uri CreateRequestUri(string url) => new(url, UriKind.RelativeOrAbsolute);
 }

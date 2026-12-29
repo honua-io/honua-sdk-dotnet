@@ -35,5 +35,5 @@ public sealed class HonuaConfigurationException : HonuaException
 
     /// <summary>Normalized failure receipt classifying this configuration validation error.</summary>
     public override HonuaFailureReceipt? FailureReceipt { get; } =
-        HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Validation, "invalid_configuration");
+        HonuaFailureReceiptFactory.FromClientFailure(HonuaFailureKind.Configuration);
 }

@@ -1,6 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text;
+using Honua.Sdk.Abstractions.Authentication;
+
 namespace Honua.Sdk.Coverages.Models;
 
 /// <summary>Supported output formats for OGC API Coverages <c>/coverage</c> requests.</summary>
@@ -63,4 +66,12 @@ public sealed record OgcCoverageRequest
 
     /// <summary>Additional query parameters appended verbatim.</summary>
     public IReadOnlyDictionary<string, string?>? AdditionalParameters { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("OgcCoverageRequest { ");
+        (this with { Token = HonuaAuthenticationSupport.RedactSecret(Token) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }

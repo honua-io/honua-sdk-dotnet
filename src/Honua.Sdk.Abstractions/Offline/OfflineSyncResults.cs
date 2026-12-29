@@ -68,7 +68,7 @@ public sealed record OfflinePushResult
     /// <summary>Offline package identifier.</summary>
     public required string PackageId { get; init; }
 
-    /// <summary>Number of pending local operations loaded from the journal.</summary>
+    /// <summary>Number of distinct pending local operations loaded from the journal.</summary>
     public int Loaded { get; init; }
 
     /// <summary>Number of operations applied successfully.</summary>
@@ -80,8 +80,14 @@ public sealed record OfflinePushResult
     /// <summary>Number of operations recorded as retryable failures.</summary>
     public int RetryableFailures { get; init; }
 
-    /// <summary>Number of operations recorded as fatal failures.</summary>
+    /// <summary>Number of operations marked failed in this push.</summary>
     public int FatalFailures { get; init; }
+
+    /// <summary>Number of local edits still unsent after the push, including edits held for retry and unresolved conflicts.</summary>
+    public int PendingChangeCount { get; init; }
+
+    /// <summary>Number of failed edits that the journal keeps after the push, from this and earlier runs, until the application retries or discards them.</summary>
+    public int FailedChangeCount { get; init; }
 
     /// <summary>Push failures.</summary>
     public IReadOnlyList<OfflineSyncFailure> Failures { get; init; } = [];
@@ -101,6 +107,6 @@ public sealed record OfflineSyncRunResult
     /// <summary>Pull result.</summary>
     public required OfflinePullResult Pull { get; init; }
 
-    /// <summary>Whether the sync run completed without failures.</summary>
-    public bool Succeeded => Push.Failures.Count == 0 && Pull.Failures.Count == 0;
+    /// <summary>Whether the sync run completed without failures and the journal keeps no unsent or failed edit.</summary>
+    public bool Succeeded => Push is { Failures.Count: 0, PendingChangeCount: 0, FailedChangeCount: 0 } && Pull.Failures.Count == 0;
 }

@@ -13,7 +13,6 @@ The publish workflow builds and packs:
 - `Honua.Sdk.Processes`
 - `Honua.Sdk.Geometry`
 - `Honua.Sdk.Spec`
-- `Honua.Sdk.Studio`
 - `Honua.Sdk.Grpc`
 - `Honua.Sdk.GeoServices`
 - `Honua.Sdk.Scenes`
@@ -58,11 +57,56 @@ is validated before any registry mutation. The workflow never prints the
 credential. Account/package scope is finally proven by the first push.
 
 The tag version must match the MSBuild `PackageVersion` resolved from the SDK
-projects, the tag commit must be contained in `origin/trunk`, and required
-staging integration must pass. The workflow fails before publishing if any of
+projects, the tag commit must be contained in `origin/trunk`, the publication
+gate must pass, and required staging integration must pass. The workflow fails before publishing if any of
 those bindings fail. Library packages contain only `net11.0` assets. CI runs the test
 projects, CLI, and browser sample on .NET 11. Release build and publish jobs use the exact .NET SDK
 `11.0.100` so a rerun cannot silently select a newer feature-band SDK.
+
+## Shared scenarios on a release candidate
+
+After the packages of a candidate are on nuget.org, run every shared scenario on
+them, from the tag of the release:
+
+```bash
+gh workflow run sdk-conformance.yml --ref dotnet-sdk-v<version> -f tier=candidate \
+  -f package-version=<version> -f server-image=sha256:<digest>
+```
+
+The run builds the scenarios against the published packages instead of the source
+and records the package version in its results.
+
+## Merge and publication gates
+
+`Merge Gate`, the last job of `.github/workflows/ci.yml`, is the one check to
+require for merge. It fails when a gating job failed, was skipped or never ran.
+It needs every other job in that workflow, then waits for the jobs of the other
+workflows that `.github/merge-gate.v1.json` lists. That file also gives the
+reason for each pull request workflow that does not gate. A test job fails when
+it executes no test. After you rerun a failed job in another workflow, rerun
+`Merge Gate` too.
+
+`.github/workflows/nightly.yml` runs the live suite from the source on `trunk`,
+against the pinned server and against the newest one. It also runs the shared
+SDK scenarios at the tier `nightly`, the live read, write and sync tests, and one
+million generated histories of offline sync. A failure other than in a shared
+scenario opens or updates the issue
+`Nightly live suite is failing`, and a passing run closes it. The pinned server,
+the live tests and the histories have two effects:
+
+- Packages cannot be published when one of them failed in the last run, or when
+  that run is older than 36 hours.
+- After 24 hours of failure, `Merge Gate` fails for every pull request except one
+  that closes that issue. If you link the issue after the check ran, rerun
+  `Merge Gate`. After the fix merges, run the suite again:
+  `gh workflow run nightly.yml --ref trunk`.
+
+`Publication Gate` in `publish-dotnet-sdk.yml` checks the nightly result and the
+`Merge Gate` of the commit it publishes. It also runs in a dry run. The release
+workflow makes the same check before it dispatches the publication. When it
+refuses because of the nightly run, rerun it after a passing nightly run. When the
+release commit itself is red, leave that version unpublished and release the fix as
+the next version.
 
 ## Version bumps
 
@@ -77,8 +121,12 @@ The SDK follows standard [SemVer](https://semver.org/):
   `BREAKING CHANGE:` footer or `!` suffix on the conventional-commit type, and
   is coordinated across the wider Honua SDK fleet.
 
-Pre-release suffixes (`*-rc.N`, `*-beta.N`) are reserved for deliberate
-previews of a future major.
+Breaking changes for the next major collect in numbered previews. While
+`release-please-config.json` has `"prerelease": true`, each release pull request
+proposes the next preview: `8.0.0-preview.1`, then `8.0.0-preview.2`, and so on.
+Previews publish to GitHub Packages only. When the breaking changes have landed,
+set `"prerelease": false`, and the next release pull request proposes the stable
+`8.0.0`. Set it back to `true` before the next breaking change lands.
 
 ## Publishing Targets
 
@@ -145,7 +193,6 @@ for project in \
   src/Honua.Sdk.Processes/Honua.Sdk.Processes.csproj \
   src/Honua.Sdk.Geometry/Honua.Sdk.Geometry.csproj \
   src/Honua.Sdk.Spec/Honua.Sdk.Spec.csproj \
-  src/Honua.Sdk.Studio/Honua.Sdk.Studio.csproj \
   src/Honua.Sdk.Grpc/Honua.Sdk.Grpc.csproj \
   src/Honua.Sdk.GeoServices/Honua.Sdk.GeoServices.csproj \
   src/Honua.Sdk.Scenes/Honua.Sdk.Scenes.csproj \

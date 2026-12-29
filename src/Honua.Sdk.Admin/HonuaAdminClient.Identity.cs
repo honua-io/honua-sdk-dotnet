@@ -1,12 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
-using System.Net;
-using System.Text.Json;
-using Honua.Sdk.Abstractions;
-using Honua.Sdk.Admin.Exceptions;
 using Honua.Sdk.Admin.Models;
-using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Admin;
 
@@ -19,26 +14,15 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/oidc/providers",
             HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponseArray,
             cancellationToken).ConfigureAwait(false);
-        return data ?? [];
+        return RequireReadData(data, "ListOidcProviders");
     }
 
     /// <summary>Gets a single OIDC identity provider by identifier, or null when not found.</summary>
-    public async Task<OidcProviderResponse?> GetOidcProviderAsync(Guid providerId, CancellationToken cancellationToken = default)
-    {
-        using var response = await _http.GetAsync(
-            CreateRequestUri($"{ApiPrefix}/oidc/providers/{providerId:D}"), cancellationToken).ConfigureAwait(false);
-        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-
-        await AdminHttpHelper.EnsureSuccessAsync(response, body, "Request failed").ConfigureAwait(false);
-        AdminHttpHelper.EnsureEnvelopeSucceeded(response, body);
-
-        var envelope = JsonSerializer.Deserialize(body, HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponse);
-        return envelope?.Data;
-    }
+    public Task<OidcProviderResponse?> GetOidcProviderAsync(Guid providerId, CancellationToken cancellationToken = default)
+        => GetOrNullAsync(
+            $"{ApiPrefix}/oidc/providers/{providerId:D}",
+            HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponse,
+            cancellationToken);
 
     /// <summary>Creates a new OIDC identity provider.</summary>
     public async Task<OidcProviderResponse> CreateOidcProviderAsync(CreateOidcProviderRequest request, CancellationToken cancellationToken = default)
@@ -49,7 +33,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.CreateOidcProviderRequest,
             HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null provider.", "CreateOidcProvider");
+        return RequireWriteData(data, "CreateOidcProvider", "Server returned null provider.");
     }
 
     /// <summary>Updates an existing OIDC identity provider.</summary>
@@ -61,7 +45,7 @@ public sealed partial class HonuaAdminClient
             HonuaAdminJsonContext.Default.UpdateOidcProviderRequest,
             HonuaAdminJsonContext.Default.ApiResponseOidcProviderResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null provider.", "UpdateOidcProvider");
+        return RequireWriteData(data, "UpdateOidcProvider", "Server returned null provider.");
     }
 
     /// <summary>Deletes an OIDC identity provider.</summary>
@@ -71,11 +55,11 @@ public sealed partial class HonuaAdminClient
     /// <summary>Tests discovery and connectivity for an OIDC identity provider.</summary>
     public async Task<OidcProviderTestResponse> TestOidcProviderAsync(Guid providerId, CancellationToken cancellationToken = default)
     {
-        var data = await PostAsync<OidcProviderTestResponse>(
+        using var post = CreateReadingPost(
             $"{ApiPrefix}/oidc/providers/{providerId:D}/test",
-            HonuaAdminJsonContext.Default.ApiResponseOidcProviderTestResponse,
-            cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null provider test result.", "TestOidcProvider");
+            EmptyDocument());
+        var data = await SendEnvelopeAsync(post, HonuaAdminJsonContext.Default.ApiResponseOidcProviderTestResponse, cancellationToken).ConfigureAwait(false);
+        return RequireReadData(data, "TestOidcProvider", "Server returned null provider test result.");
     }
 
     /// <summary>Gets the summary of configured identity providers.</summary>
@@ -85,21 +69,17 @@ public sealed partial class HonuaAdminClient
             $"{ApiPrefix}/identity/providers",
             HonuaAdminJsonContext.Default.ApiResponseIdentityProvidersResponse,
             cancellationToken).ConfigureAwait(false);
-        return data ?? new IdentityProvidersResponse();
+        return RequireReadData(data, "GetIdentityProviders");
     }
 
     /// <summary>Tests a configured identity provider by provider type.</summary>
     public async Task<IdentityProviderTestResult> TestIdentityProviderAsync(string providerType, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(providerType))
-        {
-            throw new ArgumentException("Provider type must be supplied.", nameof(providerType));
-        }
-
+        var escapedType = EscapeRequiredId(providerType, nameof(providerType), "Provider type");
         var data = await GetAsync<IdentityProviderTestResult>(
-            $"{ApiPrefix}/identity/providers/{HonuaPathSegment.Escape(providerType, nameof(providerType))}/test",
+            $"{ApiPrefix}/identity/providers/{escapedType}/test",
             HonuaAdminJsonContext.Default.ApiResponseIdentityProviderTestResult,
             cancellationToken).ConfigureAwait(false);
-        return data ?? throw new HonuaAdminOperationException("Server returned null provider test result.", "TestIdentityProvider");
+        return RequireReadData(data, "TestIdentityProvider", "Server returned null provider test result.");
     }
 }

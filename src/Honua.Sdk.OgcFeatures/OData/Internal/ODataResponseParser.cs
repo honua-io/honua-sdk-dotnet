@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Net;
 using System.Text.Json;
 using Honua.Sdk.Abstractions;
@@ -10,51 +11,50 @@ namespace Honua.Sdk.OgcFeatures.OData.Internal;
 
 internal static class ODataResponseParser
 {
+    public static HonuaResponseReader Reader { get; } =
+        new(static (message, failure) => new HonuaODataException(message, failure));
+
     public static ODataServiceDocument ParseServiceDocument(string body)
     {
-        try
+        var wire = Reader.Read(body, ODataJsonContext.Default.ODataServiceDocumentWire, "OData service document");
+        return new ODataServiceDocument
         {
-            var wire = JsonSerializer.Deserialize(body, ODataJsonContext.Default.ODataServiceDocumentWire);
-            return new ODataServiceDocument
-            {
-                Context = wire?.Context,
-                EntitySets = wire?.Value ?? [],
-            };
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaODataException(HttpStatusCode.OK, $"Invalid OData service document JSON: {ex.Message}", responseBody: body);
-        }
+            Context = wire.Context,
+            EntitySets = wire.Value ?? [],
+        };
     }
 
     public static ODataEntityPage ParseEntityPage(string body)
     {
-        using var document = ParseJsonDocument(body, "entity page");
+        using var document = Reader.ReadDocument(body, "OData entity page");
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
         {
-            throw new HonuaODataException(HttpStatusCode.OK, "OData entity page payload must be a JSON object.", responseBody: body);
+            throw Reader.Invalid("OData entity page payload must be a JSON object.", body);
         }
 
         var context = TryGetAnnotationString(root, "context");
         var entities = ExtractEntityArray(root, body);
+        var nextLink = TryResolveContextUri(context, TryGetAnnotationString(root, "nextLink"));
         return new ODataEntityPage
         {
             Context = context,
             Count = TryGetAnnotationInt64(root, "count"),
-            NextLink = TryResolveContextUri(context, TryGetAnnotationString(root, "nextLink")),
+            NextLink = nextLink,
+            HasMoreResults = nextLink is not null,
             DeltaLink = TryResolveContextUri(context, TryGetAnnotationString(root, "deltaLink")),
+            Crs = ODataGeometryCrs.ReadShared(entities),
             Entities = entities,
         };
     }
 
     public static ODataDeltaPage ParseDeltaPage(string body)
     {
-        using var document = ParseJsonDocument(body, "delta page");
+        using var document = Reader.ReadDocument(body, "OData delta page");
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
         {
-            throw new HonuaODataException(HttpStatusCode.OK, "OData delta page payload must be a JSON object.", responseBody: body);
+            throw Reader.Invalid("OData delta page payload must be a JSON object.", body);
         }
 
         var entities = new List<JsonElement>();
@@ -77,35 +77,43 @@ internal static class ODataResponseParser
             Context = context,
             NextLink = TryResolveContextUri(context, TryGetAnnotationString(root, "nextLink")),
             DeltaLink = TryResolveContextUri(context, TryGetAnnotationString(root, "deltaLink")),
+            Crs = ODataGeometryCrs.ReadShared(entities),
             Entities = entities,
             RemovedEntities = removed,
         };
     }
 
-    public static JsonElement? ParseOptionalEntity(string body)
+    public static JsonElement? ParseOptionalEntity(HttpRequestMessage request, string body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
             return null;
         }
 
-        using var document = ParseJsonDocument(body, "entity");
+        using var document = Reader.AnswerTo(request).ReadDocument(body, "OData entity");
         return document.RootElement.Clone();
     }
 
-    public static HonuaODataException CreateErrorException(HttpResponseMessage response, string body)
+    public static void EnsureSuccess(HttpResponseMessage response, string body) =>
+        EnsureSuccess(response, body, ErrorDocument.Find(response, body));
+
+    public static void EnsureEntitySuccess(HttpResponseMessage response, string body) =>
+        EnsureSuccess(response, body, ErrorDocument.FindInsteadOfEntity(response, body));
+
+    private static void EnsureSuccess(HttpResponseMessage response, string body, ErrorDocument? error)
     {
+        if (response.IsSuccessStatusCode && error is null)
+        {
+            return;
+        }
+
         var (errorCode, message) = TryExtractODataError(body);
         if (string.IsNullOrWhiteSpace(message))
         {
-            message = HonuaProblemDetailsParser.ResolveMessage(
-                body,
-                $"OData request failed with HTTP {(int)response.StatusCode}.",
-                out _);
+            message = HttpProblemResponse.Explain(response, body, "OData request failed");
         }
 
-        var receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
-        return new HonuaODataException(response.StatusCode, message, errorCode, body, receipt);
+        throw new HonuaODataException(message, HonuaHttpFailure.FromResponse(response, body, error?.Status)) { ErrorCode = errorCode };
     }
 
     private static (string? Code, string? Message) TryExtractODataError(string body)
@@ -126,18 +134,6 @@ internal static class ODataResponseParser
         }
     }
 
-    private static JsonDocument ParseJsonDocument(string body, string label)
-    {
-        try
-        {
-            return JsonDocument.Parse(body);
-        }
-        catch (JsonException ex)
-        {
-            throw new HonuaODataException(HttpStatusCode.OK, $"Invalid OData {label} JSON: {ex.Message}", responseBody: body);
-        }
-    }
-
     private static List<JsonElement> ExtractEntityArray(JsonElement root, string body)
     {
         if (!root.TryGetProperty("value", out var valueElement))
@@ -147,7 +143,7 @@ internal static class ODataResponseParser
 
         if (valueElement.ValueKind != JsonValueKind.Array)
         {
-            throw new HonuaODataException(HttpStatusCode.OK, "OData 'value' property must be a JSON array.", responseBody: body);
+            throw Reader.Invalid("OData 'value' property must be a JSON array.", body);
         }
 
         var list = new List<JsonElement>(valueElement.GetArrayLength());
@@ -244,9 +240,7 @@ internal static class ODataResponseParser
 
         if (ODataUriBuilder.ParseRelativeOrHttpUri(rawLink) is not { } linkUri)
         {
-            throw new HonuaODataException(
-                HttpStatusCode.BadGateway,
-                $"Invalid or disallowed OData continuation link '{rawLink}'.");
+            throw Reader.Invalid("The server sent an OData continuation link that is not a relative or HTTP(S) address.");
         }
 
         if (linkUri.IsAbsoluteUri)

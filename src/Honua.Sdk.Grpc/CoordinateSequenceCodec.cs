@@ -35,6 +35,11 @@ internal static partial class CoordinateSequenceCodec
         CoordinateSequence sequence,
         HonuaGrpcGeometryWriteOptions options)
     {
+        if (options.CoordinateEncoding is not HonuaGrpcCoordinateEncoding.CoordinateMessages && HasMissingOrdinate(sequence))
+        {
+            return WriteCoordinateMessages(sequence);
+        }
+
         return options.CoordinateEncoding switch
         {
             HonuaGrpcCoordinateEncoding.CoordinateMessages => WriteCoordinateMessages(sequence),
@@ -45,6 +50,15 @@ internal static partial class CoordinateSequenceCodec
                 options.CoordinateEncoding,
                 "Unsupported coordinate encoding."),
         };
+    }
+
+    // The compact encodings have one layout for all vertices, so they cannot leave out Z or M at one vertex.
+    private static bool HasMissingOrdinate(CoordinateSequence sequence)
+    {
+        var layout = DetectLayout(sequence);
+        return Enumerable.Range(0, sequence.Count)
+            .Select(index => ReadOrdinates(sequence, index))
+            .Any(values => (layout.HasZ && double.IsNaN(values.Z)) || (layout.HasM && double.IsNaN(values.M)));
     }
 
     public static Coordinate CreateCoordinate(OrdinatePresence presence, OrdinateValues values)
@@ -151,12 +165,12 @@ internal static partial class CoordinateSequenceCodec
             proto.Ordinates.Add(values.Y);
             if (layout.HasZ)
             {
-                proto.Ordinates.Add(double.IsNaN(values.Z) ? 0.0 : values.Z);
+                proto.Ordinates.Add(values.Z);
             }
 
             if (layout.HasM)
             {
-                proto.Ordinates.Add(double.IsNaN(values.M) ? 0.0 : values.M);
+                proto.Ordinates.Add(values.M);
             }
         }
 
@@ -205,14 +219,14 @@ internal static partial class CoordinateSequenceCodec
 
         if (state.Layout.HasZ)
         {
-            var qz = Quantize(double.IsNaN(values.Z) ? 0.0 : values.Z, state.Axes.TranslateZ, state.Axes.ScaleZ);
+            var qz = Quantize(values.Z, state.Axes.TranslateZ, state.Axes.ScaleZ);
             state.Target.DeltaCoords.Add(checked(qz - state.PrevZ));
             state.PrevZ = qz;
         }
 
         if (state.Layout.HasM)
         {
-            var qm = Quantize(double.IsNaN(values.M) ? 0.0 : values.M, state.Axes.TranslateM, state.Axes.ScaleM);
+            var qm = Quantize(values.M, state.Axes.TranslateM, state.Axes.ScaleM);
             state.Target.DeltaCoords.Add(checked(qm - state.PrevM));
             state.PrevM = qm;
         }

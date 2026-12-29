@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Xml.Linq;
+using Honua.Sdk.Internal.Ogc;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 
 namespace Honua.Sdk.OgcFeatures.Wfs.Parsing;
@@ -14,7 +15,7 @@ internal static class WfsCapabilitiesParser
 {
     public static WfsCapabilities Parse(string xml)
     {
-        var doc = XDocument.Parse(xml);
+        var doc = SafeXml.Parse(xml);
         var root = doc.Root ?? throw new InvalidOperationException("Empty capabilities document.");
 
         var version = root.Attribute("version")?.Value ?? "";
@@ -44,9 +45,13 @@ internal static class WfsCapabilitiesParser
             ServiceType = serviceType,
             ServiceTypeVersion = serviceTypeVersion,
             FeatureTypes = featureTypes,
+            Operations = OperationElements(root).Select(operation => operation.Attribute("name")?.Value).OfType<string>().ToList(),
             OutputFormats = outputFormats,
         };
     }
+
+    private static IEnumerable<XElement> OperationElements(XElement root)
+        => root.Element(WfsNamespaces.Ows + "OperationsMetadata")?.Elements(WfsNamespaces.Ows + "Operation") ?? [];
 
     private static WfsFeatureType ParseFeatureType(XElement el)
     {
@@ -89,10 +94,7 @@ internal static class WfsCapabilitiesParser
 
     private static List<string> ParseGlobalOutputFormats(XElement root)
     {
-        var opsMeta = root.Element(WfsNamespaces.Ows + "OperationsMetadata");
-        if (opsMeta is null) return [];
-
-        var getFeatureOp = opsMeta.Elements(WfsNamespaces.Ows + "Operation")
+        var getFeatureOp = OperationElements(root)
             .FirstOrDefault(e => e.Attribute("name")?.Value == "GetFeature");
         if (getFeatureOp is null) return [];
 
@@ -115,7 +117,9 @@ internal static class WfsCapabilitiesParser
         if (parts.Length < 2) return null;
 
         if (double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) &&
-            double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
+            double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) &&
+            double.IsFinite(x) &&
+            double.IsFinite(y))
         {
             return (x, y);
         }

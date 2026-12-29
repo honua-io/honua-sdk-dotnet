@@ -4,12 +4,21 @@
 using Grpc.Core;
 using Grpc.Net.Client;
 using Grpc.Net.Client.Configuration;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Abstractions.Authentication;
+using Honua.Sdk.Abstractions.Http;
 
 namespace Honua.Sdk.Grpc;
 
 internal static class HonuaGrpcClientSupport
 {
+    private const double BackoffMultiplier = 2;
+    private static readonly TimeSpan InitialBackoff = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(5);
+
+    public static TimeSpan RetryDelay(int attempt)
+        => TimeSpan.FromTicks(Math.Min(MaxBackoff.Ticks, (long)(InitialBackoff.Ticks * Math.Pow(BackoffMultiplier, attempt - 1))));
+
     public static ServiceConfig BuildServiceConfig(
         HonuaGrpcClientOptions options,
         string serviceName,
@@ -24,13 +33,14 @@ internal static class HonuaGrpcClientSupport
                 RetryPolicy = new RetryPolicy
                 {
                     MaxAttempts = options.MaxRetryAttempts,
-                    InitialBackoff = TimeSpan.FromMilliseconds(500),
-                    MaxBackoff = TimeSpan.FromSeconds(5),
-                    BackoffMultiplier = 2,
+                    InitialBackoff = InitialBackoff,
+                    MaxBackoff = MaxBackoff,
+                    BackoffMultiplier = BackoffMultiplier,
                     RetryableStatusCodes =
                     {
                         StatusCode.Unavailable,
-                        StatusCode.Internal
+                        StatusCode.Internal,
+                        StatusCode.Unknown
                     }
                 }
             };
@@ -47,19 +57,39 @@ internal static class HonuaGrpcClientSupport
     }
 
     public static async Task<Metadata> BuildMetadataAsync(
-        HonuaGrpcClientOptions options,
+        HonuaGrpcCall call,
         string providerName,
-        string methodName,
-        Metadata? metadataOverride,
+        DateTime? deadline,
         CancellationToken cancellationToken)
     {
-        if (metadataOverride is not null)
+        var context = HonuaAuthenticationSupport.CreateGrpcRequest(call.Options, providerName, call.Method);
+        using var wait = new RequestWait(SignInTime(call.Options, deadline), TimeProvider.System, cancellationToken);
+        try
         {
-            return metadataOverride;
+            // An application's own provider can ignore the token, so the wait for it ends without it.
+            return await SignInAsync(call.Options, context, wait.Token).WaitAsync(wait.Token).ConfigureAwait(false);
         }
+        catch (OperationCanceledException canceled) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException("The caller canceled the request.", canceled, cancellationToken);
+        }
+        catch (Exception failure) when (failure is not HonuaException)
+        {
+            var reason = wait.IsCancellationRequested ? "It did not finish within the time limit of the client options." : failure.Message;
+            throw new HonuaHttpException($"The sign-in for the gRPC call {call.Method} failed: {reason}", HonuaHttpFailure.FromSignIn(failure));
+        }
+    }
 
+    private static TimeSpan SignInTime(HonuaGrpcClientOptions options, DateTime? deadline)
+    {
+        var untilDeadline = deadline - DateTime.UtcNow ?? options.Timeout;
+        return TimeSpan.FromTicks(Math.Clamp(untilDeadline.Ticks, 0, options.Timeout.Ticks));
+    }
+
+    private static async Task<Metadata> SignInAsync(
+        HonuaGrpcClientOptions options, HonuaAuthenticationRequest context, CancellationToken cancellationToken)
+    {
         var metadata = new Metadata();
-        var context = HonuaAuthenticationSupport.CreateGrpcRequest(options, providerName, methodName);
         var apiKey = await HonuaAuthenticationSupport.ResolveApiKeyAsync(options, cancellationToken).ConfigureAwait(false);
         if (!string.IsNullOrEmpty(apiKey))
         {
@@ -92,8 +122,26 @@ internal static class HonuaGrpcClientSupport
         return metadata;
     }
 
+    public static async Task<AsyncServerStreamingCall<TResponse>> OpenStreamAsync<TResponse>(
+        Func<AsyncServerStreamingCall<TResponse>> open,
+        HonuaGrpcCall call,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return open();
+        }
+        catch (RpcException ex)
+        {
+            throw await HonuaGrpcFailures.TranslateAsync(ex, call, responseHeaders: null, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     public static DateTime CreateDeadline(HonuaGrpcClientOptions options)
-        => DateTime.UtcNow.Add(options.Timeout);
+        => DateTime.UtcNow.Add(options.TotalTimeout < options.Timeout ? options.TotalTimeout.Value : options.Timeout);
+
+    public static DateTime? CreateStreamDeadline(HonuaGrpcClientOptions options)
+        => options.TotalTimeout is { } total && total < DateTime.MaxValue - DateTime.UtcNow ? DateTime.UtcNow.Add(total) : null;
 
     public static void ValidateAuthenticationTransport(HonuaGrpcClientOptions options, Uri address)
     {

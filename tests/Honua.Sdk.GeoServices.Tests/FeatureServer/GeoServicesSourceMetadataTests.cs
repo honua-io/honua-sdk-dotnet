@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.GeoServices.FeatureServer;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Honua.Sdk.GeoServices.Tests.Fixtures;
@@ -77,7 +78,8 @@ public sealed class GeoServicesSourceMetadataTests
 
         Assert.True(content.Disposed);
         Assert.Equal(TimeSpan.FromSeconds(3), exception.RetryAfter);
-        Assert.Equal(status == HttpStatusCode.OK ? HttpStatusCode.Forbidden : status, exception.StatusCode);
+        Assert.Equal(status, exception.StatusCode);
+        Assert.Equal(status == HttpStatusCode.OK ? HonuaFailureKind.Authorization : HonuaFailureKind.Throttled, exception.FailureKind);
         Assert.Equal(status == HttpStatusCode.OK ? 403 : (int?)null, exception.GeoServicesErrorCode);
     }
 
@@ -93,7 +95,8 @@ public sealed class GeoServicesSourceMetadataTests
             return Task.FromResult(response);
         });
 
-        await Assert.ThrowsAnyAsync<JsonException>(() => ReadMetadataAsync(client, layer));
+        var exception = await Assert.ThrowsAsync<HonuaFeatureServerException>(() => ReadMetadataAsync(client, layer));
+        Assert.Equal(HonuaFailureKind.InvalidResponse, exception.FailureKind);
 
         Assert.True(content.Disposed);
     }

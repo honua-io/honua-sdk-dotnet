@@ -4,6 +4,7 @@
 using System.Globalization;
 using Honua.Sdk.Coverages.Internal;
 using Honua.Sdk.Coverages.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.Coverages;
 
@@ -42,8 +43,8 @@ internal static class OgcCoverageQueryBuilder
             parameters.Add(("bbox", CoverageQueryHelpers.FormatBbox(request.Bbox)));
         }
 
-        CoverageQueryHelpers.AddIfNotBlank(parameters, "bbox-crs", request.BboxCrs);
-        CoverageQueryHelpers.AddIfNotBlank(parameters, "crs", request.Crs);
+        CoverageQueryHelpers.AddIfNotBlank(parameters, "bbox-crs", CrsRequestText.ToOgcUri(request.BboxCrs));
+        CoverageQueryHelpers.AddIfNotBlank(parameters, "crs", CrsRequestText.ToOgcUri(request.Crs));
 
         if (request.Properties is { Count: > 0 })
         {

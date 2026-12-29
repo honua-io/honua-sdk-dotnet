@@ -16,6 +16,21 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Honua.Sdk\Honua.Sdk.csproj" />
+    <ProjectReference Include="..\..\src\Honua.Sdk.AI\Honua.Sdk.AI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\Honua.Sdk.Abstractions.Tests\Fixtures\sdk-contract\behavior.v1.json"
+          Link="Fixtures\sdk-contract\behavior.v1.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\ManualClock.cs" Link="Shared\ManualClock.cs" />
+    <Compile Include="..\Shared\ServerEndpoints.cs" Link="Shared\ServerEndpoints.cs" />
+    <Compile Include="..\Shared\PacedContent.cs" Link="Shared\PacedContent.cs" />
+    <Compile Include="..\..\examples\OfflineConflictConsole\InMemoryOfflineStores.cs" Link="Shared\InMemoryOfflineStores.cs" />
+    <Compile Include="..\Shared\MockHttpHandler.cs" Link="Fixtures\MockHttpHandler.cs" />
+    <Compile Include="..\Honua.Sdk.OgcFeatures.Tests\Streaming\FakeFeatureStreamWebSocket.cs" Link="Fixtures\FakeFeatureStreamWebSocket.cs" />
   </ItemGroup>
 
 </Project>

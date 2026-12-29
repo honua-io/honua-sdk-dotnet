@@ -6,38 +6,6 @@ using Honua.Sdk.Cog.Models;
 
 namespace Honua.Sdk.Cog.Internal;
 
-internal sealed record CogTileSliceTarget
-{
-    public required int TileCol { get; init; }
-
-    public required int TileRow { get; init; }
-
-    public required long Offset { get; init; }
-
-    public required long Length { get; init; }
-}
-
-internal sealed record CogWindowPlan
-{
-    public required CogOverviewLevel Overview { get; init; }
-
-    public required CogBounds Bounds { get; init; }
-
-    public required int OutputWidth { get; init; }
-
-    public required int OutputHeight { get; init; }
-
-    public required double ColMin { get; init; }
-
-    public required double ColMax { get; init; }
-
-    public required double RowMin { get; init; }
-
-    public required double RowMax { get; init; }
-
-    public required IReadOnlyList<CogTileSliceTarget> Tiles { get; init; }
-}
-
 internal static class CogWindowReader
 {
     internal static void ValidateWindowRequest(CogWindowRequest request, HonuaCogTransferLimits limits)
@@ -65,32 +33,27 @@ internal static class CogWindowReader
         }
     }
 
-    internal static CogWindowPlan PlanWindowRead(CogMetadata metadata, CogWindowRequest request)
+    internal static CogWindowPlan PlanWindowRead(
+        CogMetadata metadata,
+        CogWindowRequest request,
+        CogWindowSampling sampling)
     {
-        var (overview, gt) = SelectOverview(metadata, request);
-        var colA = (request.Bounds.MinX - gt.OriginX) / gt.PixelWidth;
-        var colB = (request.Bounds.MaxX - gt.OriginX) / gt.PixelWidth;
-        var rowA = (request.Bounds.MaxY - gt.OriginY) / gt.PixelHeight;
-        var rowB = (request.Bounds.MinY - gt.OriginY) / gt.PixelHeight;
-        var colMin = Math.Min(colA, colB);
-        var colMax = Math.Max(colA, colB);
-        var rowMin = Math.Min(rowA, rowB);
-        var rowMax = Math.Max(rowA, rowB);
-
-        var targets = CollectIntersectingTiles(
-            overview,
-            new PixelWindowBounds { ColMin = colMin, ColMax = colMax, RowMin = rowMin, RowMax = rowMax });
-        return new CogWindowPlan
+        var (overview, geoTransform) = SelectOverview(metadata, MeasureOutputPixel(request, sampling.ToRasterCrs));
+        overview.Mask?.RequireSupported();
+        var plan = new CogWindowPlan
         {
             Overview = overview,
-            Bounds = request.Bounds,
             OutputWidth = request.Width,
             OutputHeight = request.Height,
-            ColMin = colMin,
-            ColMax = colMax,
-            RowMin = rowMin,
-            RowMax = rowMax,
-            Tiles = targets,
+            Locate = CreateLocator(request, geoTransform, sampling.ToRasterCrs),
+            Sampling = sampling,
+            Tiles = [],
+            MaskTiles = [],
+        };
+        return plan with
+        {
+            Tiles = CollectSampledTiles(overview, plan),
+            MaskTiles = overview.Mask is { } mask ? CollectSampledTiles(mask.Layout, plan) : [],
         };
     }
 
@@ -104,10 +67,12 @@ internal static class CogWindowReader
         }
 
         Int128 elemBytes = CogTileCodec.PixelByteWidth(metadata.PixelType);
-        Int128 outputBytes = (Int128)plan.OutputWidth * plan.OutputHeight * metadata.BandCount * elemBytes;
+        Int128 validityBytes = (Int128)plan.OutputWidth * plan.OutputHeight * plan.Sampling.OutputBandCount(metadata.BandCount);
+        Int128 outputBytes = validityBytes * elemBytes;
         Int128 tileBytes = (Int128)plan.Overview.TileWidth * plan.Overview.TileHeight * metadata.BandCount * elemBytes;
-        Int128 totalDecoded = outputBytes + ((Int128)plan.Tiles.Count * tileBytes);
-        if (outputBytes > int.MaxValue || tileBytes > int.MaxValue || totalDecoded > limits.MaxDecodedBytes)
+        Int128 maskTileBytes = plan.Overview.Mask?.TileBytes ?? 0;
+        Int128 totalDecoded = outputBytes + validityBytes + (plan.Tiles.Count * tileBytes) + (plan.MaskTiles.Count * maskTileBytes);
+        if (outputBytes > int.MaxValue || tileBytes > int.MaxValue || maskTileBytes > int.MaxValue || totalDecoded > limits.MaxDecodedBytes)
         {
             throw new HonuaCogException(
                 "byte-limit-exceeded",
@@ -115,162 +80,96 @@ internal static class CogWindowReader
         }
     }
 
-    internal static byte[] DecodeTileBytes(byte[] compressed, CogTileDecodeSpec spec)
-        => CogTileCodec.DecodeTileBytes(compressed, spec);
-
-    internal static byte[] AssembleWindow(
-        CogWindowPlan plan,
-        IReadOnlyDictionary<(int Col, int Row), byte[]> tiles,
-        CogMetadata metadata)
+    private static CogPixelLocator CreateLocator(
+        CogWindowRequest request,
+        CogGeoTransform geoTransform,
+        Func<double, double, (double X, double Y)>? toRasterCrs)
     {
-        var outW = plan.OutputWidth;
-        var outH = plan.OutputHeight;
-        var bands = metadata.BandCount;
-        var elemBytes = CogTileCodec.PixelByteWidth(metadata.PixelType);
-        var pixelStride = checked(bands * elemBytes);
-        var planeSize = checked(outW * outH * elemBytes);
-        var output = new byte[checked(bands * planeSize)];
-        var colStep = (plan.ColMax - plan.ColMin) / outW;
-        var rowStep = (plan.RowMax - plan.RowMin) / outH;
-
-        for (var outY = 0; outY < outH; outY++)
+        var bounds = request.Bounds;
+        var pixelWidth = (bounds.MaxX - bounds.MinX) / request.Width;
+        var pixelHeight = (bounds.MaxY - bounds.MinY) / request.Height;
+        return (outputColumn, outputRow) =>
         {
-            var srcY = (int)Math.Floor(plan.RowMin + ((outY + 0.5) * rowStep));
-            if (srcY < 0 || srcY >= plan.Overview.Height)
-            {
-                continue;
-            }
+            var x = bounds.MinX + ((outputColumn + 0.5) * pixelWidth);
+            var y = bounds.MaxY - ((outputRow + 0.5) * pixelHeight);
+            var (rasterX, rasterY) = toRasterCrs is null ? (x, y) : toRasterCrs(x, y);
+            return (
+                (rasterX - geoTransform.OriginX) / geoTransform.PixelWidth,
+                (rasterY - geoTransform.OriginY) / geoTransform.PixelHeight);
+        };
+    }
 
-            var ty = srcY / plan.Overview.TileHeight;
-            var localY = srcY % plan.Overview.TileHeight;
-            CopyScanline(
-                tiles,
-                output,
-                new ScanlineContext
-                {
-                    Plan = plan,
-                    OutY = outY,
-                    TileRow = ty,
-                    LocalY = localY,
-                    ColStep = colStep,
-                    Bands = bands,
-                    ElemBytes = elemBytes,
-                    PixelStride = pixelStride,
-                    PlaneSize = planeSize,
-                });
+    private static (double Width, double Height) MeasureOutputPixel(
+        CogWindowRequest request,
+        Func<double, double, (double X, double Y)>? toRasterCrs)
+    {
+        var bounds = request.Bounds;
+        var width = (bounds.MaxX - bounds.MinX) / request.Width;
+        var height = (bounds.MaxY - bounds.MinY) / request.Height;
+        if (toRasterCrs is null)
+        {
+            return (width, height);
         }
 
-        return output;
+        var (x, y) = ((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2);
+        return (
+            DistanceBetween(toRasterCrs(x - (width / 2), y), toRasterCrs(x + (width / 2), y)),
+            DistanceBetween(toRasterCrs(x, y - (height / 2)), toRasterCrs(x, y + (height / 2))));
     }
 
-    private readonly record struct PixelWindowBounds
+    private static double DistanceBetween((double X, double Y) first, (double X, double Y) second)
+        => double.Hypot(first.X - second.X, first.Y - second.Y);
+
+    private static CogTileSliceTarget[] CollectSampledTiles(CogOverviewLevel layout, CogWindowPlan plan)
     {
-        public required double ColMin { get; init; }
-
-        public required double ColMax { get; init; }
-
-        public required double RowMin { get; init; }
-
-        public required double RowMax { get; init; }
-    }
-
-    private readonly record struct ScanlineContext
-    {
-        public required CogWindowPlan Plan { get; init; }
-
-        public required int OutY { get; init; }
-
-        public required int TileRow { get; init; }
-
-        public required int LocalY { get; init; }
-
-        public required double ColStep { get; init; }
-
-        public required int Bands { get; init; }
-
-        public required int ElemBytes { get; init; }
-
-        public required int PixelStride { get; init; }
-
-        public required int PlaneSize { get; init; }
-    }
-
-    private static List<CogTileSliceTarget> CollectIntersectingTiles(CogOverviewLevel overview, PixelWindowBounds bounds)
-    {
-        var tilesAcross = (int)Math.Ceiling((double)overview.Width / overview.TileWidth);
-        var tilesDown = (int)Math.Ceiling((double)overview.Height / overview.TileHeight);
-        var txStart = Math.Max(0, (int)Math.Floor(bounds.ColMin / overview.TileWidth));
-        var txEnd = Math.Min(tilesAcross - 1, (int)Math.Floor(Math.Max(bounds.ColMax - 1e-9, bounds.ColMin) / overview.TileWidth));
-        var tyStart = Math.Max(0, (int)Math.Floor(bounds.RowMin / overview.TileHeight));
-        var tyEnd = Math.Min(tilesDown - 1, (int)Math.Floor(Math.Max(bounds.RowMax - 1e-9, bounds.RowMin) / overview.TileHeight));
-
-        var targets = new List<CogTileSliceTarget>();
-        for (var ty = tyStart; ty <= tyEnd; ty++)
+        var tiles = new SortedSet<(int Row, int Column)>();
+        var previous = (Row: -1, Column: -1);
+        for (var y = 0; y < plan.OutputHeight; y++)
         {
-            for (var tx = txStart; tx <= txEnd; tx++)
+            for (var x = 0; x < plan.OutputWidth; x++)
             {
-                var idx = ((long)ty * tilesAcross) + tx;
-                if (idx < 0 || idx >= overview.TileOffsets.Count || idx >= overview.TileByteCounts.Count)
+                var position = plan.Locate(x, y);
+                for (var neighbour = 0; neighbour < plan.Sampling.NeighbourCount; neighbour++)
                 {
-                    continue;
-                }
-
-                var tileIndex = (int)idx;
-                var byteLen = overview.TileByteCounts[tileIndex];
-                if (byteLen > 0)
-                {
-                    targets.Add(new CogTileSliceTarget
+                    if (!layout.TryGetPixel(plan.Sampling.NeighbourOf(position, neighbour), out var pixel))
                     {
-                        TileCol = tx,
-                        TileRow = ty,
-                        Offset = overview.TileOffsets[tileIndex],
-                        Length = byteLen,
-                    });
+                        continue;
+                    }
+
+                    var tile = (Row: pixel.Row / layout.TileHeight, Column: pixel.Column / layout.TileWidth);
+                    if (tile != previous)
+                    {
+                        tiles.Add(tile);
+                        previous = tile;
+                    }
                 }
             }
         }
 
-        return targets;
+        return [.. tiles.Select(tile => FindStoredTile(layout, tile)).OfType<CogTileSliceTarget>()];
     }
 
-    private static void CopyScanline(
-        IReadOnlyDictionary<(int Col, int Row), byte[]> tiles,
-        byte[] output,
-        ScanlineContext ctx)
+    private static CogTileSliceTarget? FindStoredTile(CogOverviewLevel layout, (int Row, int Column) tile)
     {
-        var plan = ctx.Plan;
-        for (var outX = 0; outX < plan.OutputWidth; outX++)
+        var tilesAcross = (layout.Width + layout.TileWidth - 1L) / layout.TileWidth;
+        var index = (tile.Row * tilesAcross) + tile.Column;
+        if (index >= layout.TileOffsets.Count || index >= layout.TileByteCounts.Count || layout.TileByteCounts[(int)index] <= 0)
         {
-            var srcX = (int)Math.Floor(plan.ColMin + ((outX + 0.5) * ctx.ColStep));
-            if (srcX < 0 || srcX >= plan.Overview.Width)
-            {
-                continue;
-            }
-
-            var tx = srcX / plan.Overview.TileWidth;
-            var localX = srcX % plan.Overview.TileWidth;
-            if (!tiles.TryGetValue((tx, ctx.TileRow), out var tileBuf))
-            {
-                continue;
-            }
-
-            var srcOffset = ((ctx.LocalY * plan.Overview.TileWidth) + localX) * ctx.PixelStride;
-            var dstPixelOffset = ((ctx.OutY * plan.OutputWidth) + outX) * ctx.ElemBytes;
-            for (var band = 0; band < ctx.Bands; band++)
-            {
-                Buffer.BlockCopy(
-                    tileBuf,
-                    srcOffset + (band * ctx.ElemBytes),
-                    output,
-                    (band * ctx.PlaneSize) + dstPixelOffset,
-                    ctx.ElemBytes);
-            }
+            return null;
         }
+
+        return new CogTileSliceTarget
+        {
+            TileCol = tile.Column,
+            TileRow = tile.Row,
+            Offset = layout.TileOffsets[(int)index],
+            Length = layout.TileByteCounts[(int)index],
+        };
     }
 
     private static (CogOverviewLevel Overview, CogGeoTransform GeoTransform) SelectOverview(
         CogMetadata metadata,
-        CogWindowRequest request)
+        (double Width, double Height) outputPixel)
     {
         if (metadata.GeoTransform is not { } gt || metadata.Overviews.Count == 0)
         {
@@ -286,22 +185,20 @@ internal static class CogWindowReader
             throw new HonuaCogException("unsupported-extent", "Rotated or degenerate COG geotransforms are not supported.");
         }
 
-        var targetPxX = (request.Bounds.MaxX - request.Bounds.MinX) / request.Width;
-        var targetPxY = (request.Bounds.MaxY - request.Bounds.MinY) / request.Height;
         var chosen = metadata.Overviews[0];
         var chosenGt = gt;
 
         for (var i = 1; i < metadata.Overviews.Count; i++)
         {
             var level = metadata.Overviews[i];
-            if (level.Width <= 0 || level.Height <= 0)
+            if (level.Width <= 0 || level.Height <= 0 || (level.Mask is null && chosen.Mask is not null))
             {
                 continue;
             }
 
             var scaleX = (double)metadata.Width / level.Width;
             var scaleY = (double)metadata.Height / level.Height;
-            if (Math.Abs(gt.PixelWidth * scaleX) <= targetPxX && Math.Abs(gt.PixelHeight * scaleY) <= targetPxY)
+            if (Math.Abs(gt.PixelWidth * scaleX) <= outputPixel.Width && Math.Abs(gt.PixelHeight * scaleY) <= outputPixel.Height)
             {
                 chosen = level;
                 chosenGt = gt with { PixelWidth = gt.PixelWidth * scaleX, PixelHeight = gt.PixelHeight * scaleY };

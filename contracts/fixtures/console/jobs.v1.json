@@ -85,7 +85,7 @@
       "value": "Analysis complete."
     },
     "artifact": {
-      "href": "/api/v1/admin/metadata/resources/Layer/default/parcels-buffered",
+      "href": "/api/v1/admin/metadata/layers/12/discovery",
       "type": "application/json"
     }
   }

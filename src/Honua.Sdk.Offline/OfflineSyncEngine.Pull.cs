@@ -18,11 +18,11 @@ public sealed partial class OfflineSyncEngine
         var storedPageCount = 0;
         var storedFeatureCount = 0;
 
+        ValidateSources(manifest);
         LogPullStarted(_logger, manifest.PackageId, manifest.Sources.Count);
 
         foreach (var source in manifest.Sources)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(source.SourceId);
             cancellationToken.ThrowIfCancellationRequested();
 
             var sourceResult = await PullSourceAsync(manifest, source, cancellationToken).ConfigureAwait(false);
@@ -44,116 +44,152 @@ public sealed partial class OfflineSyncEngine
         };
     }
 
+    private void ValidateSources(OfflinePackageManifest manifest)
+    {
+        var sourceIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var source in manifest.Sources)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(source.SourceId);
+            if (!sourceIds.Add(source.SourceId))
+            {
+                throw new ArgumentException($"The manifest has more than one source '{source.SourceId}'.", nameof(manifest));
+            }
+
+            _queryClients.GetFor(source.Source.ToFeatureSource());
+        }
+    }
+
     private async Task<SourcePullOutcome> PullSourceAsync(
         OfflinePackageManifest manifest,
         OfflineSourceDescriptor source,
         CancellationToken cancellationToken)
     {
-        var counts = new PullPageCounts();
+        var progress = new SourcePullProgress(source);
+        var state = await BeginStateAsync(manifest.PackageId, source.SourceId, cancellationToken).ConfigureAwait(false);
         try
         {
             LogSourcePhase(_logger, manifest.PackageId, source.SourceId, OfflineSyncPhase.Pulling);
-            await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Pulling, null, cancellationToken).ConfigureAwait(false);
-            var checkpoint = await _checkpointStore.GetCheckpointAsync(manifest.PackageId, source.SourceId, cancellationToken).ConfigureAwait(false);
-            var request = OfflineDownloadPlanner.CreateRequest(manifest, source, checkpoint);
-
-            await PullSourcePagesAsync(
-                new SourcePullContext(manifest.PackageId, source, request, counts),
-                cancellationToken).ConfigureAwait(false);
-
-            await _checkpointStore.SaveCheckpointAsync(new OfflineSyncCheckpoint
+            await SaveStateAsync(state with { Phase = OfflineSyncPhase.Pulling }, cancellationToken).ConfigureAwait(false);
+            var request = OfflineDownloadPlanner.CreateRequest(manifest, source);
+            var context = new SourcePullContext(source, request, progress);
+            var deltaCheckpoint = await TryDeltaPullSourceAsync(context, cancellationToken).ConfigureAwait(false);
+            if (deltaCheckpoint is null)
             {
-                PackageId = manifest.PackageId,
-                SourceId = source.SourceId,
-                // Full-refresh pull has no server-advanced sync token; keep SyncToken null.
-                SyncToken = null,
-                PulledFeatureCount = counts.StoredFeatureCount,
-            }, cancellationToken).ConfigureAwait(false);
+                await PullSourcePagesAsync(context, cancellationToken).ConfigureAwait(false);
+                await RemoveFeaturesDeletedOnServerAsync(context, cancellationToken).ConfigureAwait(false);
+                deltaCheckpoint = new OfflineSyncCheckpoint
+                {
+                    PackageId = manifest.PackageId,
+                    SourceId = source.SourceId,
+                    PulledFeatureCount = progress.StoredFeatureCount,
+                };
+            }
 
-            LogPullSourceCompleted(_logger, manifest.PackageId, source.SourceId, counts.StoredFeatureCount);
-            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, null);
+            await _checkpointStore.SaveCheckpointAsync(deltaCheckpoint, cancellationToken).ConfigureAwait(false);
+
+            await SaveStateAsync(ToCompleted(state), cancellationToken).ConfigureAwait(false);
+            LogPullSourceCompleted(_logger, manifest.PackageId, source.SourceId, progress.StoredFeatureCount);
+            return new SourcePullOutcome(progress.StoredPageCount, progress.StoredFeatureCount, null);
         }
-        catch (Exception ex) when (IsRetryableSyncException(ex))
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            var diagnostic = FormatException(ex);
-            LogPullSourceRetryableFailure(_logger, ex, manifest.PackageId, source.SourceId);
-            await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, CreateRetryablePullFailure(manifest.PackageId, source.SourceId, diagnostic));
+            var failure = CreatePullFailure(manifest.PackageId, source.SourceId, ex);
+            await SaveStateAsync(ToFailed(state, failure.Reason), cancellationToken).ConfigureAwait(false);
+            return new SourcePullOutcome(progress.StoredPageCount, progress.StoredFeatureCount, failure);
         }
-        catch (InvalidOperationException ex)
+    }
+
+    private OfflineSyncFailure CreatePullFailure(string packageId, string sourceId, Exception exception)
+    {
+        var retryable = IsRetryableSyncException(exception);
+        if (retryable)
         {
-            // Record provider auto-pagination safety-limit failures per source rather than aborting remaining sources.
-            var diagnostic = FormatException(ex);
-            LogPullSourceFatalFailure(_logger, ex, manifest.PackageId, source.SourceId);
-            await SaveStateAsync(manifest.PackageId, source.SourceId, OfflineSyncPhase.Failed, diagnostic, cancellationToken).ConfigureAwait(false);
-            return new SourcePullOutcome(counts.StoredPageCount, counts.StoredFeatureCount, CreateFatalPullFailure(manifest.PackageId, source.SourceId, diagnostic));
+            LogPullSourceRetryableFailure(_logger, exception, packageId, sourceId);
         }
+        else
+        {
+            LogPullSourceFatalFailure(_logger, exception, packageId, sourceId);
+        }
+
+        return new OfflineSyncFailure
+        {
+            PackageId = packageId,
+            SourceId = sourceId,
+            Retryable = retryable,
+            Reason = FormatException(exception),
+        };
     }
 
     private async Task PullSourcePagesAsync(SourcePullContext context, CancellationToken cancellationToken)
     {
-        var remaining = context.Request.MaxFeatureCount;
-        await foreach (var page in _queryClient.QueryPagesAsync(context.Request.Query, cancellationToken).WithCancellation(cancellationToken).ConfigureAwait(false))
+        var query = context.Request.Query;
+        var pages = _queryClients.GetFor(query.Source)
+            .QueryPagesAsync(query, cancellationToken)
+            .TakeRequestedAsync(query, cancellationToken);
+        await ProtectLocalEditsAsync(context, cancellationToken).ConfigureAwait(false);
+        await foreach (var page in pages.ConfigureAwait(false))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var pageToStore = LimitPage(page, remaining);
+            context.Progress.Receive(page);
+            var pageToStore = await WithholdEditedFeaturesAsync(context, page, cancellationToken).ConfigureAwait(false);
             await _featureStore.SaveFeaturesAsync(new OfflineFeaturePage
             {
-                PackageId = context.PackageId,
-                SourceId = context.Source.SourceId,
+                PackageId = context.Request.PackageId,
+                SourceId = context.Request.SourceId,
                 Source = context.Source.Source,
                 Result = pageToStore,
-                SyncToken = context.Request.LastSyncToken,
+                RefreshId = context.Progress.RefreshId,
             }, cancellationToken).ConfigureAwait(false);
+            context.Progress.Store(pageToStore);
+        }
 
-            context.Counts.StoredPageCount++;
-            context.Counts.StoredFeatureCount += pageToStore.NumberReturned;
+        context.Progress.EnsureComplete();
+    }
 
-            if (remaining is not null)
-            {
-                remaining -= pageToStore.NumberReturned;
-                if (remaining <= 0)
-                {
-                    break;
-                }
-            }
+    private async Task<FeatureQueryResult> WithholdEditedFeaturesAsync(
+        SourcePullContext context,
+        FeatureQueryResult page,
+        CancellationToken cancellationToken)
+    {
+        await ProtectLocalEditsAsync(context, cancellationToken).ConfigureAwait(false);
+        var features = page.Features
+            .Where(feature => !context.Progress.IsProtected(FeatureIdentity.Of(context.Source, feature, page.ObjectIdFieldName)))
+            .ToArray();
+        return features.Length == page.Features.Count
+            ? page
+            : page with { Features = features, NumberReturned = features.Length };
+    }
+
+    private async Task ProtectLocalEditsAsync(SourcePullContext context, CancellationToken cancellationToken)
+    {
+        // Reading the failed edits last finds an edit that fails between the two reads.
+        var unsent = await _changeJournal.GetUnsentAsync(context.Request.PackageId, cancellationToken).ConfigureAwait(false);
+        var failed = await _changeJournal.GetFailedAsync(context.Request.PackageId, cancellationToken).ConfigureAwait(false);
+        context.Progress.Protect(unsent.Concat(failed.Select(failure => failure.Edit)));
+    }
+
+    private async Task RemoveFeaturesDeletedOnServerAsync(SourcePullContext context, CancellationToken cancellationToken)
+    {
+        var (packageId, sourceId) = (context.Request.PackageId, context.Request.SourceId);
+        var stored = await _featureStore.ListFeaturesOutsideRefreshAsync(
+            packageId, sourceId, context.Progress.RefreshId, cancellationToken).ConfigureAwait(false);
+        // Reading the edits after the list protects an edit that was enqueued while the list was read.
+        await ProtectLocalEditsAsync(context, cancellationToken).ConfigureAwait(false);
+        var deleted = context.Progress.SelectDeletedOnServer(stored);
+        if (deleted.Count > 0)
+        {
+            await _featureStore.DeleteFeaturesAsync(
+                packageId,
+                sourceId,
+                deleted.Select(feature => feature.Id).OfType<string>().ToArray(),
+                deleted.Select(feature => feature.ObjectId).OfType<long>().ToArray(),
+                cancellationToken).ConfigureAwait(false);
         }
     }
 
     private readonly record struct SourcePullContext(
-        string PackageId,
         OfflineSourceDescriptor Source,
         OfflineDownloadRequest Request,
-        PullPageCounts Counts);
-
-    private sealed class PullPageCounts
-    {
-        public int StoredPageCount { get; set; }
-        public int StoredFeatureCount { get; set; }
-    }
-
-    private static OfflineSyncFailure CreateRetryablePullFailure(string packageId, string sourceId, string reason)
-        => new() { PackageId = packageId, SourceId = sourceId, Retryable = true, Reason = reason };
-
-    private static OfflineSyncFailure CreateFatalPullFailure(string packageId, string sourceId, string reason)
-        => new() { PackageId = packageId, SourceId = sourceId, Retryable = false, Reason = reason };
-
-    private static FeatureQueryResult LimitPage(FeatureQueryResult page, int? remaining)
-    {
-        if (remaining is null || page.Features.Count <= remaining.Value)
-        {
-            return page;
-        }
-
-        var limitedFeatures = page.Features.Take(remaining.Value).ToArray();
-        return page with
-        {
-            Features = limitedFeatures,
-            NumberReturned = limitedFeatures.Length,
-            HasMoreResults = true,
-        };
-    }
+        SourcePullProgress Progress);
 
     private readonly record struct SourcePullOutcome(
         int StoredPageCount,

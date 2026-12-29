@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.Coverages.Exceptions;
 
 namespace Honua.Sdk.Abstractions.Raster;
@@ -61,24 +62,20 @@ internal static partial class HonuaRasterBudgetParser
             : response.ReasonPhrase;
 
         JsonElement? payload = TryParseJsonPayload(body);
-        string message = ResolveMessage(payload, body, fallback);
-        HonuaProblemDetails? problem = HonuaProblemDetailsParser.TryParse(body, out HonuaProblemDetails? parsed)
-            ? parsed
-            : null;
-        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(response, body);
+        string message = ServerExplanation.In(body) ?? fallback;
+        HonuaFailureReceipt receipt = HonuaFailureReceiptFactory.FromHttpResponse(
+            response, body, effectiveStatus == response.StatusCode ? null : (int)effectiveStatus);
 
         HonuaRasterBudgetDetails details = new()
         {
             ResponseBody = body,
-            ProblemType = problem?.Type,
-            ProblemTitle = problem?.Title,
-            ProblemDetail = problem?.Detail,
             Payload = payload,
             RetryAfter = receipt.RetryAfter,
             FailureReceipt = receipt,
         };
 
-        return new HonuaRasterBudgetException(effectiveStatus, message, details);
+        return new HonuaRasterBudgetException(
+            response.StatusCode, message, ResolveBudgetDetails(effectiveStatus, details));
     }
 
     public static HonuaRasterBudgetDetails ResolveBudgetDetails(
@@ -122,25 +119,13 @@ internal static partial class HonuaRasterBudgetParser
         }
     }
 
-    private static string ResolveMessage(JsonElement? payload, string? body, string fallback)
-    {
-        if (payload is { ValueKind: JsonValueKind.Object } root
-            && TryGetGeoServicesError(root) is { } geoError
-            && GetOptionalString(geoError, "message") is { } geoMessage)
-        {
-            return geoMessage;
-        }
-
-        return HonuaProblemDetailsParser.ResolveMessage(body, fallback, out _);
-    }
-
     private static HonuaRasterBudgetDetails ResolveProblemDetails(
         HttpStatusCode statusCode,
         HonuaRasterBudgetDetails input,
         JsonElement root)
     {
         HonuaRasterPromotionHint? promotion = input.Promotion ?? ParsePromotionElement(root);
-        TimeSpan? retryAfter = input.RetryAfter ?? TryGetRetryAfterSeconds(root);
+        TimeSpan? retryAfter = input.RetryAfter ?? RetryAfterSeconds.Read(root);
         string code = input.Code
             ?? GetOptionalString(root, "code")
             ?? DefaultBudgetCode(statusCode);
@@ -292,18 +277,6 @@ internal static partial class HonuaRasterBudgetParser
         }
 
         return null;
-    }
-
-    private static TimeSpan? TryGetRetryAfterSeconds(JsonElement obj)
-    {
-        if (!obj.TryGetProperty("retryAfterSeconds", out JsonElement prop) || prop.ValueKind != JsonValueKind.Number)
-        {
-            return null;
-        }
-
-        return prop.TryGetDouble(out double seconds) && double.IsFinite(seconds) && seconds >= 0
-            ? TimeSpan.FromSeconds(seconds)
-            : null;
     }
 
     [GeneratedRegex(@"dimension=([^;\s]+);\s*requested=(\d+);\s*limit=(\d+)", RegexOptions.CultureInvariant)]

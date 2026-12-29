@@ -37,7 +37,8 @@ public sealed partial class OfflineSyncEngineTests
         var request = Assert.Single(queryClient.Requests);
         Assert.Equal("status = 'open'", request.Filter);
         Assert.Equal(FeatureFilterLanguage.Cql2Text, request.FilterLanguage);
-        Assert.Equal(100, request.Limit);
+        Assert.Equal(100, request.PageSize);
+        Assert.Equal(150, request.Limit);
         Assert.True(request.IncludeGeometry);
         Assert.NotNull(request.Fields);
         Assert.Equal(["name", "status"], request.Fields);
@@ -46,12 +47,9 @@ public sealed partial class OfflineSyncEngineTests
 
         var storedPage = Assert.Single(store.Pages);
         Assert.Equal("parks", storedPage.SourceId);
-        Assert.Equal("token-1", storedPage.SyncToken);
+        Assert.NotEmpty(storedPage.RefreshId);
 
         var checkpoint = Assert.Single(store.Checkpoints.Values);
-        // Full-refresh pull: no server high-water mark exists to advance, so the
-        // checkpoint must not persist a (misleading) static sync token.
-        Assert.Null(checkpoint.SyncToken);
         Assert.Equal(2, checkpoint.PulledFeatureCount);
     }
 
@@ -84,23 +82,22 @@ public sealed partial class OfflineSyncEngineTests
 
     [Theory]
     [InlineData(OfflineEditOperationKind.Add)]
-    [InlineData(OfflineEditOperationKind.Patch)]
+    [InlineData(OfflineEditOperationKind.Update)]
     public async Task PushAsync_ReusesKeyAfterRestartAndRequiresAnEditReceipt(OfflineEditOperationKind kind)
     {
         var journal = new FakeChangeJournal([CreateOperation(kind)]);
-        var options = new OfflineSyncEngineOptions { RequireIdempotentEdits = true };
         var client = new FakeIdempotentEditClient();
         var store = new FakeOfflineStore();
 
-        var first = CreateEngine(new FakeQueryClient(), client, store, journal, options: options);
+        var first = CreateEngine(new FakeQueryClient(), client, store, journal);
         Assert.Equal(1, (await first.PushAsync("field-area-1")).RetryableFailures);
         Assert.Empty(journal.Succeeded);
 
-        var second = CreateEngine(new FakeQueryClient(), client, store, journal, options: options);
+        var second = CreateEngine(new FakeQueryClient(), client, store, journal);
         Assert.Equal(1, (await second.PushAsync("field-area-1")).RetryableFailures);
         Assert.Empty(journal.Succeeded);
 
-        var third = CreateEngine(new FakeQueryClient(), client, store, journal, options: options);
+        var third = CreateEngine(new FakeQueryClient(), client, store, journal);
         Assert.Equal(1, (await third.PushAsync("field-area-1")).Succeeded);
         Assert.Equal(["op-1"], journal.Succeeded);
         Assert.Equal(3, client.Keys.Count);
@@ -109,11 +106,18 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
-    public void Constructor_RejectsUnkeyedClientWhenKeyedWritesAreRequired()
+    public async Task PushAsync_RequiresKeyedWrites_RejectsAnUnkeyedClientBeforeSending()
     {
-        Assert.Throws<ArgumentException>("editClient", () => CreateEngine(
-            new FakeQueryClient(), new FakeEditClient(), new FakeOfflineStore(), new FakeChangeJournal(),
-            options: new OfflineSyncEngineOptions { RequireIdempotentEdits = true }));
+        var client = new FakeEditClient();
+        var engine = CreateEngine(
+            new FakeQueryClient(), client, new FakeOfflineStore(),
+            new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]),
+            options: new OfflineSyncEngineOptions { RequireIdempotentEdits = true });
+
+        var error = await Assert.ThrowsAsync<HonuaConfigurationException>(() => engine.PushAsync(PackageId));
+
+        Assert.Contains(nameof(OfflineSyncEngineOptions.RequireIdempotentEdits), error.Message, StringComparison.Ordinal);
+        Assert.Empty(client.Requests);
     }
 
     [Fact]
@@ -245,9 +249,10 @@ public sealed partial class OfflineSyncEngineTests
         Assert.Collection(
             store.States,
             state => Assert.Equal(OfflineSyncPhase.Pushing, state.Phase),
-            state => Assert.Equal(OfflineSyncPhase.Pulling, state.Phase),
-            state => Assert.Equal(OfflineSyncPhase.Pulling, state.Phase),
-            state => Assert.Equal(OfflineSyncPhase.Completed, state.Phase));
+            state => Assert.Equal((null, OfflineSyncPhase.Pulling), (state.SourceId, state.Phase)),
+            state => Assert.Equal(("parks", OfflineSyncPhase.Pulling), (state.SourceId, state.Phase)),
+            state => Assert.Equal(("parks", OfflineSyncPhase.Completed), (state.SourceId, state.Phase)),
+            state => Assert.Equal((null, OfflineSyncPhase.Completed), (state.SourceId, state.Phase)));
     }
 
     [Fact]
@@ -278,9 +283,7 @@ public sealed partial class OfflineSyncEngineTests
         var failure = Assert.Single(result.Failures);
         Assert.Equal("parks", failure.SourceId);
         Assert.False(failure.Retryable);
-        Assert.Contains("safety limit", failure.Reason, StringComparison.Ordinal);
-        Assert.Contains("System.InvalidOperationException", failure.Reason, StringComparison.Ordinal);
-        Assert.Contains(nameof(FakeQueryClient.QueryPagesAsync), failure.Reason, StringComparison.Ordinal);
+        Assert.Equal(error.Message, failure.Reason);
 
         var failedState = Assert.Single(
             store.States,
@@ -321,18 +324,14 @@ public sealed partial class OfflineSyncEngineTests
     [Fact]
     public async Task SyncAsync_UnhandledPushException_LogsAndStoresExceptionDiagnostics()
     {
-        var error = new InvalidOperationException("edit service failed unexpectedly");
-        var editClient = new FakeEditClient
-        {
-            ApplyError = error,
-        };
+        var error = new InvalidOperationException("journal failed unexpectedly");
         var store = new FakeOfflineStore();
         var logger = new FakeLogger<OfflineSyncEngine>();
         var engine = CreateEngine(
             new FakeQueryClient(),
-            editClient,
+            new FakeEditClient(),
             store,
-            new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]),
+            new FakeChangeJournal { ClaimError = error },
             stateStore: store,
             logger: logger);
 
@@ -342,8 +341,7 @@ public sealed partial class OfflineSyncEngineTests
         var failedState = Assert.Single(
             store.States,
             state => state.SourceId is null && state.Phase == OfflineSyncPhase.Failed);
-        Assert.Contains("System.InvalidOperationException", failedState.LastError, StringComparison.Ordinal);
-        Assert.Contains(nameof(FakeEditClient.ApplyEditsAsync), failedState.LastError, StringComparison.Ordinal);
+        Assert.Equal(error.Message, failedState.LastError);
 
         var logEntry = Assert.Single(logger.Entries, entry => entry.EventId.Id == 1006);
         Assert.Equal(LogLevel.Error, logEntry.Level);
@@ -353,11 +351,11 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     [Fact]
-    public async Task PullAsync_HonuaTransportExceptionAndRetryableHonuaException_RecordedAsRetryableFailures()
+    public async Task PullAsync_HonuaHttpExceptionAndRetryableHonuaException_RecordedAsRetryableFailures()
     {
         var transportQuery = new FakeQueryClient
         {
-            PagesError = new HonuaTransportException("network down", new HttpRequestException("connection refused")),
+            PagesError = new HonuaHttpException("network down", new HttpRequestException("connection refused")),
         };
         var transportEngine = CreateEngine(transportQuery, new FakeEditClient(), new FakeOfflineStore(), new FakeChangeJournal());
 
@@ -366,7 +364,7 @@ public sealed partial class OfflineSyncEngineTests
         var transportFailure = Assert.Single(transportResult.Failures);
         Assert.Equal("parks", transportFailure.SourceId);
         Assert.True(transportFailure.Retryable);
-        Assert.Contains(nameof(HonuaTransportException), transportFailure.Reason, StringComparison.Ordinal);
+        Assert.Equal("network down connection refused", transportFailure.Reason);
 
         var retryableQuery = new FakeQueryClient
         {
@@ -386,9 +384,9 @@ public sealed partial class OfflineSyncEngineTests
     {
         var transportEdit = new FakeEditClient
         {
-            ApplyError = new HonuaTransportException("timeout", new TimeoutException("attempt timed out")),
+            ApplyError = new HonuaHttpException("timeout", new TimeoutException("attempt timed out")),
         };
-        var transportJournal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Add)]);
+        var transportJournal = new FakeChangeJournal([CreateOperation(OfflineEditOperationKind.Update)]);
         var transportEngine = CreateEngine(new FakeQueryClient(), transportEdit, new FakeOfflineStore(), transportJournal);
 
         var transportResult = await transportEngine.PushAsync("field-area-1");
@@ -442,24 +440,24 @@ public sealed partial class OfflineSyncEngineTests
     }
 
     private static OfflineSyncEngine CreateEngine(
-        FakeQueryClient queryClient,
+        IHonuaFeatureQueryClient queryClient,
         IHonuaFeatureEditClient editClient,
-        FakeOfflineStore store,
-        FakeChangeJournal journal,
+        IOfflineFeatureStore store,
+        IOfflineChangeJournal journal,
         FakeConflictStore? conflictStore = null,
         OfflineSyncEngineOptions? options = null,
         IOfflineSyncStateStore? stateStore = null,
         ILogger<OfflineSyncEngine>? logger = null)
         => new(
-            queryClient,
-            editClient,
-            store,
-            journal,
-            store,
-            options,
-            stateStore,
-            conflictStore,
-            logger);
+            [queryClient],
+            [editClient],
+            new OfflineSyncStores(store, journal, store as IOfflineSyncCheckpointStore ?? new FakeOfflineStore())
+            {
+                Options = options,
+                StateStore = stateStore,
+                ConflictStore = conflictStore,
+                Logger = logger,
+            });
 
     private static OfflinePackageManifest CreateManifest()
         => new()
@@ -490,7 +488,6 @@ public sealed partial class OfflineSyncEngineTests
                     OutFields = ["name", "status"],
                     PageSize = 100,
                     MaxFeatureCount = 150,
-                    LastSyncToken = "token-1",
                 },
             ],
         };
@@ -504,12 +501,14 @@ public sealed partial class OfflineSyncEngineTests
             Source = new FeatureSource { CollectionId = "parks" },
             OperationKind = kind,
             Feature = kind is OfflineEditOperationKind.Add or OfflineEditOperationKind.Update ? CreateEditFeature() : null,
-            Patch = kind == OfflineEditOperationKind.Patch ? new FeatureEditPatch
-            {
-                Id = "park-42",
-                Patch = JsonSerializer.SerializeToElement(new { properties = new { name = (string?)null } }),
-            } : null,
             DeleteObjectIds = kind == OfflineEditOperationKind.Delete ? [42] : [],
+        };
+
+    private static OfflineChangeJournalEntry CreateOperationOnOtherFeature(OfflineEditOperationKind kind)
+        => CreateOperation(kind) with
+        {
+            OperationId = "op-2",
+            Feature = CreateEditFeature() with { ObjectId = 43 },
         };
 
     private static FeatureEditFeature CreateEditFeature()
@@ -534,7 +533,7 @@ public sealed partial class OfflineSyncEngineTests
 
     private sealed class FakeQueryClient : IHonuaFeatureQueryClient
     {
-        public string ProviderName => "fake";
+        public string ProviderName => FeatureProtocolIds.OgcFeatures;
 
         public Queue<FeatureQueryResult> Pages { get; } = new();
 
@@ -549,7 +548,7 @@ public sealed partial class OfflineSyncEngineTests
         public Task<FeatureQueryResult> QueryAsync(FeatureQueryRequest request, CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
-            return Task.FromResult(Pages.Peek());
+            return Pages.Count == 0 && PagesError is { } error ? Task.FromException<FeatureQueryResult>(error) : Task.FromResult(Pages.Peek());
         }
 
         public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
@@ -573,14 +572,13 @@ public sealed partial class OfflineSyncEngineTests
 
     private class FakeEditClient : IHonuaFeatureEditClient
     {
-        public string ProviderName => "fake";
+        public string ProviderName { get; init; } = FeatureProtocolIds.OgcFeatures;
 
         public FeatureEditCapabilities EditCapabilities { get; init; } = new()
         {
             SupportsAdds = true,
             SupportsUpdates = true,
             SupportsDeletes = true,
-            SupportsPatches = true,
             SupportsRollbackOnFailure = true,
         };
 
@@ -623,9 +621,9 @@ public sealed partial class OfflineSyncEngineTests
             {
                 1 => throw new TimeoutException("Reply lost"),
                 2 => Task.FromResult(new FeatureEditResponse()),
-                _ when request.Patches.Count == 1 => Task.FromResult(new FeatureEditResponse
+                _ when request.Updates.Count == 1 => Task.FromResult(new FeatureEditResponse
                 {
-                    PatchResults = [new FeatureEditResult { Succeeded = true, Id = request.Patches[0].Id }],
+                    UpdateResults = [new FeatureEditResult { Succeeded = true, ObjectId = request.Updates[0].ObjectId }],
                 }),
                 _ => Task.FromResult(new FeatureEditResponse
                 {
@@ -648,6 +646,10 @@ public sealed partial class OfflineSyncEngineTests
             Pages.Add(page);
             return Task.CompletedTask;
         }
+
+        public Task<IReadOnlyList<OfflineFeatureKey>> ListFeaturesOutsideRefreshAsync(
+            string packageId, string sourceId, string refreshId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFeatureKey>>([]);
 
         public Task DeleteFeaturesAsync(
             string packageId,
@@ -687,12 +689,14 @@ public sealed partial class OfflineSyncEngineTests
 
     private class FakeChangeJournal : IOfflineChangeJournal
     {
-        private readonly List<OfflineChangeJournalEntry> _pending;
+        private readonly List<OfflineChangeJournalEntry> _unsent;
 
         public FakeChangeJournal(IReadOnlyList<OfflineChangeJournalEntry>? pending = null)
         {
-            _pending = pending?.ToList() ?? [];
+            _unsent = pending?.ToList() ?? [];
         }
+
+        public Exception? ClaimError { get; init; }
 
         public List<string> Succeeded { get; } = [];
 
@@ -706,7 +710,7 @@ public sealed partial class OfflineSyncEngineTests
 
         public Task EnqueueAsync(OfflineChangeJournalEntry entry, CancellationToken cancellationToken = default)
         {
-            _pending.Add(entry);
+            _unsent.Add(entry);
             return Task.CompletedTask;
         }
 
@@ -714,12 +718,19 @@ public sealed partial class OfflineSyncEngineTests
             string packageId,
             int maxCount,
             CancellationToken cancellationToken = default)
+            => ClaimError is not null ? throw ClaimError : Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
+                _unsent.Where(entry => entry.PackageId == packageId && !IsInConflict(entry.OperationId)).Take(maxCount).ToArray());
+
+        public Task<IReadOnlyList<OfflineChangeJournalEntry>> GetUnsentAsync(
+            string packageId,
+            CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<OfflineChangeJournalEntry>>(
-                _pending.Where(entry => entry.PackageId == packageId).Take(maxCount).ToArray());
+                _unsent.Where(entry => entry.PackageId == packageId).ToArray());
 
         public Task MarkSucceededAsync(string operationId, CancellationToken cancellationToken = default)
         {
             Succeeded.Add(operationId);
+            Remove(operationId);
             return Task.CompletedTask;
         }
 
@@ -735,17 +746,36 @@ public sealed partial class OfflineSyncEngineTests
             return Task.CompletedTask;
         }
 
+        public Task StoreDeliveryAsync(string operationId, OfflineEditDelivery delivery, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public Task MarkFailedAsync(string operationId, string reason, CancellationToken cancellationToken = default)
         {
             Failed[operationId] = reason;
+            Remove(operationId);
             return Task.CompletedTask;
         }
+
+        public Task<IReadOnlyList<OfflineFailedEdit>> GetFailedAsync(string packageId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<OfflineFailedEdit>>([]);
+
+        public Task RetryFailedAsync(string operationId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task DiscardAsync(string operationId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
 
         public Task MarkConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         {
             Conflicts.Add(conflict);
             return Task.CompletedTask;
         }
+
+        protected void Remove(string operationId)
+            => _unsent.RemoveAll(entry => entry.OperationId == operationId);
+
+        private bool IsInConflict(string operationId)
+            => Conflicts.Any(conflict => conflict.OperationId == operationId);
     }
 
     private sealed class RecordingUploadJournal(OfflineChangeJournalEntry operation)
@@ -756,6 +786,7 @@ public sealed partial class OfflineSyncEngineTests
         public Task MarkUploadedAsync(string operationId, FeatureEditResponse response, CancellationToken cancellationToken)
         {
             Uploads.Add((operationId, response));
+            Remove(operationId);
             return Task.CompletedTask;
         }
     }
@@ -764,8 +795,13 @@ public sealed partial class OfflineSyncEngineTests
     {
         public List<OfflineConflictEnvelope> Conflicts { get; } = [];
 
+        public Action? OnSave { get; init; }
+
         public Task SaveConflictAsync(OfflineConflictEnvelope conflict, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            OnSave?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
             Conflicts.Add(conflict);
             return Task.CompletedTask;
         }

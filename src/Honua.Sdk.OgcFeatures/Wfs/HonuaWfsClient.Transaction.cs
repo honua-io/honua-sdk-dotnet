@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.Abstractions.Http;
-using Honua.Sdk.OgcFeatures.Wfs.Exceptions;
+using Honua.Sdk.Geometry;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 using Honua.Sdk.OgcFeatures.Wfs.Parsing;
 
@@ -15,7 +15,6 @@ namespace Honua.Sdk.OgcFeatures.Wfs;
 public sealed partial class HonuaWfsClient
 {
     private const long MaxTransactionResponseBytes = 16L * 1024 * 1024;
-    private const string DefaultGeoJsonCrs = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
 
     /// <summary>Executes a typed WFS-T 2.0 transaction containing Insert, Update, and Delete operations.</summary>
     public Task<WfsTransactionResponse> TransactionAsync(
@@ -42,36 +41,28 @@ public sealed partial class HonuaWfsClient
         string xml,
         CancellationToken cancellationToken)
     {
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, CreateRequestUri(endpoint))
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, UriKind.Relative))
         {
             Content = new StringContent(xml, Encoding.UTF8, "application/xml"),
         };
         httpRequest.Headers.Accept.ParseAdd("application/xml");
 
-        using var response = await _httpClient
-            .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _rest.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
         var read = await BoundedHttpContentReader
             .TryReadStringAsync(response.Content, MaxTransactionResponseBytes, cancellationToken)
             .ConfigureAwait(false);
         if (read.Exceeded)
         {
-            throw new HonuaWfsException(
-                response.StatusCode,
+            throw OwsFailures.TooLarge(
+                response,
                 $"WFS-T transaction response exceeded maximum allowed size of {MaxTransactionResponseBytes} bytes.");
         }
 
         var body = read.Text ?? string.Empty;
-        await EnsureSuccessAsync(response, body).ConfigureAwait(false);
+        EnsureSuccess(response, body);
 
-        try
-        {
-            return WfsTransactionResponseParser.Parse(body);
-        }
-        catch (InvalidDataException ex)
-        {
-            throw new HonuaWfsException(response.StatusCode, ex.Message, body);
-        }
+        return OwsFailures.Reader.AnswerTo(httpRequest)
+            .Interpret(body, "WFS-T transaction response", () => WfsTransactionResponseParser.Parse(body));
     }
 
     private async Task<FeatureEditResponse> ApplyWfsEditsAsync(
@@ -90,7 +81,7 @@ public sealed partial class HonuaWfsClient
             .ConfigureAwait(false);
         var txResponse = await TransactionAsync(txRequest, cancellationToken).ConfigureAwait(false);
 
-        return MapTransactionToFeatureEditResponse(txResponse, request.Adds.Count, plan);
+        return MapTransactionToFeatureEditResponse(txResponse, request, plan);
     }
 
     private async Task<WfsTransactionRequest> BuildWfsTransactionRequestAsync(
@@ -99,29 +90,26 @@ public sealed partial class HonuaWfsClient
         CancellationToken cancellationToken)
     {
         var (sourcePrefix, _) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
-        var needsNamespace = sourcePrefix is not null && !string.Equals(sourcePrefix, "honua", StringComparison.Ordinal);
+        var needsNamespace = sourcePrefix is not null and not WfsTransactionXmlBuilder.DefaultNamespacePrefix;
         var hasGeometry = plan.Operations.Any(static op =>
-            op is WfsInsertOperation { Geometry: not null } or WfsUpdateOperation { Geometry: not null });
+            op is WfsInsertOperation { Geometry: not null } or WfsUpdateOperation { Geometry: not null } or WfsUpdateOperation { ClearsGeometry: true });
 
         if (!needsNamespace && !hasGeometry)
         {
             return new WfsTransactionRequest
             {
-                SrsName = DefaultGeoJsonCrs,
+                SrsName = CrsName.Crs84Uri,
                 Operations = plan.Operations,
                 RollbackOnFailure = plan.RollbackOnFailure,
             };
         }
 
         var schema = await DescribeFeatureTypeAsync(typeName, cancellationToken).ConfigureAwait(false);
-        var geometryProperty = ResolveGeometryPropertyName(schema);
-        var operations = geometryProperty is null
-            ? plan.Operations
-            : ApplyGeometryPropertyName(plan.Operations, geometryProperty);
+        var operations = ApplyGeometryPropertyName(plan.Operations, ResolveGeometryPropertyName(schema));
 
         var baseRequest = new WfsTransactionRequest
         {
-            SrsName = DefaultGeoJsonCrs,
+            SrsName = CrsName.Crs84Uri,
             Operations = operations,
             RollbackOnFailure = plan.RollbackOnFailure,
         };
@@ -144,12 +132,12 @@ public sealed partial class HonuaWfsClient
         };
     }
 
-    private static string? ResolveGeometryPropertyName(WfsFeatureTypeSchema schema)
+    private static string ResolveGeometryPropertyName(WfsFeatureTypeSchema schema)
         => schema.Properties
             .FirstOrDefault(static p =>
                 !string.IsNullOrWhiteSpace(p.Name)
                 && p.Type.Contains("gml:", StringComparison.OrdinalIgnoreCase))
-            ?.Name;
+            ?.Name ?? "geom";
 
     private static List<WfsTransactionOperation> ApplyGeometryPropertyName(
         List<WfsTransactionOperation> operations,
@@ -162,6 +150,10 @@ public sealed partial class HonuaWfsClient
             {
                 WfsInsertOperation { Geometry: not null } insert => insert with { GeometryPropertyName = geometryPropertyName },
                 WfsUpdateOperation { Geometry: not null } update => update with { GeometryPropertyName = geometryPropertyName },
+                WfsUpdateOperation { ClearsGeometry: true } update => update with
+                {
+                    Properties = new Dictionary<string, JsonElement>(update.Properties) { [geometryPropertyName] = JsonElement.Parse("null") },
+                },
                 _ => op,
             });
         }
@@ -172,14 +164,11 @@ public sealed partial class HonuaWfsClient
     private static void ValidateSharedEditRequest(FeatureEditRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Patches.Count > 0)
+        request.ThrowIfValidateOnly("WFS-T transactions");
+        request.ThrowIfSession("WFS-T transactions");
+        if (request.ForceWrite)
         {
-            throw new NotSupportedException("WFS-T transactions do not support partial JSON Merge Patch operations.");
-        }
-
-        if (request.ValidateOnly)
-        {
-            throw new NotSupportedException("WFS-T transactions do not support validate-only execution.");
+            throw new NotSupportedException("WFS-T transactions do not support ForceWrite.");
         }
 
         if (string.IsNullOrWhiteSpace(request.Source.TypeName))
@@ -193,11 +182,6 @@ public sealed partial class HonuaWfsClient
         List<string> UpdateIds,
         List<string> DeleteIds,
         bool RollbackOnFailure);
-
-    private readonly record struct TargetedEditGroup(
-        string HandlePrefix,
-        List<string> TargetIds,
-        int? CommittedCount);
 
     private static SharedEditPlan BuildSharedEditOperations(
         string typeName,
@@ -229,6 +213,7 @@ public sealed partial class HonuaWfsClient
                 ResourceId = rid,
                 Properties = feature.Attributes,
                 Geometry = ParseSharedGeometry(feature.Geometry),
+                ClearsGeometry = feature.Geometry is { ValueKind: JsonValueKind.Null },
             });
         }
 
@@ -271,8 +256,12 @@ public sealed partial class HonuaWfsClient
 
         if (objectId.HasValue)
         {
-            var (_, localType) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
-            return string.Format(CultureInfo.InvariantCulture, "{0}.{1}", localType, objectId.Value);
+            // The server names a feature "<namespace prefix>.<type>.<object ID>", without the prefix in its default
+            // namespace, and also accepts the bare object ID.
+            var (prefix, localType) = WfsTransactionXmlBuilder.SplitTypeName(typeName);
+            return prefix is null or WfsTransactionXmlBuilder.DefaultNamespacePrefix
+                ? objectId.Value.ToString(CultureInfo.InvariantCulture)
+                : string.Create(CultureInfo.InvariantCulture, $"{prefix}.{localType}.{objectId.Value}");
         }
 
         throw new ArgumentException("WFS-T updates and deletes require a feature Id or ObjectId.");
@@ -286,113 +275,5 @@ public sealed partial class HonuaWfsClient
         }
 
         return JsonSerializer.Deserialize(geometry.Value.GetRawText(), WfsJsonContext.Default.GeoJsonGeometry);
-    }
-
-    private FeatureEditResponse MapTransactionToFeatureEditResponse(
-        WfsTransactionResponse response,
-        int addCount,
-        SharedEditPlan plan)
-    {
-        var receiptsByHandle = response.OperationResults
-            .Where(static r => !string.IsNullOrEmpty(r.Handle))
-            .ToDictionary(static r => r.Handle!, StringComparer.Ordinal);
-
-        return new FeatureEditResponse
-        {
-            ProviderName = ProviderName,
-            AddResults = MapAddResults(response, addCount, receiptsByHandle),
-            UpdateResults = MapTargetedResults(new TargetedEditGroup("update-", plan.UpdateIds, response.ReportedUpdatedOrReplaced), receiptsByHandle),
-            DeleteResults = MapTargetedResults(new TargetedEditGroup("delete-", plan.DeleteIds, response.ReportedDeleted), receiptsByHandle),
-        };
-    }
-
-    private static List<FeatureEditResult> MapAddResults(
-        WfsTransactionResponse response,
-        int addCount,
-        Dictionary<string, WfsTransactionOperationReceipt> receipts)
-    {
-        var results = new List<FeatureEditResult>(addCount);
-        for (var i = 0; i < addCount; i++)
-        {
-            var handle = $"add-{i}";
-            if (receipts.TryGetValue(handle, out var receipt))
-            {
-                results.Add(ToFeatureEditResult(receipt, receipt.ResourceId));
-                continue;
-            }
-
-            var matched = response.InsertedFeatures.FirstOrDefault(f => string.Equals(f.Handle, handle, StringComparison.Ordinal));
-            if (matched is not null)
-            {
-                results.Add(new FeatureEditResult { Id = matched.ResourceId, Succeeded = true });
-                continue;
-            }
-
-            if (response.ReportedInserted is null || response.ReportedInserted.Value >= addCount)
-            {
-                var positional = i < response.InsertedFeatures.Count ? response.InsertedFeatures[i] : null;
-                results.Add(new FeatureEditResult { Id = positional?.ResourceId, Succeeded = true });
-                continue;
-            }
-
-            var unattributedIds = response.InsertedFeatures.Count > 0
-                ? $" Unattributed server IDs: {string.Join(", ", response.InsertedFeatures.Select(static f => f.ResourceId))}."
-                : string.Empty;
-            results.Add(new FeatureEditResult
-            {
-                Succeeded = false,
-                Error = new FeatureEditError
-                {
-                    Message = $"WFS-T transaction inserted {response.ReportedInserted.Value} of {addCount} features without per-feature receipts.{unattributedIds}",
-                },
-            });
-        }
-
-        return results;
-    }
-
-    private static List<FeatureEditResult> MapTargetedResults(
-        TargetedEditGroup group,
-        Dictionary<string, WfsTransactionOperationReceipt> receipts)
-    {
-        var results = new List<FeatureEditResult>(group.TargetIds.Count);
-        for (var i = 0; i < group.TargetIds.Count; i++)
-        {
-            var handle = $"{group.HandlePrefix}{i}";
-            if (receipts.TryGetValue(handle, out var receipt))
-            {
-                results.Add(ToFeatureEditResult(receipt, receipt.ResourceId ?? group.TargetIds[i]));
-                continue;
-            }
-
-            if (group.CommittedCount is null || group.CommittedCount.Value >= group.TargetIds.Count)
-            {
-                results.Add(new FeatureEditResult { Id = group.TargetIds[i], Succeeded = true });
-                continue;
-            }
-
-            results.Add(new FeatureEditResult
-            {
-                Id = group.TargetIds[i],
-                Succeeded = false,
-                Error = new FeatureEditError
-                {
-                    Message = $"WFS-T transaction applied {group.CommittedCount.Value} of {group.TargetIds.Count} operations without per-feature receipts.",
-                },
-            });
-        }
-
-        return results;
-    }
-
-    private static FeatureEditResult ToFeatureEditResult(WfsTransactionOperationReceipt receipt, string? id)
-    {
-        var succeeded = receipt.CommitState == WfsTransactionCommitState.Committed;
-        return new FeatureEditResult
-        {
-            Id = id,
-            Succeeded = succeeded,
-            Error = succeeded ? null : new FeatureEditError { Message = receipt.ErrorMessage ?? "WFS-T operation failed." },
-        };
     }
 }

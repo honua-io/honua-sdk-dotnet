@@ -1,9 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions;
 using System.Net;
 using Honua.Sdk.Geometry.Vector;
-using Honua.Sdk.OgcFeatures.Exceptions;
 using Honua.Sdk.OgcFeatures.Models;
 using Honua.Sdk.OgcFeatures.Tests.Fixtures;
 using NetTopologySuite.Geometries;
@@ -92,7 +92,7 @@ public sealed class OgcFeaturesVectorPayloadTests
     public async Task GetItemsVectorAsync_NonHonuaClientFailure_ThrowsHonuaException()
     {
         // A non-Honua IHonuaOgcFeaturesClient takes the extension's fallback branch. A failed
-        // response must surface as a HonuaOgcFeaturesException (mapped from RFC 7807 Problem
+        // response must surface as a HonuaHttpException (mapped from RFC 7807 Problem
         // Details) so callers can catch(HonuaException) uniformly — not a raw HttpRequestException.
         const string problem = """
             {
@@ -107,13 +107,28 @@ public sealed class OgcFeaturesVectorPayloadTests
             Content = new StringContent(problem, System.Text.Encoding.UTF8, "application/problem+json")
         });
 
-        var ex = await Assert.ThrowsAsync<HonuaOgcFeaturesException>(
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(
             () => client.GetItemsVectorAsync("parks"));
 
         // Catchable as the shared base type, with Problem Details preserved.
         Assert.IsAssignableFrom<Honua.Sdk.Abstractions.HonuaException>(ex);
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
-        Assert.Equal("No collection named 'parks'.", ex.ProblemDetail);
+        Assert.Equal("No collection named 'parks'.", ex.ProblemDetails?.Detail);
+    }
+
+    [Fact]
+    public async Task GetItemsVectorAsync_GenericClient_PageOverItsLimit_IsRefused()
+    {
+        const string page = """{"type":"FeatureCollection","features":[]}""";
+        using var client = new FakeOgcFeaturesClient(new HttpResponseMessage
+        {
+            Content = new StringContent(page, System.Text.Encoding.UTF8, "application/geo+json"),
+        })
+        { MaxResponseBytes = page.Length - 1 };
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsVectorAsync("parks"));
+
+        Assert.Equal("response_too_large", failure.FailureReceipt.Code);
     }
 
     /// <summary>
@@ -122,6 +137,8 @@ public sealed class OgcFeaturesVectorPayloadTests
     /// </summary>
     private sealed class FakeOgcFeaturesClient(HttpResponseMessage rawResponse) : IHonuaOgcFeaturesClient, IDisposable
     {
+        public long MaxResponseBytes { get; init; } = 64L * 1024 * 1024;
+
         public void Dispose() => rawResponse.Dispose();
 
         public Task<HttpResponseMessage> GetItemsRawAsync(
@@ -151,5 +168,64 @@ public sealed class OgcFeaturesVectorPayloadTests
 
         public IAsyncEnumerable<OgcFeatureCollection> GetItemsPagesAsync(string collectionId, OgcItemsParams? query = null, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
+    }
+
+    [Theory]
+    [InlineData("urn:ogc:def:crs:EPSG::4326", null)]
+    [InlineData("http://www.opengis.net/def/crs/EPSG/0/4326", null)]
+    [InlineData("urn:ogc:def:crs:EPSG::4326", " ")]
+    [InlineData(null, "<http://www.opengis.net/def/crs/EPSG/0/4326>")]
+    public async Task GetItemsVectorAsync_GeoJsonInLatitudeFirstCrs_ReturnsLongitudeLatitude(string? requestedCrs, string? contentCrs)
+    {
+        var client = TestHelpers.CreateOgcFeaturesClient(_ =>
+        {
+            var response = TestHelpers.CreateRawJsonResponse("""
+                {
+                  "type": "FeatureCollection",
+                  "features": [
+                    { "type": "Feature", "id": "1", "properties": {}, "geometry": { "type": "Point", "coordinates": [21.293, -157.861] } }
+                  ]
+                }
+                """);
+            if (contentCrs is not null)
+            {
+                response.Headers.Add("Content-Crs", contentCrs);
+            }
+
+            return Task.FromResult(response);
+        });
+
+        var result = await client.GetItemsVectorAsync("parks", new OgcItemsParams { Crs = requestedCrs });
+
+        Assert.Equal(new Coordinate(-157.861, 21.293), Assert.Single(result.Features).Geometry!.Coordinate);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task GetItemsVectorAsync_LastGmlPage_ReportsNoMoreResults(int offset, bool expected)
+    {
+        var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(TestHelpers.CreateRawJsonResponse("""
+            <wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:app="urn:app" numberMatched="3" numberReturned="1"><wfs:member><app:Feature gml:id="1"/></wfs:member></wfs:FeatureCollection>
+            """)));
+
+        var result = await client.GetItemsVectorAsync("parks", new OgcItemsParams { Offset = offset }, VectorPayloadFormat.Gml);
+
+        Assert.Equal(expected, result.HasMoreResults);
+    }
+
+    [Theory]
+    [InlineData("<gml:FeatureCollection")]
+    [InlineData("""<gml:FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:h="urn:h"><gml:featureMember><h:p><h:g><gml:Point><gml:pos>one two</gml:pos></gml:Point></h:g></h:p></gml:featureMember></gml:FeatureCollection>""")]
+    public async Task GetItemsVectorAsync_MalformedGml_RaisesTheSharedFailure(string gml)
+    {
+        var client = TestHelpers.CreateOgcFeaturesClient(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(gml, System.Text.Encoding.UTF8, "application/gml+xml"),
+        }));
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetItemsVectorAsync("parks", format: VectorPayloadFormat.Gml));
+
+        Assert.Equal(HonuaFailureKind.InvalidResponse, failure.FailureKind);
     }
 }

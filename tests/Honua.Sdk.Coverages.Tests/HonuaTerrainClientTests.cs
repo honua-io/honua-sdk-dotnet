@@ -103,7 +103,7 @@ public sealed class HonuaTerrainClientTests
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://honua.example") };
         var client = new HonuaTerrainClient(http);
 
-        var ex = await Assert.ThrowsAsync<HonuaCoveragesException>(() => client.GetTerrainRgbMetadataAsync("missing"));
+        var ex = await Assert.ThrowsAsync<HonuaHttpException>(() => client.GetTerrainRgbMetadataAsync("missing"));
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
         Assert.Contains("Dataset missing", ex.Message, StringComparison.Ordinal);
     }

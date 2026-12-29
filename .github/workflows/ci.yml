@@ -67,13 +67,19 @@ jobs:
         # matching what's actually committed.
         run: |
           python3 scripts/generate-sdk-coverage.py --check --summary "${GITHUB_STEP_SUMMARY}"
+          (cd tests/Honua.Sdk.Abstractions.Tests/Fixtures/sdk-contract && sha256sum --check behavior.v1.sha256)
+          python3 scripts/generate-sdk-certification.py --ledger contracts/sdk-certification.v1.json
+          printf '%s\n' "$GITHUB_SHA" > contracts/source-revision.txt
 
-      - name: Upload sdk-coverage.v1.json artifact
+      - name: Upload SDK source ledgers
         if: github.ref == 'refs/heads/trunk' && github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdk-coverage-v1
-          path: contracts/sdk-coverage.v1.json
+          path: |
+            contracts/sdk-coverage.v1.json
+            contracts/sdk-certification.v1.json
+            contracts/source-revision.txt
           if-no-files-found: error
 
   security-audit:
@@ -143,7 +149,7 @@ jobs:
   code-coverage:
     name: Code Coverage
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -167,6 +173,9 @@ jobs:
       - name: Configure GitHub Packages
         run: dotnet nuget update source github-honua --username "${{ github.actor }}" --password "${{ secrets.GITHUB_TOKEN }}" --store-password-in-clear-text
 
+      - name: Check whitespace
+        run: dotnet format whitespace . --folder --verify-no-changes
+
       - name: Restore + Build
         run: dotnet build Honua.Sdk.sln --configuration Release /p:TreatWarningsAsErrors=true
 
@@ -175,10 +184,21 @@ jobs:
           dotnet test Honua.Sdk.sln \
             --configuration Release \
             --no-build \
+            --filter "Category!=BrowserRuntime" \
             --collect:"XPlat Code Coverage" \
             --settings ./coverlet.runsettings \
             --results-directory ./coverage \
             --logger "trx;LogFilePrefix=coverage-results"
+          python3 scripts/check-executed-tests.py --minimum 1 ./coverage/*.trx
+
+      - name: Test a fresh installation of the candidate NuGet packages
+        run: |
+          candidates="$(mktemp -d)"
+          while IFS='|' read -r project package; do
+            [[ "$package" == Honua.Sdk.Cli ]] && continue
+            dotnet pack "$project" --no-build -c Release -o "$candidates"
+          done < <(grep -Ev '^[[:space:]]*(#|$)' eng/shipped-packages.txt)
+          bash scripts/validate-installed-package.sh "$candidates"
 
       - name: Install ReportGenerator
         run: dotnet tool update --global dotnet-reportgenerator-globaltool
@@ -225,37 +245,10 @@ jobs:
           path: ./coverage/report
           if-no-files-found: warn
 
-  api-compat:
-    name: API Compatibility
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-
-      - name: Pin and verify SDK workload tuple
-        shell: bash
-        run: python3 scripts/ci/prepare-dotnet-toolchain.py
-
-      - name: Configure GitHub Packages
-        run: dotnet nuget update source github-honua --username "${{ github.actor }}" --password "${{ secrets.GITHUB_TOKEN }}" --store-password-in-clear-text
-
-      - name: Validate package API compatibility
-        env:
-          HONUA_API_COMPAT_BASE_REF: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
-        run: scripts/validate-api-compat.sh
-
   dotnet-sdk:
     # Matrix replacement for the previously-duplicated dotnet-<package>-sdk
-    # jobs. Each matrix leg builds one shipped SDK package (14 sub-packages,
-    # the Honua.Sdk meta, plus the separate CLI tool) under strict release
-    # flags and, when present, runs its dedicated test project. The strict flag set
+    # jobs. Each leg builds a shipped package under strict release flags
+    # and, when present, runs its dedicated test project. The strict flag set
     # (TreatWarningsAsErrors=true / EnforceCodeStyleInBuild=true / Release) is
     # preserved verbatim. fail-fast is disabled so one package's failure does
     # not mask the others -- we want to see every red leg in a single run.
@@ -316,12 +309,6 @@ jobs:
             src: src/Honua.Sdk.Offline/Honua.Sdk.Offline.csproj
             tests:
               - tests/Honua.Sdk.Offline.Tests/Honua.Sdk.Offline.Tests.csproj
-          # Console Studio analysis-report read client. Report DTOs live in
-          # Honua.Sdk.Abstractions; this package ships the HTTP client.
-          - label: Studio
-            src: src/Honua.Sdk.Studio/Honua.Sdk.Studio.csproj
-            tests:
-              - tests/Honua.Sdk.Studio.Tests/Honua.Sdk.Studio.Tests.csproj
           # Console Share access/public-link/embed-token client. Share DTOs live
           # in Honua.Sdk.Abstractions; this package ships the HTTP client.
           - label: ConsoleShare
@@ -383,8 +370,8 @@ jobs:
           # iterate without splitting on whitespace inside project paths.
           mapfile -t tests < <(python3 -c "import json,sys; [print(p) for p in json.loads(sys.argv[1])]" "${TESTS_JSON}")
           for test_proj in "${tests[@]}"; do
-            echo "::group::dotnet test ${test_proj}"
-            dotnet test "${test_proj}" --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+            echo "::group::${test_proj}"
+            scripts/run-tests.sh "${test_proj}" --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
             echo "::endgroup::"
           done
 
@@ -420,9 +407,7 @@ jobs:
         run: pwsh tests/Honua.Sdk.BrowserSmoke.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
 
       - name: Run browser runtime validation
-        env:
-          HONUA_BROWSER_RUNTIME_SMOKE: "true"
-        run: dotnet test tests/Honua.Sdk.BrowserSmoke.Tests/Honua.Sdk.BrowserSmoke.Tests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"
+        run: scripts/run-tests.sh tests/Honua.Sdk.BrowserSmoke.Tests/Honua.Sdk.BrowserSmoke.Tests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"
 
   dotnet-admin-bootstrap-sample:
     name: Admin Bootstrap Sample
@@ -444,9 +429,6 @@ jobs:
       - name: Build spec plan apply sample
         run: dotnet build examples/SpecPlanApplyConsole/SpecPlanApplyConsole.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
-      - name: Build studio analysis report sample
-        run: dotnet build examples/StudioAnalysisReportConsole/StudioAnalysisReportConsole.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
-
       - name: Build realtime worker sample
         run: dotnet build examples/RealtimeWorker/RealtimeWorker.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
@@ -466,7 +448,73 @@ jobs:
         run: dotnet build examples/FieldDataCollection/FieldDataCollection.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Test canonical sample workflow
-        run: dotnet test tests/AdminBootstrapConsole.Tests/AdminBootstrapConsole.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+        run: scripts/run-tests.sh tests/AdminBootstrapConsole.Tests/AdminBootstrapConsole.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
 
       - name: Test deterministic demo suite
-        run: dotnet test tests/DemoSuite.Tests/DemoSuite.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+        run: scripts/run-tests.sh tests/DemoSuite.Tests/DemoSuite.Tests.csproj --configuration Release /p:TreatWarningsAsErrors=true /p:EnforceCodeStyleInBuild=true
+
+  certification-pins:
+    name: Certification Pins
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      attestations: read
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Verify a changed pin against nuget.org and honua-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The first parent is trunk, both for a pull request's merge commit and for a push.
+          if git diff --quiet HEAD~1 HEAD -- certification/candidate-pins.json; then
+            echo "certification/candidate-pins.json is unchanged."
+            exit 0
+          fi
+          python3 scripts/prepare-installed-package-certification.py --pins certification/candidate-pins.json --check
+
+  merge-gate:
+    # The one check to require for merge. It needs every job above, then waits for the jobs of
+    # the other workflows that .github/merge-gate.v1.json names. A job that failed, was skipped
+    # or never ran fails it. It always runs, because GitHub counts a skipped check as passed.
+    name: Merge Gate
+    needs:
+      - workflow-validation
+      - sdk-coverage
+      - security-audit
+      - code-coverage
+      - dotnet-sdk
+      - browser-wasm-smoke
+      - dotnet-admin-bootstrap-sample
+      - certification-pins
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require a healthy nightly run or its fix
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: python3 scripts/ci/merge_gate.py nightly --pull-request "${PULL_REQUEST}"
+
+      - name: Require every gating job
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: python3 scripts/ci/merge_gate.py jobs --commit "${COMMIT}" --event "${EVENT}"

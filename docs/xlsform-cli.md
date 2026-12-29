@@ -24,8 +24,23 @@ Field expressions can read a field with `$fieldId` or `${fieldId}`. The evaluato
 accepts numbers, single- or double-quoted strings, booleans and null. It supports
 arithmetic, comparisons, logical operators and functions such as `selected()`.
 A malformed expression, unknown function or type mismatch returns null with a
-diagnostic. The date helpers `today()` and `now()` read the current clock.
-Supply a fixed date as a field value when a repeatable result is required.
+diagnostic, and `FormValidator` reports a rule it cannot evaluate as a
+validation error. Rules in a repeat row can also read the answers of the record.
+
+`today()` returns the calendar date and `now()` the current instant. Dates and
+times compare as moments, whatever their text form. By default the system clock
+and its local time zone apply. Pass `ExpressionEvaluationOptions` to choose both:
+
+```csharp
+using Honua.Sdk.Field.Forms;
+using Honua.Sdk.Field.Forms.Expressions;
+
+var options = new ExpressionEvaluationOptions
+{
+    TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific/Honolulu"),
+};
+var result = FormValidator.Validate(form, record, options);
+```
 
 ## Server commands
 
@@ -44,7 +59,7 @@ honua forms import inspection.xlsx --service parcels --layer 0
 ```
 
 The command posts the workbook to
-`POST /api/v1/admin/forms/packages/import?serviceId=<id>&layerId=<id>` as the
+`POST /api/v1/admin/forms/import?serviceId=<id>&layerId=<id>` as the
 multipart part `file`. Questions bind to the layer attribute of the same name.
 On success it prints the new draft and exits 0:
 
@@ -72,7 +87,7 @@ honua forms export inspection -o inspection.xlsx
 ```
 
 The command downloads the current published version from
-`GET /api/v1/admin/forms/packages/{formId}/export`. Without `-o` it writes
+`GET /api/v1/admin/forms/{formId}/export`. Without `-o` it writes
 `<formId>.xlsx` in the current directory, with control characters, `.`, `/`
 and `\` in the id replaced by `_`. A response that is not an XLSX workbook (for example a proxy
 sign-in page) is not saved and exits 1. A form that uses behavior XLSForm

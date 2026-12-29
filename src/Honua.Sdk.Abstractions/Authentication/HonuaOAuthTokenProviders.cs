@@ -1,6 +1,7 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -37,9 +38,7 @@ public sealed class HonuaOAuthClientCredentialsTokenProviderOptions
     /// </summary>
     public string? Audience { get; init; }
 
-    /// <summary>
-    /// Token refresh skew applied before expiration. Defaults to five minutes.
-    /// </summary>
+    /// <summary>Time before its expiry at which a token is replaced, at most half of its life. Defaults to five minutes.</summary>
     public TimeSpan RefreshSkew { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
@@ -99,9 +98,7 @@ public sealed class HonuaOAuthAuthorizationCodeTokenProviderOptions
     /// </summary>
     public string? Audience { get; init; }
 
-    /// <summary>
-    /// Token refresh skew applied before expiration. Defaults to five minutes.
-    /// </summary>
+    /// <summary>Time before its expiry at which a token is replaced, at most half of its life. Defaults to five minutes.</summary>
     public TimeSpan RefreshSkew { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
@@ -281,7 +278,7 @@ internal sealed class HonuaOAuthTokenCache(
     TimeSpan refreshSkew)
 {
     private readonly object _syncRoot = new();
-    private readonly Dictionary<string, HonuaAccessToken> _cachedTokens = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CachedToken> _cachedTokens = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Task<HonuaAccessToken?>> _refreshTasks = new(StringComparer.Ordinal);
 
     public ValueTask<HonuaAccessToken?> GetAccessTokenAsync(
@@ -308,9 +305,9 @@ internal sealed class HonuaOAuthTokenCache(
         lock (_syncRoot)
         {
             if (_cachedTokens.TryGetValue(cacheKey, out var cachedToken) &&
-                cachedToken.IsUsable(DateTimeOffset.UtcNow, refreshSkew))
+                cachedToken.IsUsable(refreshSkew))
             {
-                return ValueTask.FromResult<HonuaAccessToken?>(cachedToken);
+                return ValueTask.FromResult<HonuaAccessToken?>(cachedToken.Token);
             }
         }
 
@@ -334,7 +331,7 @@ internal sealed class HonuaOAuthTokenCache(
     {
         lock (_syncRoot)
         {
-            _cachedTokens[cacheKey] = token;
+            _cachedTokens[cacheKey] = new CachedToken(token, DateTimeOffset.UtcNow);
         }
     }
 
@@ -347,9 +344,9 @@ internal sealed class HonuaOAuthTokenCache(
         lock (_syncRoot)
         {
             if (_cachedTokens.TryGetValue(cacheKey, out var cachedToken) &&
-                cachedToken.IsUsable(DateTimeOffset.UtcNow, refreshSkew))
+                cachedToken.IsUsable(refreshSkew))
             {
-                return cachedToken;
+                return cachedToken.Token;
             }
 
             if (!_refreshTasks.TryGetValue(cacheKey, out var existing) || existing.IsCompleted)
@@ -364,6 +361,19 @@ internal sealed class HonuaOAuthTokenCache(
         }
 
         return await refreshTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private sealed record CachedToken(HonuaAccessToken Token, DateTimeOffset ReceivedAtUtc)
+    {
+        // A token that lives for less time than the skew would never be used twice, so half of its life is the longest skew.
+        public bool IsUsable(TimeSpan refreshSkew)
+        {
+            var halfLife = (Token.ExpiresAtUtc - ReceivedAtUtc) / 2;
+            var effectiveSkew = halfLife is { } h && h < refreshSkew
+                ? (h > TimeSpan.Zero ? h : TimeSpan.Zero)
+                : refreshSkew;
+            return Token.IsUsable(DateTimeOffset.UtcNow, effectiveSkew);
+        }
     }
 }
 
@@ -453,15 +463,37 @@ internal static class HonuaOAuthTokenEndpoint
         {
             Content = new FormUrlEncodedContent(parameters)
         };
+        request.MarkRead();
+        request.StartSignIn();
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        using var response = await httpClient.SendOrFailAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = await BoundedHttpContentReader.ReadResponseStringAsync(response, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw CreateRefusal(response, body);
+        }
 
-        using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var document = await JsonDocument.ParseAsync(responseStream, default, cancellationToken).ConfigureAwait(false);
-        return HonuaOAuthTokenEndpointResponse.Parse(document.RootElement, DateTimeOffset.UtcNow);
+        return ReadToken(body);
     }
+
+    // The body and the parser's message can repeat a token, so neither leaves this method.
+    private static HonuaOAuthTokenEndpointResponse ReadToken(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return HonuaOAuthTokenEndpointResponse.Parse(document.RootElement, DateTimeOffset.UtcNow);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+        {
+            throw HonuaResponseReader.Default.Invalid("The OAuth token endpoint response is not readable.");
+        }
+    }
+
+    private static HonuaHttpException CreateRefusal(HttpResponseMessage response, string body) => new(
+        $"The OAuth token endpoint refused the request: HTTP {(int)response.StatusCode} {response.ReasonPhrase}.",
+        HonuaHttpFailure.FromResponse(response, body) with { ResponseBody = null });
 }
 
 internal sealed class HonuaOAuthTokenEndpointResponse
@@ -481,7 +513,7 @@ internal sealed class HonuaOAuthTokenEndpointResponse
         var accessToken = ReadString(root, "access_token");
         if (string.IsNullOrWhiteSpace(accessToken))
         {
-            throw new InvalidOperationException("OAuth token endpoint response did not include an access token.");
+            throw HonuaResponseReader.Default.Invalid("OAuth token endpoint response did not include an access token.");
         }
 
         var tokenType = ReadString(root, "token_type");
@@ -494,11 +526,28 @@ internal sealed class HonuaOAuthTokenEndpointResponse
             {
                 Token = accessToken,
                 TokenType = string.IsNullOrWhiteSpace(tokenType) ? "Bearer" : tokenType,
-                ExpiresAtUtc = expiresIn.HasValue ? utcNow.AddSeconds(expiresIn.Value) : null,
+                ExpiresAtUtc = ResolveExpiresAtUtc(utcNow, expiresIn),
                 Scopes = SplitScope(scope),
                 Audience = audience
             },
             ReadString(root, "refresh_token"));
+    }
+
+    private static DateTimeOffset? ResolveExpiresAtUtc(DateTimeOffset utcNow, double? expiresIn)
+    {
+        if (expiresIn is not { } seconds || !double.IsFinite(seconds))
+        {
+            return null;
+        }
+
+        if (seconds >= (DateTimeOffset.MaxValue - utcNow).TotalSeconds)
+        {
+            return DateTimeOffset.MaxValue;
+        }
+
+        return seconds <= (DateTimeOffset.MinValue - utcNow).TotalSeconds
+            ? DateTimeOffset.MinValue
+            : utcNow.AddSeconds(seconds);
     }
 
     private static string? ReadString(JsonElement root, string propertyName)

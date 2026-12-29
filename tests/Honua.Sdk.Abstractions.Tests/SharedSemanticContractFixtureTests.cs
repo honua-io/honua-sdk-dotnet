@@ -92,7 +92,7 @@ public sealed class SharedSemanticContractFixtureTests
             if (scenario.SourceDescriptor is { } descriptor)
             {
                 Assert.Equal(scenario.Protocol, descriptor.Protocol);
-                foreach (var capability in descriptor.Capabilities)
+                foreach (var capability in descriptor.Capabilities!)
                 {
                     Assert.Contains(capability, FeatureCapabilities.All);
                 }

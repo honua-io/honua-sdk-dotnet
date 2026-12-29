@@ -27,13 +27,17 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o => { HonuaWfsClientOptions.ValidateBaseAddress(o.BaseAddress);
-        HonuaWfsClientOptions.ValidateTimeout(o.Timeout); });
+        var snapshot = HonuaOptionsRegistration.CaptureAndRegister(services, configure, static o =>
+        {
+            HonuaWfsClientOptions.ValidateBaseAddress(o.BaseAddress);
+            HonuaWfsClientOptions.ValidateTimeout(o.Timeout);
+            HonuaWfsClientOptions.ValidateSizeLimits(o);
+        });
+        HonuaOptionsRegistration.RegisterOrigin<HonuaWfsClientOptions>(services, nameof(IHonuaWfsClient));
         var httpBuilder = services.AddHttpClient<HonuaWfsClient>((sp, client) =>
         {
             var options = sp.GetRequiredService<IOptions<HonuaWfsClientOptions>>().Value;
             client.BaseAddress = options.BaseAddress;
-            client.Timeout = Honua.Sdk.Abstractions.HonuaResilienceTimeouts.HttpClientTimeout(options.Timeout, options.EnableRetry);
         })
         .AddHttpMessageHandler(sp => new HonuaAuthHandler<HonuaWfsClientOptions>(sp.GetRequiredService<IOptions<HonuaWfsClientOptions>>().Value, "wfs", HonuaWfsClientOptions.ValidateBaseAddress));
         services.AddTransient<IHonuaWfsClient>(sp => sp.GetRequiredService<HonuaWfsClient>());

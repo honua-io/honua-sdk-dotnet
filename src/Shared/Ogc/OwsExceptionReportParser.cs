@@ -22,7 +22,7 @@ internal static class OwsExceptionReportParser
 
         try
         {
-            var root = XDocument.Parse(body).Root;
+            var root = SafeXml.Parse(body).Root;
             return root is null || root.Name.LocalName != "ExceptionReport"
                 ? null
                 : ParseExceptionElement(root);

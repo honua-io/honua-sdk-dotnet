@@ -113,7 +113,9 @@ var featureInfo = await wmsClient.GetFeatureInfoAsync(
     cancellationToken);
 ```
 
-OGC `ServiceExceptionReport` payloads raise `HonuaWmsException` with `ExceptionCode`.
+Set `Styles`, `Time` and `CqlFilter` to the values of the map, so that the answer is about what the map shows.
+
+OGC `ServiceExceptionReport` payloads raise `HonuaOwsException` with `ExceptionCode`.
 
 ## OGC WMTS 1.0.0 (`IHonuaWmtsClient`)
 
@@ -137,7 +139,7 @@ var tile = await wmtsClient.GetTileAsync(
     cancellationToken);
 ```
 
-OGC OWS exception reports raise `HonuaWmtsException` with `ExceptionCode` and `Locator`.
+OGC OWS exception reports raise `HonuaOwsException` with `ExceptionCode` and `Locator`.
 
 ## Runnable Sample
 

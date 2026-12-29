@@ -51,7 +51,7 @@ public sealed class MappedCsvExportTests
             ("record_id", "ID"),
             ("count", "Qty"));
 
-        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [Record()], mapping));
+        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [Record()], mapping).Content);
 
         Assert.Equal("Asset,ID,Qty", lines[0]);
         Assert.Equal("\"Bridge, North\",r1,3", lines[1]);
@@ -65,7 +65,7 @@ public sealed class MappedCsvExportTests
             ("longitude", "lon"),
             ("status", "state"));
 
-        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [Record()], mapping));
+        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [Record()], mapping).Content);
 
         Assert.Equal("lat,lon,state", lines[0]);
         Assert.Equal("45.5,-122.6,Submitted", lines[1]);
@@ -76,7 +76,7 @@ public sealed class MappedCsvExportTests
     {
         var mapping = new ExportFieldMapping([new ExportColumn("tags")]);
 
-        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [Record()], mapping));
+        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [Record()], mapping).Content);
 
         Assert.Equal("tags", lines[0]);
         Assert.Equal("a;b", lines[1]);
@@ -87,7 +87,7 @@ public sealed class MappedCsvExportTests
     {
         var mapping = ExportFieldMapping.Of(("record_id", "id"), ("missing", "Missing"));
 
-        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [Record()], mapping));
+        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [Record()], mapping).Content);
 
         Assert.Equal("id,Missing", lines[0]);
         Assert.Equal("r1,", lines[1]);
@@ -98,7 +98,7 @@ public sealed class MappedCsvExportTests
     {
         var mapping = ExportFieldMapping.Of(("record_id", "id"), ("name", "Name"));
 
-        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [], mapping));
+        var lines = Lines(RecordExporter.ToMappedCsv(Form(), [], mapping).Content);
 
         Assert.Single(lines);
         Assert.Equal("id,Name", lines[0]);

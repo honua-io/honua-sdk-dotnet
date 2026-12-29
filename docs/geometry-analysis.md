@@ -37,6 +37,48 @@ All types live in `Honua.Sdk.Geometry`. See the
 | `GrpcGeometryConverter` | Deprecated in `Honua.Sdk.Geometry` (scheduled for removal in 6.0.0); use `Honua.Sdk.Grpc.GrpcGeometryConverter` for NTS / gRPC `Geometry` conversion. |
 | `GeographicBoundingBox` | Validated `(west, south, east, north)` envelope for catalog payloads. |
 
+## CRS names and axis order
+
+Every client reads CRS names through `HonuaSpatialReference.Parse`, which accepts
+`4326`, `EPSG:4326`, `urn:ogc:def:crs:EPSG::4326`,
+`http://www.opengis.net/def/crs/EPSG/0/4326`, `CRS84`, and WKT. A compound URN
+or URI, such as `urn:ogc:def:crs,crs:EPSG::4326,crs:EPSG::5773`, is read as its
+horizontal CRS and its vertical code. The second part must be a vertical CRS. Web Mercator aliases such as `102100` mean
+EPSG:3857. A name it cannot read throws an exception that repeats the name, and no
+request is sent.
+
+The form of the name decides the axis order:
+
+- A URN or `/def/crs/` URI follows the authority. For EPSG:4326 and most other
+  geographic CRSs, latitude comes first. For some projected CRSs, such as
+  EPSG:3006 and EPSG:3035, northing comes first.
+- A short code, `CRS84`, or WKT puts longitude or easting first. WMS 1.3.0 is the exception:
+  `EPSG:4326` there means latitude first, and `CRS:84` means longitude first.
+
+In GML, positions are read by the nearest `srsName` around them. A geometry whose
+parts name different CRSs or axis orders throws `FormatException`.
+
+The extent of a feature set that crosses the antimeridian continues past 180 degrees, for example from 177 to 182.
+`VectorPayloadQuery.Bounds` accepts such bounds when the file states a geographic CRS, and for GeoJSON.
+
+GML does not state the type of a property. A property that holds text in one feature is text in every feature,
+also when it is nested in another property.
+
+The GML and FlatGeobuf readers return straight geometries. A curve becomes a line string, and a circular arc in it
+becomes straight lines of at most two degrees of the circle. A surface becomes a polygon, or a multi polygon when it
+has several patches. Solids, other kinds of curve segments and patches, and GML members that are only a reference
+throw `NotSupportedException` with the name of the element.
+
+Geometries that the SDK returns always hold longitude or easting in X and latitude or
+northing in Y. Shared queries (`FeatureQueryRequest`) and raster windows also take
+longitude or easting first, so EPSG:4326 is sent as CRS84 to OGC services. Raster
+windows and WFS bounding boxes are sent in the order of the CRS. State the `Crs` of a WFS box: without
+one, the server reads the numbers in the order of the layer's own CRS. An OGC API Features or
+WFS query may ask for any other `OutputCrs` that puts latitude or northing first, and
+returns longitude or easting first. The native `GetFeaturesRequest.SrsName` takes such a CRS only as a URN or URI,
+because a GML response keeps its order. An OGC API Features bounding box and a WFS edit in
+such a CRS throw `NotSupportedException`.
+
 ## Planar analysis
 
 `HonuaPlanarGeometryAnalyzer` is the entry point for every planar
@@ -46,10 +88,11 @@ analysis SR to project into before computing, and the transformer to use.
 
 Measurements (`MeasureDistance`, `MeasureLength`, `MeasureArea`, `Buffer`,
 `Simplify`, `FindNearestPoints`, `FindNearestVertex`) require a planar
-coordinate space. If the geometry is in EPSG:4326 and neither
+coordinate space. If the geometry is in a geographic CRS such as EPSG:4326,
+EPSG:4269, or CRS84 (`HonuaSpatialReference.IsGeographic`) and neither
 `AnalysisSpatialReference` nor `AllowGeographicMeasurements` is supplied,
 the analyzer throws `InvalidOperationException`:
-`"Planar measurements on EPSG:4326 coordinates are disabled by default; supply AnalysisSpatialReference for projection or set AllowGeographicMeasurements."`
+`"Planar distances on EPSG:4326 coordinates would be in degrees. Set AnalysisSpatialReference to a projected CRS in metres, such as the UTM zone of the data (for example EPSG:26904), or set AllowGeographicMeasurements to measure in degrees."`
 
 Predicates (`Contains`, `Covers`, `Intersects`, `Overlaps`) and
 non-measurement operations (`GetCentroid`, `GetEnvelope`,
@@ -57,6 +100,11 @@ non-measurement operations (`GetCentroid`, `GetEnvelope`,
 geometries with conflicting known SRIDs and no `AnalysisSpatialReference`
 will throw:
 `"Geometry SRIDs differ ({first} and {second}); supply an analysis spatial reference."`
+
+The SRID of a geometry always applies. `SourceSpatialReference` is only for
+geometries without one. An operation on two geometries throws when one has an
+SRID, the other has none and `SourceSpatialReference` is not set. Two geometries
+without an SRID are taken to be in the same planar coordinates.
 
 Constructive operations that receive an `AnalysisSpatialReference` return
 geometries in that analysis coordinate space. Transform them back with
@@ -66,6 +114,7 @@ geometries in that analysis coordinate space. Transform them back with
 
 ```csharp
 using Honua.Sdk.Geometry;
+using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
 // Build a polygon in WGS84, then project to Web Mercator for measurement.
@@ -105,6 +154,7 @@ Console.WriteLine($"area={areaSquareMeters:F1} m², perim={perimeterMeters:F1} m
 
 ```csharp
 using Honua.Sdk.Geometry;
+using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
 // GeoJSON in, NTS Geometry out.
@@ -129,6 +179,7 @@ string outGeoJson = GeoJsonGeometryConverter.WriteGeometryString(roundTripped);
 
 ```csharp
 using Honua.Sdk.Geometry;
+using NetTopologySuite;
 using NetTopologySuite.Geometries;
 
 var transformer = new HonuaCoordinateTransformer();
@@ -164,11 +215,11 @@ Geometry projected = transformer.Transform(
   or a server-side analysis endpoint. Use the planar analyzer only when
   the coordinate space is appropriate for the operation.
 - Calling `MeasureDistance`/`MeasureLength`/`MeasureArea`/`Buffer` on a
-  geometry whose SRID resolves to EPSG:4326 without supplying
+  geometry whose SRID resolves to a geographic CRS without supplying
   `AnalysisSpatialReference` throws by design. The error string is quoted
-  above; the fix is either to project (`AnalysisSpatialReference =
-  HonuaSpatialReference.WebMercator` for global work, or a local
-  projection for accuracy) or to set `AllowGeographicMeasurements = true`
+  above; the fix is either to project (a UTM zone or another local
+  projection for accurate distances; `HonuaSpatialReference.WebMercator`
+  stretches them away from the equator) or to set `AllowGeographicMeasurements = true`
   when you actually want degree-based math.
 - `FindNearestPoints` and `FindNearestVertex` throw `ArgumentException`
   (`"Geometry must not be empty."`) on an empty `Geometry`. Filter empties

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
 using System.Text.Json;
+using Honua.Sdk.AI.Internal;
 using Honua.Sdk.AI.Models;
 using Honua.Sdk.AI.Safety;
 
@@ -26,7 +27,8 @@ public sealed class HonuaAgentToolRegistry
     }
 
     /// <summary>Creates a registry populated with the built-in Honua agent tools.</summary>
-    public static HonuaAgentToolRegistry CreateDefault() => new(CreateBuiltInSpecs());
+    public static HonuaAgentToolRegistry CreateDefault() =>
+        new(CreateBuiltInSpecs().Select(static spec => spec with { RequiredClients = HonuaToolClients.NamesFor(spec.Name) }));
 
     /// <summary>Registers or replaces a tool specification by name.</summary>
     public void Register(HonuaToolSpec spec)
@@ -79,17 +81,26 @@ public sealed class HonuaAgentToolRegistry
     public IReadOnlyList<JsonElement> ToAnthropicTools(HonuaAgentSafetyPolicy? policy = null)
         => ListTools(policy).Select(static s => s.ToAnthropicTool()).ToArray();
 
-    private static HonuaToolSpec[] CreateBuiltInSpecs() =>
-    [
-        CreateQueryFeaturesSpec(),
-        CreateDescribeLayerSpec(),
-        CreateListScenesSpec(),
-        CreateResolveSceneSpec(),
-        CreatePortalSearchSpec(),
-        CreateListProcessesSpec(),
-        CreateExecuteProcessSpec(),
-        CreateAdminDiagnosticsSpec(),
-    ];
+    private static HonuaToolSpec[] CreateBuiltInSpecs()
+    {
+        var parity = HonuaParityToolSpecs.CreateAll();
+        return
+        [
+            CreateQueryFeaturesSpec(),
+            CreateDescribeLayerSpec(),
+            parity[0],
+            parity[1],
+            parity[2],
+            parity[3],
+            CreateListScenesSpec(),
+            CreateResolveSceneSpec(),
+            CreatePortalSearchSpec(),
+            CreateListProcessesSpec(),
+            CreateExecuteProcessSpec(),
+            parity[4],
+            CreateAdminDiagnosticsSpec(),
+        ];
+    }
 
     private static HonuaToolSpec CreateQueryFeaturesSpec() => new()
     {
@@ -105,13 +116,13 @@ public sealed class HonuaAgentToolRegistry
           "required": ["service_id", "layer_id"],
           "properties": {
             "service_id": { "type": "string", "description": "Feature service identifier." },
-            "layer_id": { "type": "integer", "minimum": 0, "description": "Zero-based numeric layer index within the service." },
+            "layer_id": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Zero-based numeric layer index within the service." },
             "where": { "type": "string", "description": "SQL WHERE predicate (defaults to '1=1')." },
             "fields": { "type": "array", "items": { "type": "string" }, "description": "Field names to return (defaults to ['*'])." },
             "include_geometry": { "type": "boolean", "description": "Include feature geometries in the response (defaults to false)." },
-            "limit": { "type": "integer", "minimum": 1, "description": "Maximum features to return; capped by policy MaxFeatures." },
-            "offset": { "type": "integer", "minimum": 0, "description": "Zero-based record offset for pagination." },
-            "output_crs": { "type": "string", "description": "Optional output coordinate reference system (for example 'EPSG:4326' or numeric WKID)." }
+            "limit": { "type": "integer", "minimum": 1, "description": "Maximum features to return (defaults to policy MaxFeatures; pass an explicit limit for smaller pages)." },
+            "offset": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Zero-based record offset for pagination." },
+            "output_crs": { "type": "string", "description": "Optional output coordinate reference system (for example 'EPSG:4326', or the WKID as text: '4326')." }
           }
         }
         """),
@@ -131,7 +142,7 @@ public sealed class HonuaAgentToolRegistry
           "required": ["service_id", "layer_id"],
           "properties": {
             "service_id": { "type": "string", "description": "FeatureServer service identifier." },
-            "layer_id": { "type": "integer", "minimum": 0, "description": "Zero-based numeric layer index within the service." }
+            "layer_id": { "type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Zero-based numeric layer index within the service." }
           }
         }
         """),
@@ -180,7 +191,7 @@ public sealed class HonuaAgentToolRegistry
     {
         Name = "honua_portal_search",
         Title = "Search sharing catalog",
-        Description = "Search the Honua /sharing/rest catalog using a query string and bounded pagination.",
+        Description = "Search the Honua catalog (/sharing/rest or native catalog discovery) using a query string and bounded pagination.",
         Effect = HonuaToolEffect.Read,
         Tags = ["catalog", "sharing"],
         InputSchema = ParseSchema("""
@@ -190,7 +201,7 @@ public sealed class HonuaAgentToolRegistry
           "required": ["query"],
           "properties": {
             "query": { "type": "string", "description": "Search query expression." },
-            "start": { "type": "integer", "minimum": 1, "description": "1-based start index for pagination." },
+            "start": { "type": "integer", "minimum": 1, "maximum": 2147483647, "description": "1-based start index for pagination." },
             "num": { "type": "integer", "minimum": 1, "description": "Maximum results per page; capped by policy MaxFeatures." }
           }
         }
@@ -223,8 +234,8 @@ public sealed class HonuaAgentToolRegistry
           "properties": {
             "process_id": { "type": "string", "description": "Namespaced server process identifier (for example 'geometry.buffer')." },
             "inputs": { "type": "object", "additionalProperties": true, "description": "Process input arguments matching the process description." },
-            "timeout_seconds": { "type": "number", "minimum": 0.1, "description": "Maximum seconds to wait for job completion (defaults to 120)." },
-            "confirmation_token": { "type": "string", "description": "Host-issued confirmation token when required by policy." }
+            "timeout_seconds": { "type": "number", "minimum": 0.1, "maximum": 86400, "description": "Maximum seconds to wait for job completion (defaults to 120)." },
+            "confirmation_token": { "type": "string", "description": "Token that the host issued for this one call, when its confirmation asks for one." }
           }
         }
         """),
@@ -242,7 +253,7 @@ public sealed class HonuaAgentToolRegistry
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "limit": { "type": "integer", "minimum": 1, "description": "Maximum recent errors to include (defaults to 25; capped by policy MaxFeatures)." }
+            "limit": { "type": "integer", "minimum": 1, "description": "Maximum recent errors to include (defaults to 25; capped by policy MaxFeatures). Findings are capped separately by policy MaxFeatures; check metadata.appliedLimits for which list(s) were truncated." }
           }
         }
         """),

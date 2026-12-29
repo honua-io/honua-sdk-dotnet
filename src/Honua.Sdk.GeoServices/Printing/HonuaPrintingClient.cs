@@ -1,10 +1,10 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using Honua.Sdk.Abstractions.Http;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Honua.Sdk.Abstractions;
-using Honua.Sdk.Abstractions.Http;
 using Honua.Sdk.GeoServices.FeatureServer.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -54,7 +54,7 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         _http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxResponseBytes, 0L);
 
-        var escapedServiceId = PrintingRequestHelpers.EscapeServicePath(serviceId);
+        var escapedServiceId = GeoServicesHttp.EscapeServicePath(serviceId);
         _taskBasePath = $"/rest/services/{escapedServiceId}/GPServer/{ExportTaskSegment}";
         _templatesTaskPath = $"/rest/services/{escapedServiceId}/GPServer/{TemplatesTaskSegment}/execute";
         _maxResponseBytes = maxResponseBytes;
@@ -64,20 +64,20 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
     public async Task<PrintServiceInfo> GetServiceInfoAsync(CancellationToken cancellationToken = default)
     {
         var body = await GetJsonStringAsync(_taskBasePath, cancellationToken).ConfigureAwait(false);
-        return PrintingRequestHelpers.DeserializeOrThrow(
+        return GeoServicesHttp.Json.Read(
             body,
             PrintingJsonContext.Default.PrintServiceInfo,
-            "print service metadata");
+            "PrintingTools print service metadata");
     }
 
     /// <summary>Lists available layout templates from <c>Get Layout Templates Info Task/execute</c>.</summary>
     public async Task<IReadOnlyList<PrintLayoutTemplateInfo>> ListTemplatesAsync(CancellationToken cancellationToken = default)
     {
         var body = await GetJsonStringAsync(_templatesTaskPath, cancellationToken).ConfigureAwait(false);
-        var wire = PrintingRequestHelpers.DeserializeOrThrow(
+        var wire = GeoServicesHttp.Json.Read(
             body,
             PrintingJsonContext.Default.PrintTemplatesWireResponse,
-            "layout templates");
+            "PrintingTools layout templates");
         var entry = wire.Results?.FirstOrDefault(r =>
                 string.Equals(r.ParamName, "Output_JSON", StringComparison.OrdinalIgnoreCase))
             ?? wire.Results?.FirstOrDefault();
@@ -90,11 +90,13 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         CancellationToken cancellationToken = default)
     {
         var parameters = PrintingRequestHelpers.BuildExportFormParameters(request, responseFormat: "json");
-        var body = await PostFormJsonAsync($"{_taskBasePath}/execute", parameters, cancellationToken).ConfigureAwait(false);
-        var wire = PrintingRequestHelpers.DeserializeOrThrow(
+        using var requestMessage = CreateFormPost($"{_taskBasePath}/execute", parameters);
+        requestMessage.MarkRead();
+        var body = await SendForJsonAsync(requestMessage, cancellationToken).ConfigureAwait(false);
+        var wire = GeoServicesHttp.Json.Read(
             body,
             PrintingJsonContext.Default.PrintExecuteWireResponse,
-            "print export result");
+            "PrintingTools print export result");
         return new PrintExportResult
         {
             Results = wire.Results?.Select(PrintingRequestHelpers.ToOutputParameter).ToArray() ?? [],
@@ -111,11 +113,8 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         var maxBytes = ResolveMaxBytes(request.MaxResponseBytes);
         var parameters = PrintingRequestHelpers.BuildExportFormParameters(request, responseFormat: null);
 
-        using var content = new FormUrlEncodedContent(parameters);
-        using var requestMessage = new HttpRequestMessage(HttpMethod.Post, GeoServicesHttp.CreateRequestUri($"{_taskBasePath}/execute"))
-        {
-            Content = content,
-        };
+        using var requestMessage = CreateFormPost($"{_taskBasePath}/execute", parameters);
+        requestMessage.MarkRead();
         return await SendForBinaryFileAsync(requestMessage, maxBytes, cancellationToken).ConfigureAwait(false);
     }
 
@@ -125,11 +124,12 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         CancellationToken cancellationToken = default)
     {
         var parameters = PrintingRequestHelpers.BuildExportFormParameters(request, responseFormat: null);
-        var body = await PostFormJsonAsync($"{_taskBasePath}/submitJob", parameters, cancellationToken).ConfigureAwait(false);
-        return PrintingRequestHelpers.DeserializeOrThrow(
+        using var requestMessage = CreateFormPost($"{_taskBasePath}/submitJob", parameters);
+        var body = await SendForJsonAsync(requestMessage, cancellationToken).ConfigureAwait(false);
+        return GeoServicesHttp.WriteJson.Read(
             body,
             PrintingJsonContext.Default.PrintJobSubmission,
-            "print job submission");
+            "PrintingTools print job submission");
     }
 
     /// <summary>Fetches the current status snapshot for an asynchronous print job via <c>GET .../jobs/{jobId}</c>.</summary>
@@ -139,10 +139,10 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
     {
         var escapedJobId = HonuaPathSegment.Escape(jobId, nameof(jobId));
         var body = await GetJsonStringAsync($"{_taskBasePath}/jobs/{escapedJobId}", cancellationToken).ConfigureAwait(false);
-        var wire = PrintingRequestHelpers.DeserializeOrThrow(
+        var wire = GeoServicesHttp.Json.Read(
             body,
             PrintingJsonContext.Default.PrintJobStatusWireResponse,
-            "print job status");
+            "PrintingTools print job status");
         PrintJobResultRefWire? outputRef = null;
         wire.Results?.TryGetValue(OutputFileParamName, out outputRef);
         return new PrintJobStatus
@@ -162,10 +162,10 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         var escapedJobId = HonuaPathSegment.Escape(jobId, nameof(jobId));
         var path = $"{_taskBasePath}/jobs/{escapedJobId}/results/{OutputFileParamName}";
         var body = await GetJsonStringAsync(path, cancellationToken).ConfigureAwait(false);
-        var wire = PrintingRequestHelpers.DeserializeOrThrow(
+        var wire = GeoServicesHttp.Json.Read(
             body,
             PrintingJsonContext.Default.PrintResultWire,
-            "print job result");
+            "PrintingTools print job result");
         return PrintingRequestHelpers.ToOutputParameter(wire);
     }
 
@@ -197,11 +197,9 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
                 await Task.Delay(options.PollInterval, linkedCts.Token).ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new HonuaFeatureServerException(
-                System.Net.HttpStatusCode.RequestTimeout,
-                $"Print job '{jobId}' did not complete within the configured polling budget.");
+            throw PrintingRequestHelpers.WaitExpired(jobId, ex);
         }
     }
 
@@ -240,29 +238,15 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
     private async Task<string> GetJsonStringAsync(string path, CancellationToken cancellationToken)
     {
         using var requestMessage = new HttpRequestMessage(HttpMethod.Get, GeoServicesHttp.CreateRequestUri(path));
-        using var response = await _http
-            .SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
-        var body = await GeoServicesHttp
-            .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)
-            .ConfigureAwait(false);
-        GeoServicesHttp.EnsureSuccess(response, body);
-        return body;
+        return await SendForJsonAsync(requestMessage, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string> PostFormJsonAsync(
-        string path,
-        IEnumerable<KeyValuePair<string, string>> parameters,
-        CancellationToken cancellationToken)
+    private static HttpRequestMessage CreateFormPost(string path, IEnumerable<KeyValuePair<string, string>> parameters) =>
+        new(HttpMethod.Post, GeoServicesHttp.CreateRequestUri(path)) { Content = new FormUrlEncodedContent(parameters) };
+
+    private async Task<string> SendForJsonAsync(HttpRequestMessage requestMessage, CancellationToken cancellationToken)
     {
-        using var content = new FormUrlEncodedContent(parameters);
-        using var requestMessage = new HttpRequestMessage(HttpMethod.Post, GeoServicesHttp.CreateRequestUri(path))
-        {
-            Content = content,
-        };
-        using var response = await _http
-            .SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        using var response = await _http.SendOrFailAsync(requestMessage, cancellationToken).ConfigureAwait(false);
         var body = await GeoServicesHttp
             .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)
             .ConfigureAwait(false);
@@ -279,50 +263,18 @@ public sealed class HonuaPrintingClient : IHonuaPrintingClient
         long maxBytes,
         CancellationToken cancellationToken)
     {
-        using var response = await _http
-            .SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+        using var response = await _http.SendOrFailAsync(requestMessage, cancellationToken).ConfigureAwait(false);
+
+        await GeoServicesBinaryResponse
+            .EnsureNotMessageAsync(response, GeoServicesErrorPolicy.Default, cancellationToken)
             .ConfigureAwait(false);
-
-        var contentType = response.Content.Headers.ContentType?.MediaType;
-        if (!response.IsSuccessStatusCode || GeoServicesHttp.IsJsonMediaType(contentType))
-        {
-            await ThrowForNonBinaryResponseAsync(response, cancellationToken).ConfigureAwait(false);
-        }
-
-        var read = await BoundedHttpContentReader
-            .TryReadBytesAsync(response.Content, maxBytes, cancellationToken)
+        var artifact = await GeoServicesBinaryResponse
+            .ReadBytesWithLimitAsync(response, maxBytes, cancellationToken)
             .ConfigureAwait(false);
-        if (read.Exceeded)
-        {
-            throw new HonuaFeatureServerResponseTooLargeException(
-                response.StatusCode,
-                GeoServicesHttp.RedactSensitiveQueryParameters(response.RequestMessage?.RequestUri),
-                maxBytes,
-                read.DeclaredContentLength);
-        }
-
-        return new PrintOutputFile(read.Buffer!, contentType, PrintingRequestHelpers.ExtractFileName(response));
-    }
-
-    [DoesNotReturn]
-    private static async Task ThrowForNonBinaryResponseAsync(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken)
-    {
-        var body = await GeoServicesHttp
-            .ReadStringWithLimitAsync(response, MaxJsonResponseBytes, cancellationToken)
-            .ConfigureAwait(false);
-        GeoServicesHttp.EnsureSuccess(response, body);
-        throw new HonuaFeatureServerException(
-            response.StatusCode,
-            "PrintingTools endpoint returned JSON instead of a binary artifact.",
-            body,
-            null,
-            null,
-            HonuaFailureReceiptFactory.FromHttpResponse(response, body))
-        {
-            RetryAfter = GeoServicesHttp.TryGetRetryAfter(response),
-        };
+        return new PrintOutputFile(
+            artifact,
+            response.Content.Headers.ContentType?.MediaType,
+            DownloadFileName.Read(response));
     }
 
     private long ResolveMaxBytes(long? overrideBytes)

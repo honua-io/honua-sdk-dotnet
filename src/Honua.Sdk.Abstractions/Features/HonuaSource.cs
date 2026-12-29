@@ -73,7 +73,23 @@ public sealed class HonuaSource : IHonuaSource
     public Task<FeatureQueryResult> QueryAsync(SourceQuery? query = null, CancellationToken cancellationToken = default)
     {
         EnsureCapability(FeatureCapabilities.Query);
-        return _queryClient.QueryAsync(BuildQueryRequest(query), cancellationToken);
+        var request = BuildQueryRequest(query);
+        return request.Limit is int limit
+            ? QueryBoundedAsync(request, limit, cancellationToken)
+            : _queryClient.QueryAsync(request, cancellationToken);
+    }
+
+    private async Task<FeatureQueryResult> QueryBoundedAsync(
+        FeatureQueryRequest request, int limit, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (limit <= 0)
+        {
+            return new FeatureQueryResult { ProviderName = _queryClient.ProviderName };
+        }
+
+        var page = await _queryClient.QueryAsync(request, cancellationToken).ConfigureAwait(false);
+        return page.TrimTo(limit);
     }
 
     /// <inheritdoc />
@@ -83,62 +99,25 @@ public sealed class HonuaSource : IHonuaSource
     {
         EnsureCapability(FeatureCapabilities.Stream);
 
-        await foreach (var page in _queryClient.QueryPagesAsync(BuildQueryRequest(query), cancellationToken).ConfigureAwait(false))
+        await foreach (var page in ReadPagesAsync(BuildQueryRequest(query), cancellationToken).ConfigureAwait(false))
         {
             yield return page;
         }
     }
 
-    /// <inheritdoc />
+    private IAsyncEnumerable<FeatureQueryResult> ReadPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken)
+        => _queryClient.QueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+
+    /// <summary>Collects pages up to the requested total limit, preserving IDs and service metadata.</summary>
     public async Task<FeatureQueryResult> QueryAllAsync(SourceQuery? query = null, CancellationToken cancellationToken = default)
     {
         EnsureCapability(FeatureCapabilities.Query);
 
-        var limit = query?.Limit;
-        var providerName = _queryClient.ProviderName;
-        var features = new List<FeatureRecord>();
-        long? numberMatched = null;
-        string? objectIdFieldName = null;
-        var sawPage = false;
-
-        await foreach (var page in _queryClient.QueryPagesAsync(BuildQueryRequest(query), cancellationToken).ConfigureAwait(false))
-        {
-            sawPage = true;
-            providerName = page.ProviderName;
-            var remaining = limit.HasValue ? limit.Value - features.Count : int.MaxValue;
-            if (remaining <= 0)
-            {
-                break;
-            }
-
-            features.AddRange(page.Features.Take(remaining));
-            numberMatched ??= page.NumberMatched;
-            objectIdFieldName ??= page.ObjectIdFieldName;
-
-            if (limit.HasValue && features.Count >= limit.Value)
-            {
-                break;
-            }
-        }
-
-        if (!sawPage)
-        {
-            return new FeatureQueryResult
-            {
-                ProviderName = providerName,
-                Features = [],
-                NumberReturned = 0
-            };
-        }
-
-        return new FeatureQueryResult
-        {
-            ProviderName = providerName,
-            Features = features,
-            NumberMatched = numberMatched,
-            NumberReturned = features.Count,
-            ObjectIdFieldName = objectIdFieldName
-        };
+        cancellationToken.ThrowIfCancellationRequested();
+        return await ReadPagesAsync(BuildQueryRequest(query), cancellationToken)
+            .CollectRowsAsync(_queryClient.ProviderName, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -146,8 +125,8 @@ public sealed class HonuaSource : IHonuaSource
     {
         EnsureCapability(FeatureCapabilities.QueryObjectIds);
 
-        var useIdsOnlyMode =
-            FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.Grpc) ||
+        var useGrpc = FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.Grpc);
+        var useIdsOnlyMode = useGrpc ||
             FeatureProtocolIds.Matches(Descriptor.Protocol, FeatureProtocolIds.GeoServicesFeatureService);
         var objectIdQuery = query is null
             ? new SourceQuery { IncludeGeometry = false, ReturnIdsOnly = useIdsOnlyMode ? true : null }
@@ -164,7 +143,7 @@ public sealed class HonuaSource : IHonuaSource
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var maxIds = limit.GetValueOrDefault(int.MaxValue);
 
-        if (useIdsOnlyMode)
+        if (useGrpc)
         {
             var result = await _queryClient.QueryAsync(request, cancellationToken).ConfigureAwait(false);
             idFieldName ??= result.ObjectIdFieldName;
@@ -225,9 +204,7 @@ public sealed class HonuaSource : IHonuaSource
         IHonuaFeatureQueryClient queryClient,
         IHonuaFeatureEditClient? editClient)
     {
-        var declared = descriptor.Capabilities.Count > 0
-            ? descriptor.Capabilities
-            : FeatureProtocolCapabilities.DefaultsFor(descriptor.Protocol);
+        var declared = descriptor.Capabilities ?? FeatureProtocolCapabilities.DefaultsFor(descriptor.Protocol);
         var normalizedDeclared = declared.Select(FeatureCapabilities.Normalize).ToList();
         var capabilities = new HashSet<string>(normalizedDeclared, StringComparer.Ordinal);
 
@@ -242,10 +219,9 @@ public sealed class HonuaSource : IHonuaSource
             SupportsEditProtocol(descriptor, editClient) &&
             (editCapabilities.SupportsAdds ||
              editCapabilities.SupportsUpdates ||
-             editCapabilities.SupportsPatches ||
              editCapabilities.SupportsDeletes))
         {
-            if (FeatureCapabilities.Contains(normalizedDeclared, FeatureCapabilities.ApplyEdits) || descriptor.Capabilities.Count == 0)
+            if (FeatureCapabilities.Contains(normalizedDeclared, FeatureCapabilities.ApplyEdits) || descriptor.Capabilities is null)
             {
                 capabilities.Add(FeatureCapabilities.ApplyEdits);
             }

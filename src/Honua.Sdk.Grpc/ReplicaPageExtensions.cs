@@ -3,6 +3,8 @@
 
 using System.Runtime.CompilerServices;
 using Grpc.Core;
+using Honua.Sdk.Abstractions.Http;
+using Honua.Sdk.Abstractions;
 using Honua.Sdk.Grpc.Models;
 using Honua.Sdk.Processes.Models;
 
@@ -21,10 +23,7 @@ public sealed record HonuaProcessWaitOptions
 /// <summary>Streaming replica pagination and bounded process job wait helpers for gRPC clients.</summary>
 public static class ReplicaPageExtensions
 {
-    /// <summary>Default maximum number of pages streamed by <see cref="DownloadReplicaPagesAsync"/>.</summary>
-    public const int DefaultMaxPages = 10_000;
-
-    /// <summary>Streams replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty, up to <see cref="DownloadReplicaPageRequest.MaxPages"/> or <see cref="DefaultMaxPages"/>.</summary>
+    /// <summary>Streams replica snapshot or delta pages until <see cref="DownloadReplicaPageResponse.NextPageToken"/> is empty, up to <see cref="DownloadReplicaPageRequest.MaxPages"/>.</summary>
     public static IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesAsync(
         this IFeatureReplicaPageClient client,
         DownloadReplicaPageRequest request,
@@ -32,50 +31,19 @@ public static class ReplicaPageExtensions
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(request);
-        var maxPages = request.MaxPages ?? DefaultMaxPages;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxPages, 0, nameof(request));
+        var firstPage = new PageToken(request.PageToken);
+        PagingArguments.RequirePositive(request.MaxPages, nameof(request));
+        return LinkPager.ReadPagesAsync<DownloadReplicaPageResponse, PageToken>(firstPage, ReadPageAsync, request.MaxPages, cancellationToken);
 
-        return DownloadReplicaPagesCoreAsync(client, request, cancellationToken);
-    }
-
-    private static async IAsyncEnumerable<DownloadReplicaPageResponse> DownloadReplicaPagesCoreAsync(
-        IFeatureReplicaPageClient client,
-        DownloadReplicaPageRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var maxPages = request.MaxPages ?? DefaultMaxPages;
-        var seenTokens = new HashSet<string>(StringComparer.Ordinal);
-        if (!string.IsNullOrEmpty(request.PageToken))
+        async Task<LinkedPage<DownloadReplicaPageResponse, PageToken>> ReadPageAsync(PageToken pageToken, CancellationToken token)
         {
-            seenTokens.Add(request.PageToken);
-        }
-
-        var current = request;
-        var pageCount = 0;
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var page = await client.DownloadReplicaPageAsync(current, cancellationToken).ConfigureAwait(false);
-            pageCount++;
-            yield return page;
-
-            if (string.IsNullOrEmpty(page.NextPageToken))
+            var pageRequest = pageToken == firstPage ? request : CreateNextPageRequest(request, pageToken.Value!);
+            var page = await client.DownloadReplicaPageAsync(pageRequest, token).ConfigureAwait(false);
+            return new(page, page.Upserts.Count + page.DeletedObjectIds.Count, PageToken.Following(page.NextPageToken))
             {
-                yield break;
-            }
-
-            if (seenTokens.Contains(page.NextPageToken))
-            {
-                throw new InvalidOperationException($"Replica page pagination repeated page token '{page.NextPageToken}'.");
-            }
-
-            if (pageCount >= maxPages)
-            {
-                throw new InvalidOperationException($"Replica page pagination exceeded the maximum page limit of {maxPages}.");
-            }
-
-            seenTokens.Add(page.NextPageToken);
-            current = CreateNextPageRequest(request, page.NextPageToken);
+                MayBeEmpty = true,
+                CreateIncompleteFailure = HonuaGrpcFailures.IncompleteResponse,
+            };
         }
     }
 
@@ -86,7 +54,6 @@ public static class ReplicaPageExtensions
         {
             ServiceId = initial.ServiceId,
             LayerId = initial.LayerId,
-            Checkpoint = initial.Checkpoint,
             PageToken = nextPageToken,
             PageSize = initial.PageSize
         };
@@ -132,7 +99,8 @@ public static class ReplicaPageExtensions
         => new(
             StatusCode.DeadlineExceeded,
             $"Process job '{jobId}' exceeded the elapsed timeout. The server job may still be running.",
-            innerException);
+            innerException,
+            HonuaFailureReceiptFactory.FromGrpc((int)StatusCode.DeadlineExceeded, null, null) with { WriteMayHaveCommitted = true });
 
     private static async Task<HonuaProcessJobStatus> PollUntilTerminalAsync(
         IHonuaProcessGrpcClient client,
@@ -146,7 +114,7 @@ public static class ReplicaPageExtensions
             var status = await client.GetJobAsync(jobId, cancellationToken).ConfigureAwait(false);
             if (!string.Equals(status.JobId, jobId, StringComparison.Ordinal))
             {
-                throw new HonuaGrpcException(StatusCode.Internal, $"Job status returned a missing or mismatched jobID for '{jobId}'.");
+                throw InvalidAnswer($"Job status returned a missing or mismatched jobID for '{jobId}'.");
             }
 
             if (TryEvaluateTerminal(jobId, status))
@@ -165,10 +133,19 @@ public static class ReplicaPageExtensions
         "failed" or "dismissed" => throw new HonuaGrpcException(
             StatusCode.FailedPrecondition,
             $"Process job '{jobId}' {status.Status}: {status.Message}"),
-        _ => throw new HonuaGrpcException(
-            StatusCode.Internal,
-            $"Process job '{jobId}' returned an unknown status '{status.Status}'.")
+        _ => throw InvalidAnswer($"Process job '{jobId}' returned an unknown status '{status.Status}'.")
     };
+
+    private static HonuaGrpcException InvalidAnswer(string message) => new(
+        StatusCode.Internal,
+        message,
+        innerException: null,
+        HonuaFailureReceiptFactory.FromGrpc((int)StatusCode.Internal, null, null) with
+        {
+            Kind = HonuaFailureKind.InvalidResponse,
+            Code = "invalid_response",
+            Retryable = false,
+        });
 
     private static void ValidateDuration(TimeSpan value, string paramName)
     {

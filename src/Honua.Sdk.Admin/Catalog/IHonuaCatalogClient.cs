@@ -8,10 +8,7 @@ namespace Honua.Sdk.Admin.Catalog;
 /// </summary>
 public interface IHonuaCatalogClient
 {
-    /// <summary>
-    /// Searches services and layers by default. Explicit group/source-descriptor kinds
-    /// and metadata filters require the legacy metadata-resource API; server errors propagate.
-    /// </summary>
+    /// <summary>Searches services and layers.</summary>
     Task<CatalogSearchResult> SearchAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -24,33 +21,11 @@ public interface IHonuaCatalogClient
     /// </summary>
     Task<CatalogService?> GetServiceAsync(string serviceName, CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Lists layers discovered from service metadata.
-    /// </summary>
+    /// <summary>Lists the layers and tables of every service, and fails when those of one service cannot be read.</summary>
     Task<IReadOnlyList<CatalogLayer>> ListLayersAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets one layer by service name and layer ID.
     /// </summary>
     Task<CatalogLayer?> GetLayerAsync(string serviceName, int layerId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Lists metadata-backed catalog groups.
-    /// </summary>
-    Task<IReadOnlyList<CatalogGroup>> ListGroupsAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets one metadata-backed catalog group.
-    /// </summary>
-    Task<CatalogGroup?> GetGroupAsync(string ns, string name, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Lists metadata-backed saved SDK source descriptors.
-    /// </summary>
-    Task<IReadOnlyList<CatalogSourceDescriptor>> ListSourceDescriptorsAsync(CatalogQueryOptions? options = null, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets one metadata-backed saved SDK source descriptor.
-    /// </summary>
-    Task<CatalogSourceDescriptor?> GetSourceDescriptorAsync(string ns, string name, CancellationToken cancellationToken = default);
 }

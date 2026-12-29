@@ -88,12 +88,13 @@ public sealed class HonuaArrowStreamTests
     public async Task GetItemsArrowBatchesAsync_StreamsOgcArrowEndpoint()
     {
         var payload = await BuildArrowIpcStreamBytesAsync();
+        var emptyPage = await BuildArrowIpcStreamBytesAsync(isEmpty: true);
         Uri? requestedUri = null;
 
         var handler = new StubHandler(request =>
         {
             requestedUri = request.RequestUri;
-            var content = new ByteArrayContent(payload);
+            var content = new ByteArrayContent(requestedUri!.Query.Contains("offset=3", StringComparison.Ordinal) ? emptyPage : payload);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.apache.arrow.stream");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         });
@@ -120,12 +121,14 @@ public sealed class HonuaArrowStreamTests
     public async Task QueryArrowBatchesAsync_StreamsGeoServicesArrowEndpoint()
     {
         var payload = await BuildArrowIpcStreamBytesAsync();
+        var emptyPage = await BuildArrowIpcStreamBytesAsync(isEmpty: true);
         Uri? requestedUri = null;
 
         var handler = new StubHandler(request =>
         {
             requestedUri = request.RequestUri;
-            var content = new ByteArrayContent(payload);
+            var isPastTheLastRow = requestedUri!.Query.Contains("resultOffset=3", StringComparison.Ordinal);
+            var content = new ByteArrayContent(isPastTheLastRow ? emptyPage : payload);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/vnd.apache.arrow.stream");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         });
@@ -175,7 +178,7 @@ public sealed class HonuaArrowStreamTests
         return new RecordBatch(schema, [idBuilder.Build(), nameBuilder.Build()], ids.Length);
     }
 
-    private static async Task<byte[]> BuildArrowIpcStreamBytesAsync()
+    private static async Task<byte[]> BuildArrowIpcStreamBytesAsync(bool isEmpty = false)
     {
         var schema = CreateSchema();
         using var output = new MemoryStream();
@@ -183,8 +186,13 @@ public sealed class HonuaArrowStreamTests
         {
             using var first = BuildBatch(schema, [10L, 20L], ["Alpha", "Beta"]);
             using var second = BuildBatch(schema, [30L], ["Gamma"]);
-            await writer.WriteRecordBatchAsync(first);
-            await writer.WriteRecordBatchAsync(second);
+            await writer.WriteStartAsync();
+            if (!isEmpty)
+            {
+                await writer.WriteRecordBatchAsync(first);
+                await writer.WriteRecordBatchAsync(second);
+            }
+
             await writer.WriteEndAsync();
         }
 

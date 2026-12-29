@@ -149,8 +149,9 @@ public sealed record StacSearchRequest
     [JsonPropertyName("next")]
     public string? Next { get; init; }
 
-    /// <summary>Sort expression, when supported by the backing server.</summary>
+    /// <summary>Comma-separated fields to sort by, each with a leading <c>-</c> for descending order.</summary>
     [JsonPropertyName("sortby")]
+    [JsonConverter(typeof(StacSortByConverter))]
     public string? SortBy { get; init; }
 
     /// <summary>Subset of item or asset fields to include or exclude.</summary>

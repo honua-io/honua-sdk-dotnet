@@ -9,6 +9,34 @@ namespace Honua.Sdk.Abstractions.Tests;
 public sealed class AuthenticationTests
 {
     [Fact]
+    public async Task ClientCredentialsProvider_TokenServerThatDoesNotAnswer_FailsWithTheTimeoutSetting()
+    {
+        using var http = new HttpClient(new RecordingHandler(async (_, token) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }))
+        {
+            Timeout = TimeSpan.FromMilliseconds(100),
+        };
+        var provider = new HonuaOAuthClientCredentialsTokenProvider(
+            http,
+            new HonuaOAuthClientCredentialsTokenProviderOptions
+            {
+                TokenEndpoint = new Uri("https://login.example.test/oauth/token"),
+                ClientId = "client-1",
+                ClientSecret = "secret-1",
+            });
+
+        var failure = await Assert.ThrowsAsync<HonuaHttpException>(() => provider.GetAccessTokenAsync(
+            new HonuaAuthenticationRequest { Transport = HonuaAuthenticationTransport.Http, ServiceName = "admin" }).AsTask());
+
+        Assert.Equal(HonuaFailureKind.Authentication, failure.FailureKind);
+        Assert.Contains("https://login.example.test", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("HttpClient.Timeout (100 ms)", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ClientCredentialsProvider_RequestsMergedScopesAndCachesToken()
     {
         var calls = 0;
@@ -69,6 +97,22 @@ public sealed class AuthenticationTests
         Assert.Equal("sdk.read admin.write", form["scope"]);
         Assert.Equal("server-override", form["audience"]);
         Assert.Equal("sdk.read admin.write admin.delete", ParseForm(formBodies[1])["scope"]);
+    }
+
+    [Fact]
+    public async Task ClientCredentialsProvider_TokenThatLivesAsLongAsTheRefreshSkew_IsUsedAgain()
+    {
+        var calls = 0;
+        using var http = new HttpClient(new RecordingHandler((_, _) => Task.FromResult(JsonResponse(
+            $$"""{"access_token":"token-{{++calls}}","token_type":"Bearer","expires_in":300}"""))));
+        var provider = new HonuaOAuthClientCredentialsTokenProvider(
+            http, new() { TokenEndpoint = new Uri("http://localhost/oauth/token"), ClientId = "client-1", ClientSecret = "secret-1" });
+        var request = new HonuaAuthenticationRequest { Transport = HonuaAuthenticationTransport.Http, ServiceName = "admin" };
+
+        await provider.GetAccessTokenAsync(request);
+        var second = await provider.GetAccessTokenAsync(request);
+
+        Assert.Equal(("token-1", 1), (second!.Token, calls));
     }
 
     [Fact]
@@ -356,6 +400,42 @@ public sealed class AuthenticationTests
         Assert.Null(capturedAuth);
     }
 
+    [Fact]
+    public void AuthHandler_WithCredentialsAndNoAbsoluteBaseAddress_ThrowsConfigurationException()
+    {
+        var missingOrigin = new TestClientOptions { BaseAddress = null, ApiKey = "api-secret" };
+        var relativeOrigin = new TestClientOptions { BaseAddress = new Uri("/relative", UriKind.Relative), BearerToken = "tok" };
+
+        Assert.Throws<HonuaConfigurationException>(() => new TestAuthHandler(missingOrigin));
+        Assert.Throws<HonuaConfigurationException>(() => new TestAuthHandler(relativeOrigin));
+    }
+
+    [Fact]
+    public async Task AuthHandler_OmitsCredentials_WhenBaseAddressBecomesMissing()
+    {
+        string? capturedApiKey = null;
+        var options = new TestClientOptions
+        {
+            BaseAddress = new Uri("https://honua.example/"),
+            ApiKey = "api-secret",
+        };
+        using var handler = new TestAuthHandler(options)
+        {
+            InnerHandler = new RecordingHandler((request, _) =>
+            {
+                capturedApiKey = request.Headers.TryGetValues("X-API-Key", out var keys) ? keys.SingleOrDefault() : null;
+                return Task.FromResult(JsonResponse("{}"));
+            }),
+        };
+        options.BaseAddress = null;
+        using var invoker = new HttpMessageInvoker(handler);
+        using var req = new HttpRequestMessage(HttpMethod.Get, new Uri("https://evil.example/steal"));
+
+        await invoker.SendAsync(req, CancellationToken.None);
+
+        Assert.Null(capturedApiKey);
+    }
+
     private static HttpResponseMessage JsonResponse(string json)
         => new(HttpStatusCode.OK)
         {
@@ -413,6 +493,7 @@ public sealed class AuthenticationTests
         public Uri? BaseAddress { get; set; }
 
         public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+        public TimeSpan? TotalTimeout { get; set; }
 
         public bool EnableRetry { get; set; }
 

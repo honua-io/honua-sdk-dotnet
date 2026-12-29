@@ -122,6 +122,27 @@ public sealed record McpContentBlock
     /// <summary>Embedded resource object, when <see cref="Type"/> is <c>resource</c>.</summary>
     [JsonPropertyName("resource")]
     public JsonElement? Resource { get; init; }
+
+    /// <summary>Address of a <c>resource_link</c> block, to pass to <see cref="IHonuaMcpClient.ReadResourceAsync"/>.</summary>
+    [SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "MCP resource URIs preserve exact wire strings across custom schemes.")]
+    [JsonPropertyName("uri")]
+    public string? Uri { get; init; }
+
+    /// <summary>Name of the linked resource.</summary>
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    /// <summary>Display title of the linked resource.</summary>
+    [JsonPropertyName("title")]
+    public string? Title { get; init; }
+
+    /// <summary>Description of the linked resource.</summary>
+    [JsonPropertyName("description")]
+    public string? Description { get; init; }
+
+    /// <summary>Size of the linked resource in bytes, when known.</summary>
+    [JsonPropertyName("size")]
+    public long? Size { get; init; }
 }
 
 /// <summary>Result returned by MCP <c>tools/call</c>.</summary>

@@ -1,7 +1,9 @@
 // Copyright (c) Honua. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See LICENSE in the project root.
 
+using System.Text;
 using System.Text.Json.Serialization;
+using Honua.Sdk.Abstractions.Authentication;
 
 namespace Honua.Sdk.GeoServices.Portal.Models;
 
@@ -22,6 +24,14 @@ public sealed record PortalGenerateTokenRequest
 
     /// <summary>Optional requested token lifetime in minutes.</summary>
     public int? ExpirationMinutes { get; init; }
+
+    /// <summary>Describes this record without the values of its secrets.</summary>
+    public override string ToString()
+    {
+        var text = new StringBuilder("PortalGenerateTokenRequest { ");
+        (this with { Password = HonuaAuthenticationSupport.RedactSecret(Password) }).PrintMembers(text);
+        return text.Append(" }").ToString();
+    }
 }
 
 /// <summary>Credential returned by <c>POST /sharing/rest/generateToken</c>, preserving <see cref="Expires"/> in Unix milliseconds.</summary>

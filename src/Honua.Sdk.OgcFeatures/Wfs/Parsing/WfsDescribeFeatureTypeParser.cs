@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Xml.Linq;
+using Honua.Sdk.Internal.Ogc;
 using Honua.Sdk.OgcFeatures.Wfs.Models;
 
 namespace Honua.Sdk.OgcFeatures.Wfs.Parsing;
@@ -14,7 +15,7 @@ internal static class WfsDescribeFeatureTypeParser
 {
     public static WfsFeatureTypeSchema Parse(string xml)
     {
-        var doc = XDocument.Parse(xml);
+        var doc = SafeXml.Parse(xml);
         var root = doc.Root ?? throw new InvalidOperationException("Empty schema document.");
 
         var targetNamespace = root.Attribute("targetNamespace")?.Value;

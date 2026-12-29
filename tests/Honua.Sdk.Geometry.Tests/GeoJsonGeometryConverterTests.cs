@@ -25,13 +25,13 @@ public class GeoJsonGeometryConverterTests
     }
 
     [Fact]
-    public void ReadGeometry_CachesSerializerOptionsForGeometryFactoryReference()
+    public void ReadGeometry_CachesTheContextOfAGeometryFactory()
     {
         var cacheField = typeof(GeoJsonGeometryConverter).GetField(
-            "SerializerOptionsByGeometryFactory",
+            "JsonContextsByGeometryFactory",
             BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(cacheField);
-        var cache = Assert.IsType<ConditionalWeakTable<GeometryFactory, JsonSerializerOptions>>(cacheField.GetValue(null));
+        var cache = Assert.IsType<ConditionalWeakTable<GeometryFactory, GeoJsonGeometryJsonContext>>(cacheField.GetValue(null));
         var factory = new GeometryFactory(new PrecisionModel(), 3857);
 
         Assert.False(cache.TryGetValue(factory, out _));
@@ -40,14 +40,42 @@ public class GeoJsonGeometryConverterTests
             """{"type":"Point","coordinates":[1,2]}""",
             factory);
         Assert.Equal(3857, firstGeometry.SRID);
-        Assert.True(cache.TryGetValue(factory, out var firstOptions));
+        Assert.True(cache.TryGetValue(factory, out var firstContext));
 
         _ = GeoJsonGeometryConverter.ReadGeometry(
             """{"type":"Point","coordinates":[3,4]}""",
             factory);
 
-        Assert.True(cache.TryGetValue(factory, out var secondOptions));
-        Assert.Same(firstOptions, secondOptions);
+        Assert.True(cache.TryGetValue(factory, out var secondContext));
+        Assert.Same(firstContext, secondContext);
+    }
+
+    [Fact]
+    public async Task ReadGeometry_FirstUseOfAFactoryByManyThreads_ReadsOnEveryThread()
+    {
+        const int factoryCount = 200;
+        const int threadCount = 16;
+        var factories = Enumerable.Range(0, factoryCount).Select(_ => new GeometryFactory(new PrecisionModel(), 3857)).ToArray();
+        using var start = new Barrier(threadCount);
+
+        await Task.WhenAll(Enumerable.Range(0, threadCount).Select(_ => Task.Factory.StartNew(
+            ReadWithEveryFactory, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+        void ReadWithEveryFactory()
+        {
+            try
+            {
+                foreach (var factory in factories)
+                {
+                    start.SignalAndWait();
+                    Assert.Equal(3857, GeoJsonGeometryConverter.ReadGeometry("""{"type":"Point","coordinates":[1,2]}""", factory).SRID);
+                }
+            }
+            finally
+            {
+                start.RemoveParticipant();
+            }
+        }
     }
 
     [Fact]

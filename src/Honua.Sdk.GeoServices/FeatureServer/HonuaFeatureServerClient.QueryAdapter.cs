@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Honua.Sdk.Abstractions.Features;
 using Honua.Sdk.GeoServices.FeatureServer.Models;
+using Honua.Sdk.Geometry;
 
 namespace Honua.Sdk.GeoServices.FeatureServer;
 
@@ -17,18 +18,21 @@ public sealed partial class HonuaFeatureServerClient
     {
         var (serviceId, layerId, query) = BuildFeatureServerQuery(request);
         var response = await QueryAsync(serviceId, layerId, query, cancellationToken).ConfigureAwait(false);
-        return ToFeatureQueryResult(response);
+        return ToFeatureQueryResult(response, request, query);
     }
 
     /// <summary>Streams provider-neutral query result pages from a FeatureServer layer.</summary>
-    public async IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
-        FeatureQueryRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<FeatureQueryResult> QueryPagesAsync(
+        FeatureQueryRequest request, CancellationToken cancellationToken = default)
+        => ReadQueryPagesAsync(request, cancellationToken).TakeRequestedAsync(request, cancellationToken);
+
+    private async IAsyncEnumerable<FeatureQueryResult> ReadQueryPagesAsync(
+        FeatureQueryRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var (serviceId, layerId, query) = BuildFeatureServerQuery(request);
         await foreach (var page in QueryPagesAsync(serviceId, layerId, query, cancellationToken).ConfigureAwait(false))
         {
-            yield return ToFeatureQueryResult(page);
+            yield return ToFeatureQueryResult(page, request, query);
         }
     }
 
@@ -47,7 +51,7 @@ public sealed partial class HonuaFeatureServerClient
             OrderByFields = request.OrderBy,
             ReturnGeometry = request.IncludeGeometry,
             ResultOffset = request.Offset,
-            ResultRecordCount = request.Limit,
+            ResultRecordCount = request.RowsPerPage(),
             Time = BuildFeatureServerTime(request.TimeFilter),
             TimeRelation = ToFeatureServerTimeRelation(request.TimeFilter),
             OutStatistics = BuildFeatureServerOutStatistics(request.OutStatistics),
@@ -58,9 +62,17 @@ public sealed partial class HonuaFeatureServerClient
             ReturnIdsOnly = request.ReturnIdsOnly,
             ReturnExtentOnly = request.ReturnExtentOnly,
             SpatialFilter = BuildSpatialFilter(request.SpatialFilter, request.Bbox),
-            OutSR = ParseWkid(request.OutputCrs),
-            InSR = ParseWkid(request.SpatialFilter?.Crs ?? request.Bbox?.Crs),
+            OutSR = CrsRequestText.ToWkid(request.OutputCrs),
+            InSR = CrsRequestText.ToWkid(request.SpatialFilter?.Crs ?? request.Bbox?.Crs),
+            GdbVersion = request.VersionName,
         };
+
+        // GeoServices ignores the requested window in returnIdsOnly mode.
+        if (request is { ReturnIdsOnly: true, ReturnCountOnly: not true, ReturnExtentOnly: not true }
+            && (request.Offset > 0 || request.RowsPerPage().HasValue || !string.IsNullOrWhiteSpace(request.OrderBy)))
+        {
+            query = query with { ReturnIdsOnly = false, ReturnGeometry = false, OutFields = "*" };
+        }
 
         return (serviceId, layerId, query);
     }
@@ -97,7 +109,7 @@ public sealed partial class HonuaFeatureServerClient
 
         if (request.FeatureIds is not { Count: > 0 })
         {
-            return null;
+            return request.SelectsNoRows() ? [] : null;
         }
 
         var objectIds = new List<long>(request.FeatureIds.Count);
@@ -181,10 +193,18 @@ public sealed partial class HonuaFeatureServerClient
             "Feature statistic type must be specified."),
     };
 
-    private FeatureQueryResult ToFeatureQueryResult(FeatureServerQueryResponse response)
+    private FeatureQueryResult ToFeatureQueryResult(
+        FeatureServerQueryResponse response, FeatureQueryRequest request, FeatureServerQueryParams query)
     {
-        var features = response.Features?.Select(feature => ToFeatureRecord(feature, response.ObjectIdFieldName)).ToList()
-            ?? [];
+        var projectIds = request.ReturnIdsOnly is true && query.ReturnIdsOnly is false;
+        var features = projectIds
+            ? []
+            : response.Features?.Select(feature => ToFeatureRecord(feature, response.ObjectIdFieldName)).ToList() ?? [];
+        var objectIds = response.ObjectIds;
+        if (projectIds && response.Features is { Count: > 0 })
+        {
+            objectIds = ReadNumericObjectIds(ReadPageObjectIds(response, query));
+        }
 
         return new FeatureQueryResult
         {
@@ -192,11 +212,24 @@ public sealed partial class HonuaFeatureServerClient
             Features = features,
             NumberMatched = response.Count,
             NumberReturned = features.Count,
-            ObjectIds = response.ObjectIds ?? [],
+            ObjectIds = objectIds ?? [],
             Extent = ToFeatureBoundingBox(response.Extent, fallbackCrs: null),
+            Crs = response.SpatialReference is { } reference
+                ? StatedCrs.FromCodes(reference.Wkid, reference.LatestWkid, reference.LatestWkt ?? reference.Wkt)
+                : null,
             HasMoreResults = response.ExceededTransferLimit,
             ObjectIdFieldName = response.ObjectIdFieldName,
         };
+    }
+
+    private static long[] ReadNumericObjectIds(List<string>? objectIds)
+    {
+        const string notNumeric = "The feature page did not include a numeric object ID for every row.";
+        return objectIds is null
+            ? throw new InvalidOperationException(notNumeric)
+            : [.. objectIds.Select(static text => long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var objectId)
+                ? objectId
+                : throw new InvalidOperationException(notNumeric))];
     }
 
     private static FeatureRecord ToFeatureRecord(FeatureServerFeature feature, string? objectIdFieldName)

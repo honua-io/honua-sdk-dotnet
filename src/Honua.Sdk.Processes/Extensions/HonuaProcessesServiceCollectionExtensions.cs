@@ -35,6 +35,7 @@ public static class HonuaProcessesServiceCollectionExtensions
         return services.AddHonuaProcesses(options =>
         {
             HonuaOptionsRegistration.BindAuthenticatedOptions(configurationSection, options);
+            HonuaOptionsRegistration.TryReadLong(configurationSection, nameof(HonuaProcessesClientOptions.MaxRawResultBytes), value => options.MaxRawResultBytes = value);
             configure?.Invoke(options);
         });
     }
