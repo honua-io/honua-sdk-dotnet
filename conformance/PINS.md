@@ -42,8 +42,8 @@ only place they are pinned:
 
 | Pin | Value |
 |-----|-------|
-| Image | `ghcr.io/honua-io/honua-server@sha256:834d2eda858b78b4130bb3a7ffef2dba056093ac35040ff69cf755106633c1db` |
-| Source and seed commit | `45d2e6e741a94d1091edd6ebb9bd62b872c00792` |
+| Image | `ghcr.io/honua-io/honua-server@sha256:6b5ff661bed99fe461f5b2c25177c0eb2dbb7939517c0478154300f0f9063a7d` |
+| Source and seed commit | `4b5ae4f18805e24e0d6c09eace1f87bade7fa128` |
 
 To move the server, follow [Advancing a pin](../certification/README.md#advancing-a-pin) and
 update this table in the same pull request. The daily pin follow workflow does
